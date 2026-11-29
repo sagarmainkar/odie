@@ -411,11 +411,25 @@ def build_steps(inst: Install) -> list[tuple[str, list[str], Path]]:
     return steps
 
 
+RETIRED = {"voice_server": "server.py"}  # folders Odie no longer has -> the file only a checkout that still has it holds
+
+
+def clear_retired(inst: Install) -> None:
+    """Deletes what a retired folder leaves behind once the checkout no longer has it: git removes its files, but the
+    packages installed in it stay (voice_server/.venv, 1.2 GB). voice_server/ with only .venv left -> deleted;
+    voice_server/ with server.py (an older Odie, rolled back to) -> kept."""
+    for folder, marker in RETIRED.items():
+        place = inst.app / folder
+        if place.exists() and not (place / marker).exists():
+            shutil.rmtree(place, ignore_errors=True)
+
+
 def check_out_and_build(inst: Install, runner: Runner, commit: str) -> str | None:
     """Checks out the commit and builds it, everything going to logs/update.log. Returns the step that failed, or
     None when all of them worked."""
     if git(inst, runner, "checkout", "-q", "--detach", commit, log=inst.update_log).code != 0:
         return f"git checkout {short(commit)}"
+    clear_retired(inst)
     for name, args, folder in build_steps(inst):
         if runner.run(args, cwd=folder, log=inst.update_log).code != 0:
             return name

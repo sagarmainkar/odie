@@ -1105,3 +1105,21 @@ def test_the_service_environment_names_the_embedding_port(tmp_path):
     env = cli.serve_environment(inst, {}, cli.Runner())
     assert env["ODIE_EMBED_PORT"] == "8872" and "ODIE_VOICE_PORT" not in env
     assert "ODIE_EMBED" in cli.PASSED_TO_SERVICE
+
+
+def test_an_update_clears_the_retired_voice_server_folder(inst, world):
+    """Odie's own voice server is gone (29 Nov): git removes its files, but its installed packages (voice_server/.venv,
+    1.2 GB) stay behind untracked. An update clears them; a checkout that still has the server keeps it."""
+    leftover = inst.app / "voice_server" / ".venv" / "lib"
+    leftover.mkdir(parents=True)
+    running_world(world)
+    assert cli.cmd_update(inst, world) == 0
+    assert not (inst.app / "voice_server").exists()
+
+
+def test_a_checkout_that_still_has_the_voice_server_keeps_it(inst):
+    kept = inst.app / "voice_server"
+    (kept / ".venv").mkdir(parents=True)
+    (kept / "server.py").write_text("# an older Odie, rolled back to\n")
+    cli.clear_retired(inst)
+    assert (kept / ".venv").exists()
