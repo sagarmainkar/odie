@@ -31,8 +31,32 @@ TAGS = ["laugh", "chuckle", "giggle", "snicker", "sigh", "gasp", "breath", "heav
 # the tags the chat model is offered: the ones that suit a conversation (all of TAGS are still hidden and spoken)
 CHAT_TAGS = ["laugh", "chuckle", "sigh", "gasp", "exhales", "phew", "short pause", "long pause", "tsk", "groan"]
 
-_TONE_PATTERN = r"<tone:(" + "|".join(TONES) + r")>"
-_TAG_PATTERN = r"<(?:" + "|".join(re.escape(t) for t in TAGS) + r")>"
+# Cyrillic letters that look like Latin ones. Chat models sometimes write a marker with them ("tonе" with a Cyrillic е,
+# seen live 28 Nov), and then it showed in chat and was read aloud. Markers match either letter.
+_LOOKALIKES = {"a": "\u0430", "c": "\u0441", "e": "\u0435", "i": "\u0456", "o": "\u043e", "p": "\u0440",
+               "x": "\u0445", "y": "\u0443"}
+_TO_LATIN = str.maketrans({cyrillic: latin for latin, cyrillic in _LOOKALIKES.items()})
+
+
+def _either_letter(word: str) -> str:
+    """A regex for `word` that also matches it written with Cyrillic lookalikes. "tone" -> "t[oо]n[eе]";
+    "short pause" -> "sh[oо]rt\\ p[aа]us[eе]"."""
+    parts = []
+    for letter in word:
+        if letter in _LOOKALIKES:
+            parts.append(f"[{letter}{_LOOKALIKES[letter]}]")
+        else:
+            parts.append(re.escape(letter))
+    return "".join(parts)
+
+
+def latin(text: str) -> str:
+    """`text` with Cyrillic lookalikes turned into the Latin letters they imitate. "tonе" (Cyrillic е) -> "tone"."""
+    return text.translate(_TO_LATIN)
+
+
+_TONE_PATTERN = "<" + _either_letter("tone") + ":(" + "|".join(_either_letter(t) for t in TONES) + ")>"
+_TAG_PATTERN = "<(?:" + "|".join(_either_letter(t) for t in TAGS) + ")>"
 TONE_MARKER = re.compile(_TONE_PATTERN, re.IGNORECASE)
 TAG_MARKER = re.compile(_TAG_PATTERN, re.IGNORECASE)
 ANY_MARKER = re.compile(f"{_TONE_PATTERN}|{_TAG_PATTERN}", re.IGNORECASE)
@@ -47,7 +71,7 @@ def tone_of(text: str) -> str | None:
     found = TONE_MARKER.search(text)
     if found is None:
         return None
-    return found.group(1).lower()
+    return latin(found.group(1)).lower()
 
 
 def tidy(text: str) -> str:
@@ -71,8 +95,9 @@ _WHOLE_MARKERS = [f"<tone:{tone}>" for tone in TONES] + [f"<{tag}>" for tag in T
 
 def could_be_marker(start: str) -> bool:
     """Whether text that ends a streamed piece may be the first part of a marker still on its way, so it is held back
-    until the next piece shows. "<to" -> True; "<tone:w" -> True; "<lau" -> True; "<div" -> False; "< 5" -> False."""
-    lowered = start.lower()
+    until the next piece shows. "<to" -> True; "<tone:w" -> True; "<lau" -> True; "<tonе" (Cyrillic е) -> True;
+    "<div" -> False; "< 5" -> False."""
+    lowered = latin(start).lower()
     return any(marker.startswith(lowered) for marker in _WHOLE_MARKERS)
 
 
@@ -107,7 +132,7 @@ def for_libra(text: str) -> str:
     """The reply as Libra hears it: the tone marker goes (it travels as the style), the sound tags stay, written the way
     Libra knows them. "<tone:wry>You paid twice? <Laugh> No harm." -> "You paid twice? <laugh> No harm."."""
     without_tone = TONE_MARKER.sub("", text)
-    lowered = TAG_MARKER.sub(lambda found: found.group(0).lower(), without_tone)
+    lowered = TAG_MARKER.sub(lambda found: latin(found.group(0)).lower(), without_tone)
     return tidy(lowered)
 
 

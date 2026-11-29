@@ -264,3 +264,31 @@ async def test_a_sentence_with_nothing_to_say_never_reaches_libra(tmp_path):
 def test_the_model_is_told_to_sound_like_a_friend(tmp_path):
     rules = " ".join(r.text for r in prompt.RULES if r.id == "libra-voice")
     assert "not narrating" in rules and "warm, cheerful or excited" in rules
+
+
+# The chat model sometimes writes the marker with Cyrillic lookalike letters ("tonе" with U+0435), seen live 28 Nov:
+# the marker then showed in chat and was read aloud. Lookalikes count as the marker.
+CYRILLIC_TONE = "<tonе:warm>"
+
+
+def test_a_marker_in_lookalike_letters_is_hidden():
+    assert voice_libra.hidden(f"{CYRILLIC_TONE}Ha, fair point.") == "Ha, fair point."
+
+
+def test_a_marker_in_lookalike_letters_gives_its_tone():
+    assert voice_libra.tone_of(f"{CYRILLIC_TONE}Ha.") == "warm"
+    assert voice_libra.tone_of("<tоne:wаrm>Ha.") == "warm"  # Cyrillic о in tone, а in warm
+
+
+def test_a_marker_in_lookalike_letters_is_not_spoken():
+    assert voice_libra.for_libra(f"{CYRILLIC_TONE}Ha <laugh> ok") == "Ha <laugh> ok"
+
+
+def test_a_streamed_marker_in_lookalike_letters_is_held_and_hidden():
+    hider = voice_libra.StreamHider()
+    assert hider.feed("<tonе:wa") == ""
+    assert hider.feed("rm>Hi there") == "Hi there"
+
+
+def test_russian_words_are_left_alone():
+    assert voice_libra.hidden("Привет <b>мир</b>") == "Привет <b>мир</b>"
