@@ -292,3 +292,15 @@ def test_a_streamed_marker_in_lookalike_letters_is_held_and_hidden():
 
 def test_russian_words_are_left_alone():
     assert voice_libra.hidden("Привет <b>мир</b>") == "Привет <b>мир</b>"
+
+
+def test_a_marker_with_a_colon_or_no_opening_bracket_is_hidden():
+    """Seen live 29 Nov, after a chart: ":tone:calm>Verdict: still healthy" showed in chat."""
+    assert voice_libra.hidden("```odie-blocks\n[]\n```\n\n:tone:calm>Verdict: fine.") == "```odie-blocks\n[]\n```\n\nVerdict: fine."
+    assert voice_libra.hidden("tone:wry>Ha.") == "Ha."
+    assert voice_libra.tone_of(":tone:calm>Verdict.") == "calm"
+
+
+def test_words_that_merely_contain_tone_are_left_alone():
+    assert voice_libra.hidden("The baritone:calm> stays") == "The baritone:calm> stays"
+    assert voice_libra.hidden("Set the tone: calm and clear.") == "Set the tone: calm and clear."

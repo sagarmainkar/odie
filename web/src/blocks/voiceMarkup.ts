@@ -28,8 +28,9 @@ export function latin(text: string): string {
   return out;
 }
 
-/** The tone marker as a regex source, the tone name captured: matches "<tone:wry>" and "<tonе:wry>" (Cyrillic е). */
-export const TONE_SOURCE = `<${eitherLetter("tone")}:(${TONES.map(eitherLetter).join("|")})>`;
+/** The tone marker as a regex source, the tone name captured: matches "<tone:wry>", "<tonе:wry>" (Cyrillic е), and
+ *  (models slip) ":tone:calm>" or "tone:calm>" at a word start (seen live 29 Nov); "baritone:calm>" is no marker. */
+export const TONE_SOURCE = `(?:[<:]|\\b)${eitherLetter("tone")}:(${TONES.map(eitherLetter).join("|")})>`;
 const TAG_SOURCE = `<(?:${TAGS.map(eitherLetter).join("|")})>`;
 const MARKER = new RegExp(`[ \\t]*(?:${TONE_SOURCE}|${TAG_SOURCE})`, "gi");
 const WHOLE = [...TONES.map((tone) => `<tone:${tone}>`), ...TAGS.map((tag) => `<${tag}>`)];

@@ -55,7 +55,10 @@ def latin(text: str) -> str:
     return text.translate(_TO_LATIN)
 
 
-_TONE_PATTERN = "<" + _either_letter("tone") + ":(" + "|".join(_either_letter(t) for t in TONES) + ")>"
+# The tone marker opens with "<", or (models slip) with ":" or nothing before a word start: ":tone:calm>" after a chart
+# was seen live 29 Nov. "baritone:calm>" isn't one: "tone" there is inside a word.
+_TONE_OPENING = r"(?:[<:]|\b)"
+_TONE_PATTERN = _TONE_OPENING + _either_letter("tone") + ":(" + "|".join(_either_letter(t) for t in TONES) + ")>"
 _TAG_PATTERN = "<(?:" + "|".join(_either_letter(t) for t in TAGS) + ")>"
 TONE_MARKER = re.compile(_TONE_PATTERN, re.IGNORECASE)
 TAG_MARKER = re.compile(_TAG_PATTERN, re.IGNORECASE)

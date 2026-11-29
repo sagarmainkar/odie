@@ -72,3 +72,17 @@ describe("markers written with Cyrillic lookalike letters", () => {
     expect(hideVoiceMarkup("Привет <b>мир</b>")).toBe("Привет <b>мир</b>");
   });
 });
+
+describe("markers with a colon or no opening bracket", () => {
+  // seen live 29 Nov, after a chart: ":tone:calm>Verdict: still healthy" showed in the chat
+  it("are hidden and give their tone", () => {
+    expect(hideVoiceMarkup(":tone:calm>Verdict: fine.")).toBe("Verdict: fine.");
+    expect(hideVoiceMarkup("tone:wry>Ha.")).toBe("Ha.");
+    expect(toneOf(":tone:calm>Verdict.")).toBe("calm");
+  });
+
+  it("leave words that merely contain tone alone", () => {
+    expect(hideVoiceMarkup("The baritone:calm> stays")).toBe("The baritone:calm> stays");
+    expect(hideVoiceMarkup("Set the tone: calm and clear.")).toBe("Set the tone: calm and clear.");
+  });
+});
