@@ -83,7 +83,7 @@ async def health(request: Request) -> dict[str, Any]:
         connections.update(more)
     from odie import update, voice
     brain_reachable = lm or chosen["provider"] != "lmstudio"  # only LM Studio is probed here; a cloud brain has its key
-    hearing = await voice.hearing_available()  # the Mac listens through /api/talk/listen when this is true
+    hearing = await voice.hearing_available(request.app.state.store)  # the Mac listens through /api/talk/listen when this is true
     return {"status": "ok", "name": "Odie", "version": update.version(), "model": chosen["model"], "provider": chosen["provider"],
             "leaves_mini": chosen["leaves_mini"], "lm_studio": lm, "connections": connections,
             "brain_chosen": brain_chosen(request.app.state.store), "brain_reachable": brain_reachable, "hearing": hearing,
@@ -980,7 +980,7 @@ async def capabilities_get(request: Request) -> dict[str, Any]:
         caps.add("talk")       # the Speak button: a live conversation through OpenAI (held back for now)
     from odie import machine
     if machine.local_voice_wanted():
-        caps.add("local_talk")  # Talk on this Mac: Silero and Parakeet listen (/api/talk/listen), the chosen voice answers
+        caps.add("local_talk")  # Talk on this Mac: the voice server listens (/api/talk/listen), the chosen voice answers
     from odie import update
     if update.can_update():
         caps.add("update")  # this is the installed copy: the app can check for and start an update
@@ -1946,7 +1946,6 @@ async def voice_phonon_check(body: PhononCheckIn, request: Request):
         raise HTTPException(503, str(e))
     if kept["audio"] is not None:  # a voice Ollama already lists keeps its own preview
         _preview_path(request, "phonon", kept["id"]).write_bytes(kept["audio"])
-    await voice.settle_worker(store)
     engine, current = voice.get_tts(store)
     return {"engine": engine, "voice": current, "voices": voice.engine_voices("phonon", store)}
 
@@ -2106,31 +2105,11 @@ async def voice_transcript(body: TranscriptIn, request: Request):
     return {"saved": True}
 
 
-# --- Live hearing: the Mac's microphone through Odie's own voice server (voice_server/server.py, /stt/stream) ---
-NOT_RUNNING = "Odie's local voice isn't running"
-VOICE_OFF = "Odie's local voice is off (ODIE_VOICE=off)"
-
-
+# --- Live hearing: the app's microphone through the voice server's live stream (voiced's /v1/audio/stream) ---
 def _close_reason(text: str) -> str:
     """A WebSocket close reason fits in 123 bytes: a longer problem is cut there.
-    "local voice isn't set up: run `uv sync` in /a/very/long/path/voice_server" -> its first 123 bytes."""
+    "The voice server isn't answering: … a very long address …" -> its first 123 bytes."""
     return text.encode()[:123].decode(errors="ignore")
-
-
-async def _voice_ears_ready() -> str | None:
-    """Whether Odie's own voice server is up and can hear, started first if it is stopped (read-aloud with Phonon leaves
-    it stopped); None when it is ready, else why not (the 4503 reason). Stopped but set up -> started, None; never set
-    up -> "local voice isn't set up: ..."; running without the hearing models -> "Odie's local voice can't hear ...";
-    no worker at all (ODIE_VOICE=off) -> VOICE_OFF: whatever answers on ODIE_VOICE_PORT is someone else's service."""
-    from odie import voice, voice_worker
-    worker = voice_worker.current
-    if worker is None:
-        return VOICE_OFF
-    if not await worker.ensure():
-        return worker.problem or NOT_RUNNING
-    if not await voice.hearing_available():  # it runs now, so its /health decides
-        return "Odie's local voice can't hear: run `uv sync` in voice_server"
-    return None
 
 
 async def _app_to_voice(websocket: WebSocket, ears) -> None:
@@ -2209,18 +2188,20 @@ async def _close_app(websocket: WebSocket, code: int, reason: str = "") -> None:
 
 
 async def _listen(websocket: WebSocket) -> None:
-    """One listen, after the app's socket is accepted: the voice server ready and hearing, then the pass-through."""
+    """One listen, after the app's socket is accepted: the voice server's stream opened, then the pass-through."""
     import websockets
 
     from odie import voice
-    why_not = await _voice_ears_ready()
-    if why_not:
-        await _close_app(websocket, 4503, _close_reason(why_not))
+    found = voice.hearing(websocket.app.state.store)
+    if found is None:
+        await _close_app(websocket, 4503, voice.SERVER_NOT_HEARING)
         return
+    url, model = found
     try:
-        ears = await websockets.connect(voice.hearing_url(), max_size=None, open_timeout=5, proxy=None)  # never a proxy
+        # never through a proxy; the model loads on the first frames, so a cold start only delays "ready"
+        ears = await websockets.connect(voice.hearing_stream_url(url, model), max_size=None, open_timeout=5, proxy=None)
     except (OSError, TimeoutError, websockets.InvalidHandshake):
-        await _close_app(websocket, 4503, NOT_RUNNING)
+        await _close_app(websocket, 4503, voice.SERVER_NOT_HEARING)
         return
     code = 1000
     try:
@@ -2235,16 +2216,11 @@ async def _listen(websocket: WebSocket) -> None:
 
 @router.websocket("/talk/listen")
 async def talk_listen(websocket: WebSocket) -> None:
-    """Live hearing for a paired app (behind pairing, like every API): its 16 kHz PCM frames go to Odie's own voice
-    server's /stt/stream and that server's ready/speech/words/error events come back, as they are. Nothing is stored
-    or logged. 4503 when the voice server can't be started or can't hear; 1011 on an unexpected failure."""
-    from odie import voice
+    """Live hearing for a paired app (behind pairing, like every API): its 16 kHz PCM frames go to the voice server's
+    live stream and that server's ready/speech/words/error events come back, as they are. Nothing is stored or logged.
+    4503 when the voice server doesn't answer or can't hear; 1011 on an unexpected failure."""
     await websocket.accept()  # first, so a 4503 reaches the app (a close before accept is only an HTTP 403 there)
-    voice.hearing_streams += 1  # before the worker starts (up to 30 s): settle_worker must not stop it meanwhile
-    try:
-        await _listen(websocket)
-    finally:
-        voice.hearing_streams -= 1
+    await _listen(websocket)
 
 
 # --- Persona: the assistant's name and picture ---

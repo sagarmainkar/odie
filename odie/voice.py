@@ -412,82 +412,32 @@ def set_server(store: Store, url: str | None = None, style: str | None = None, s
     store.set_setting("voice", s)
 
 
-def worker_wanted(store: Store) -> bool:
-    """Whether read-aloud needs Odie's own voice worker: never any more, since read-aloud speaks through the voice
-    server. The worker now runs only while Talk listens through it (/api/talk/listen), until Talk moves too."""
-    return False
+# ── Talk's live hearing: the voice server's stream, passed through by /api/talk/listen (odie/app/routes.py) ──
+SERVER_NOT_HEARING = "The voice server isn't answering: start it with voiced start"
+HEARING_CHECK_WAIT = 0.5  # seconds: /api/health asks this, and the Mac waits only 2 s for /api/health
 
 
-def worker_wanted_at_launch(store: Store) -> bool:
-    """Whether Odie's own voice server starts at launch. Before Ollama has been asked, the default engine isn't known
-    (Phonon may be there), so only an engine the user chose counts; _learn_phonon decides the rest once Ollama answers.
-    Kokoro chosen -> True; Phonon chosen -> False; nothing chosen -> False (decided a moment later)."""
-    chosen = (store.get_setting("voice") or {}).get("engine")
-    if not chosen:
+def hearing_stream_url(url: str, model: str) -> str:
+    """The voice server's live listening WebSocket (voiced's /v1/audio/stream) for one hearing model.
+    "http://127.0.0.1:12000", "parakeet" -> "ws://127.0.0.1:12000/v1/audio/stream?model=parakeet";
+    "https://studio.local:12000/v1/", "whisper-small" -> "wss://studio.local:12000/v1/audio/stream?model=whisper-small"."""
+    root = voice_url.base(url)
+    if root.startswith("https://"):
+        root = "wss://" + root.removeprefix("https://")
+    else:
+        root = "ws://" + root.removeprefix("http://")
+    return f"{root}/v1/audio/stream?model={model}"
+
+
+async def hearing_available(store: Store, transport: httpx.AsyncBaseTransport | None = None) -> bool:
+    """Whether a paired app can listen through Odie (/api/talk/listen): the voice server answers, and it has a hearing
+    model. One quick check, so a slow server never holds up /api/health.
+    voiced up with parakeet -> True; voiced not running -> False; a server with only speaking models -> False."""
+    found = hearing(store)
+    if found is None:
         return False
-    return worker_wanted(store)
-
-
-async def settle_worker(store: Store) -> None:
-    """After the read-aloud engine changes: Odie's own voice server is stopped when read-aloud no longer uses it, so the
-    process goes away. When it does use it, nothing happens now: the next speech starts it (local_tts asks the worker
-    to be up first). Called by the async callers of set_tts, which is synchronous. A talk listening through the
-    server (/api/talk/listen, hearing_streams) keeps it running. Phonon chosen, 1 stream open -> left running;
-    Phonon chosen, 0 open -> stopped; Kokoro chosen -> left alone."""
-    from odie import voice_worker
-    worker = voice_worker.current
-    if worker is None or worker_wanted(store):
-        return
-    if hearing_streams > 0:
-        return  # a talk is listening through it (/api/talk/listen): the next settle, or Odie's exit, stops it
-    await worker.stop()
-
-
-def local_url() -> str:
-    """Odie's own voice worker (odie.voice_worker), on its own port: used now only for Talk's listening."""
-    from odie.voice_worker import voice_port
-    return f"http://127.0.0.1:{voice_port()}"
-
-
-# ── Hearing: the voice worker's /stt/stream, passed through by /api/talk/listen (odie/app/routes.py) ──
-hearing_streams = 0  # listen streams open now; settle_worker never stops the worker while one is open
-
-
-def hearing_url() -> str:
-    """The voice worker's live-hearing WebSocket: "ws://127.0.0.1:8771/stt/stream" on the default port."""
-    return local_url().replace("http://", "ws://", 1) + "/stt/stream"
-
-
-async def _health_hearing(url: str, timeout: float, transport: httpx.AsyncBaseTransport | None = None) -> bool | None:
-    """What the voice server's /health says about hearing, in one quick GET; None when nothing answers there.
-    {"hearing": true} -> True; {"hearing": false}, an older server without the field, or a broken answer -> False;
-    nothing on the port -> None."""
-    try:
-        async with httpx.AsyncClient(timeout=timeout, transport=transport) as c:
-            r = await c.get(f"{url}/health")
-    except httpx.HTTPError:
-        return None
-    try:
-        return r.status_code == 200 and r.json().get("hearing") is True
-    except (ValueError, AttributeError):
-        return False
-
-
-async def hearing_available(transport: httpx.AsyncBaseTransport | None = None) -> bool:
-    """Whether a paired app can listen through Odie (/api/talk/listen). The worker is normally stopped (read-aloud uses
-    Phonon), and the listen starts it, so being set up is enough until it runs; once it runs, its /health decides.
-    One GET with a short timeout, so a hung worker never holds up /api/health (the Mac waits 2 s for it).
-    Running and its /health says hearing -> True; running without the hearing models -> False; set up and stopped ->
-    True; never set up and stopped -> False; no worker at all (ODIE_VOICE=off) -> False: whatever answers on the port
-    is someone else's service, never asked."""
-    from odie import voice_worker
-    worker = voice_worker.current
-    if worker is None:
-        return False
-    answer = await _health_hearing(worker.url, 0.5, transport)
-    if answer is None:
-        return bool(worker.installed)  # stopped: the listen starts it
-    return answer
+    url, _ = found
+    return await voice_url.available(url, transport=transport, wait=HEARING_CHECK_WAIT)
 
 
 async def speak(store: Store, text: str, engine: str | None = None, voice: str | None = None,
@@ -1102,7 +1052,7 @@ def voice_in_chosen_engine(store: Store, asked: str) -> dict:
 
 
 class VoiceUnavailable(RuntimeError):
-    """A voice that can't speak right now: no OpenAI key, or Odie's local voice isn't running (the message says why)."""
+    """A voice that can't speak right now: no OpenAI key, or the voice server isn't answering (the message says why)."""
 
 
 def api_key() -> str:

@@ -546,8 +546,7 @@ def test_a_missing_model_names_the_model_to_pull():
     assert voice.phonon_problem(404, plain, "zoey", "phonon") == voice.PULL_PHONON
 
 
-def test_read_aloud_never_wants_odies_own_worker(tmp_path):
-    """Kokoro speaks through the voice server now: Odie's own worker runs only while Talk listens through it."""
-    s = _store(tmp_path)
-    voice.set_tts(s, "kokoro")
-    assert voice.worker_wanted(s) is False and voice.worker_wanted_at_launch(s) is False
+def test_odie_has_no_voice_worker_of_its_own():
+    """Every voice comes from the voice server (voiced) by its address: nothing in Odie starts or stops one."""
+    for gone in ("worker_wanted", "worker_wanted_at_launch", "settle_worker", "local_url", "hearing_url"):
+        assert not hasattr(voice, gone), gone

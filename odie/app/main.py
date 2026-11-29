@@ -86,26 +86,6 @@ def mount_addon_routes(app: FastAPI) -> None:
             logging.getLogger("odie").warning("add-on %s: its routes couldn't be mounted", a.name, exc_info=True)
 
 
-async def _launch_voice_worker(store: Store, logs) -> None:
-    """Odie's own voice server at launch: the worker is always made, so choosing Kokoro later starts it on demand, but
-    it is started now only when read-aloud uses it (voice.worker_wanted). Kokoro chosen -> started; Phonon or OpenAI
-    chosen -> made, not started: one process less."""
-    from odie import voice, voice_worker
-    logs.mkdir(parents=True, exist_ok=True)
-    voice_worker.current = voice_worker.VoiceWorker(log=logs / "voice.log")
-    if not voice.worker_wanted_at_launch(store):
-        return
-    await _start_voice_worker()
-
-
-async def _start_voice_worker() -> None:
-    from odie import voice_worker
-    try:
-        await voice_worker.current.start()
-    except Exception:  # noqa: BLE001 (voice never decides whether Odie starts)
-        logging.getLogger("odie").warning("local voice couldn't start", exc_info=True)
-
-
 async def _learn_phonon(store: Store) -> None:
     """Asks Ollama once at launch whether it has Phonon and which voices, and the voice server which models it has, so
     read-aloud's default engine knows before Settings is first opened. A missing or slow Ollama or voice server is
@@ -115,7 +95,6 @@ async def _learn_phonon(store: Store) -> None:
         if await voice.phonon_available():
             await voice.phonon_voices()
         await voice.learn_server_soon(store)  # the voice server's models, asked again until it is up (login order)
-        await voice.settle_worker(store)
     except Exception:  # noqa: BLE001 (voice never decides whether Odie starts)
         logging.getLogger("odie").info("couldn't ask Ollama or the voice server about voices", exc_info=True)
 
@@ -566,10 +545,8 @@ def create_app(runner=None, store: Store | None = None) -> FastAPI:
             app.state.runner = runner
         if devices.offer_setup(store):
             logging.getLogger("odie").info("No device is paired yet: the installer opens the link in %s", devices.setup_file())
-        from odie import embed_worker, machine, voice_worker
+        from odie import embed_worker, machine
         logs = (s.home / "logs") if s.home else s.data_dir
-        if runner is None and machine.local_voice_wanted():  # the real server, on a Mac that runs Odie's own voice
-            await _launch_voice_worker(store, logs)
         if runner is None:  # whether Ollama has Phonon, and its voices, in the background: Ollama never delays Odie starting
             app.state.phonon_task = asyncio.create_task(_learn_phonon(store))
         if runner is None and machine.local_embeddings_wanted():
@@ -633,9 +610,6 @@ def create_app(runner=None, store: Store | None = None) -> FastAPI:
         await app.state.live.close()
         from odie.browser import close_shared
         await close_shared()
-        if voice_worker.current is not None:
-            await voice_worker.current.stop()
-            voice_worker.current = None
         if embed_worker.current is not None:
             await embed_worker.current.stop()
             embed_worker.current = None

@@ -1,6 +1,7 @@
-"""Odie's own voice worker: Odie starts it as a child process (from its own voice_server folder, on its own port),
-restarts it if it dies, stops it with itself (and it dies with Odie however Odie exits), reuses another Odie's worker
-already on the port, and never uses some other service that happens to answer there (another app's voice server, say)."""
+"""A local service Odie runs (odie.child_worker; today the embedding service): Odie starts it as a child process (from
+its own folder, on its own port), restarts it if it dies, stops it with itself (and it dies with Odie however Odie
+exits), reuses another Odie's worker already on the port, and never uses some other service that happens to answer
+there (another app's server, say)."""
 import asyncio
 import os
 import socket
@@ -10,14 +11,21 @@ import time
 
 import pytest
 
-from odie import voice
-from odie.voice_worker import VoiceWorker
+from odie.child_worker import ChildWorker
+
+
+class TestWorker(ChildWorker):
+    """A child worker as a subclass names one: the stand-in service below calls itself "odie-voice"."""
+    __test__ = False  # not a test class
+    title = "odie-voice"
+    what = "the test service"
+    port_setting = "ODIE_TEST_PORT"
 
 FAKE = '''
 import json, os, sys, threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 port, title = int(sys.argv[1]), sys.argv[2]
-if os.environ.get("ODIE_PARENT_FD"):  # the same contract as voice_server/server.py: gone when the parent is
+if os.environ.get("ODIE_PARENT_FD"):  # the same contract as embed_server/server.py: gone when the parent is
     fd = int(os.environ["ODIE_PARENT_FD"])
     threading.Thread(target=lambda: (os.read(fd, 1), os._exit(0)), daemon=True).start()
 class H(BaseHTTPRequestHandler):
@@ -66,7 +74,7 @@ def workers():
 
 
 def worker(fake, port, made, title="odie-voice"):
-    w = VoiceWorker(port=port, cmd=[sys.executable, str(fake), str(port), title], log=fake.parent / "voice.log")
+    w = TestWorker(folder=fake.parent, port=port, cmd=[sys.executable, str(fake), str(port), title], log=fake.parent / "voice.log")
     made.append(w)
     return w
 
@@ -152,19 +160,12 @@ async def test_two_at_once_start_one_worker(fake, workers):
 
 
 async def test_a_broken_environment_never_stops_odie(tmp_path):
-    w = VoiceWorker(port=free_port(), cmd=[str(tmp_path / "gone" / "uvicorn")], log=tmp_path / "voice.log")
+    w = TestWorker(folder=tmp_path, port=free_port(), cmd=[str(tmp_path / "gone" / "uvicorn")], log=tmp_path / "voice.log")
     await w.start()  # no exception: voice never decides whether Odie starts
     assert w.proc is None and "couldn't start" in w.problem and not await w.ensure(1)
 
 
-async def test_without_its_environment_local_voice_is_off(tmp_path):
-    w = VoiceWorker(folder=tmp_path / "voice_server", port=free_port())
+async def test_without_its_environment_the_service_is_off(tmp_path):
+    w = TestWorker(folder=tmp_path / "service", port=free_port())
     await w.start()
     assert w.proc is None and not w.installed and "uv sync" in w.problem and not await w.ensure(1)
-
-
-def test_the_voice_calls_go_to_odies_port(monkeypatch):
-    monkeypatch.setenv("ODIE_VOICE_PORT", "8999")
-    assert voice.local_url() == "http://127.0.0.1:8999"
-    monkeypatch.delenv("ODIE_VOICE_PORT")
-    assert voice.local_url() == "http://127.0.0.1:8771"  # its own port, not the 8770 other voice servers use

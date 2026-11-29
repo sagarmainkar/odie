@@ -15,7 +15,7 @@ flowchart LR
   Runner --> Store[(SQLite: odie/store)]
   API --> Watch[Watcher and jobs: odie/watch, odie/jobs, odie/trackers]
   Watch --> Apps
-  API --> Voice[Voice worker: voice_server/]
+  API --> Voice[Voice server: voiced, by its address]
 ```
 
 ## The pieces
@@ -35,7 +35,7 @@ flowchart LR
 | Watcher | `odie/watch/`, `odie/trackers/` | Finds which app can list mail and events, polls it for trackers ("tell me when she replies") and for what's due. |
 | Jobs | `odie/jobs/`, `odie/background.py` | Reminders, the morning brief, news, approval expiry (APScheduler). |
 | Browser | `odie/browser/` | The Chrome, Edge, Chromium or Brave on the computer, driven over DevTools in Odie's own profile; public sites; the chat shows live frames. |
-| Voice | `odie/voice.py`, `voice_server/` | Read-aloud, podcasts (two hosts), dictation, talk. Kokoro runs locally in the voice worker; OpenAI voices are optional. |
+| Voice | `odie/voice.py`, `odie/voice_url.py` | Read-aloud, podcasts (two hosts), dictation, talk. The voice models run in the user's voice server (voiced), reached by its address; Phonon (Ollama) and OpenAI voices are the other options. |
 | Store | `odie/store/` | SQLite: settings, memories' index, tasks, approvals, audit, push subscriptions, devices. ADK sessions in their own database. |
 | Setup | `odie/setup/` | The first-run conversation: the brain check (`brain_check.py`), names, notes, search, voice, apps, phone. |
 | Command | `odie/cli.py` | `odie serve | start | stop | status | pair | logs | update | doctor | uninstall`. |

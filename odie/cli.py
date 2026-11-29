@@ -12,7 +12,7 @@ standard library only too.)
 Where everything is comes from the environment. The `odie` command file that scripts/install.sh writes sets it:
     ODIE_HOME            Odie's folder: data, keys, logs, and the live copy in app/   (~/.odie)
     ODIE_SERVICE_LABEL   the launchd service                                           (dev.odie.server)
-    ODIE_PORT            where Odie answers; its voice worker is on this + 771         (8000)
+    ODIE_PORT            where Odie answers                                            (8000)
     ODIE_BRANCH          what `odie update` moves to                                   (main)
     ODIE_BIN_DIR         where the odie command lives                                  (~/.local/bin)
     ODIE_LAUNCH_AGENTS   the launchd folder (tests only)                               (~/Library/LaunchAgents)
@@ -42,7 +42,6 @@ from pathlib import Path
 
 from odie.releases import RELEASES, follows_releases, newest_release  # standard library only, like this module
 
-VOICE_PORT_OFFSET = 771  # 8000 → 8771: each Odie port gets its own voice worker port
 EMBED_PORT_OFFSET = 772  # the embedding service's port: Odie's + 772 (ODIE_EMBED_PORT overrides)
 TOOL_DIRS = ["/opt/homebrew/bin", "/usr/local/bin"]  # uv, npm, node and tailscale live here, not on launchd's PATH
 SYSTEM_DIRS = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"]
@@ -62,7 +61,6 @@ class Install:
     branch: str
     bin_dir: Path
     agents_dir: Path
-    voice: bool  # whether Odie runs its local voice worker (ODIE_VOICE=off: no)
     embed: bool  # whether Odie runs its own embedding service (only with ODIE_EMBED=on)
 
     @property
@@ -102,10 +100,6 @@ class Install:
         return self.app / ".venv" / "bin" / "python"
 
     @property
-    def voice_port(self) -> int:
-        return self.port + VOICE_PORT_OFFSET
-
-    @property
     def embed_port(self) -> int:
         return self.port + EMBED_PORT_OFFSET
 
@@ -134,12 +128,6 @@ def setting(environ: Mapping[str, str], name: str, default: str) -> str:
     return default
 
 
-def voice_wanted(value: str) -> bool:
-    """Whether ODIE_VOICE asks for the local voice worker. "off", "0" and "no" turn it off; anything else (or unset)
-    leaves it on, the way the server reads it. Example: "off" → False, "" → True, "on" → True."""
-    return value.strip().lower() not in ("off", "0", "no")
-
-
 def embed_wanted(value: str) -> bool:
     """Whether ODIE_EMBED asks for Odie's own embedding service: off unless "on", "1" or "yes" (since 25 Oct 2026;
     EmbeddingGemma 2 on Ollama does the job without it). Example: "on" → True, "" → False, "off" → False."""
@@ -156,7 +144,6 @@ def install_from(environ: Mapping[str, str]) -> Install:
         branch=setting(environ, "ODIE_BRANCH", RELEASES),  # what updates follow: the newest release, or a branch
         bin_dir=Path(setting(environ, "ODIE_BIN_DIR", str(user_home / ".local" / "bin"))).expanduser(),
         agents_dir=Path(setting(environ, "ODIE_LAUNCH_AGENTS", str(user_home / "Library" / "LaunchAgents"))).expanduser(),
-        voice=voice_wanted(environ.get("ODIE_VOICE", "")),
         embed=embed_wanted(environ.get("ODIE_EMBED", "")),  # opt-in: ODIE_EMBED=on builds Odie's own embedding service
     )
 
@@ -414,11 +401,9 @@ def remember_rollback_point(inst: Install, commit: str) -> None:
 # ── building ──
 
 def build_steps(inst: Install) -> list[tuple[str, list[str], Path]]:
-    """What a checkout needs before it can run: Python packages, the voice worker's (unless voice is off), the embedding
-    service's (only with ODIE_EMBED=on), and the web app."""
+    """What a checkout needs before it can run: Python packages, the embedding service's (only with ODIE_EMBED=on), and
+    the web app. Voice needs nothing here: it comes from the user's voice server (voiced)."""
     steps = [("uv sync", ["uv", "sync", "--frozen"], inst.app)]
-    if inst.voice:
-        steps.append(("the voice worker's uv sync", ["uv", "sync", "--frozen"], inst.app / "voice_server"))
     if inst.embed:
         steps.append(("the embedding service's uv sync", ["uv", "sync", "--frozen"], inst.app / "embed_server"))
     steps.append(("npm ci", ["npm", "ci"], inst.app / "web"))
@@ -1163,7 +1148,7 @@ def command_file_text(inst: Install, environ: Mapping[str, str]) -> str:
         if environ.get(name):
             settings[name] = environ[name]
     exports = " ".join(f"{name}={shlex.quote(value)}" for name, value in settings.items())
-    cleared = " ".join(["ODIE_LAUNCH_AGENTS", "ODIE_VOICE_PORT", "ODIE_EMBED_PORT", "ODIE_PUBLIC_URL", "ODIE_DATA_DIR", "ODIE_CONFIG_DIR",
+    cleared = " ".join(["ODIE_LAUNCH_AGENTS", "ODIE_EMBED_PORT", "ODIE_PUBLIC_URL", "ODIE_DATA_DIR", "ODIE_CONFIG_DIR",
                         *PASSED_TO_SERVICE])
     return (
         "#!/bin/sh\n"
@@ -1187,12 +1172,10 @@ def cmd_write_command(inst: Install, environ: Mapping[str, str]) -> int:
 # ── odie serve (what launchd and scripts/start.sh run) ──
 
 def serve_environment(inst: Install, environ: Mapping[str, str], runner: Runner) -> dict[str, str]:
-    """The settings Odie starts with, shared by the service and scripts/start.sh: its home, its port, its voice
-    worker's port (port + 771 unless set), and the phone's address when `tailscale serve` points at this port (unless
+    """The settings Odie starts with, shared by the service and scripts/start.sh: its home, its port, its embedding
+    service's port (port + 772 unless set), and the phone's address when `tailscale serve` points at this port (unless
     ODIE_PUBLIC_URL is already set), so QR codes and links point at the phone's address."""
     env = {"ODIE_HOME": str(inst.home), "ODIE_PORT": str(inst.port)}
-    if not environ.get("ODIE_VOICE_PORT"):
-        env["ODIE_VOICE_PORT"] = str(inst.voice_port)
     if not environ.get("ODIE_EMBED_PORT"):
         env["ODIE_EMBED_PORT"] = str(inst.embed_port)
     if not environ.get("ODIE_PUBLIC_URL"):
@@ -1222,10 +1205,6 @@ def cmd_serve(inst: Install, runner: Runner) -> int:
     phone = os.environ.get("ODIE_PUBLIC_URL", "")
     if phone:
         where += f"  ·  phone: {phone}"
-    if inst.voice:
-        where += f"  ·  voice worker: port {os.environ['ODIE_VOICE_PORT']}"
-    else:
-        where += "  ·  voice worker: off"
     print(where, flush=True)
     # 3. Pairing: a setup link left from an earlier start is stale, so it goes; this start's one opens in the browser.
     link_file = inst.home / "setup-link"

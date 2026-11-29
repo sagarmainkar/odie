@@ -1,5 +1,5 @@
-/** Settings' Voice section: which engine to show, or the one line that stands in when there is none (the voice worker
- * off with ODIE_VOICE=off and no OpenAI key): the rest of Settings must render whatever /api/voice answers. */
+/** Settings' Voice section: which engine to show, or the one line that stands in when there is none (no voice server
+ * answering and no OpenAI key): the rest of Settings must render whatever /api/voice answers. */
 export type VoiceItem = { id: string; label: string; group?: string; note?: string; gender?: string | null; kept?: boolean };
 // server: a model on the voice server (voiced); styles: it speaks in tones (Libra)
 export type Engine = { id: string; label: string; note: string; local: boolean; available: boolean; voices: VoiceItem[]; server?: boolean; styles?: boolean };

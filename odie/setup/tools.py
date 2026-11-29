@@ -272,7 +272,6 @@ async def set_voice(store, engine: str, transport=None) -> dict:
     if engine == "phonon" and not await voice.phonon_available(transport):
         raise _Error("Ollama doesn't have Phonon yet: run `ollama pull phonon` (113 MB), then choose it again.")
     voice.set_tts(store, engine=engine)
-    await voice.settle_worker(store)
     state.mark(store, "voice", "done")
     return {"voice": engine}
 

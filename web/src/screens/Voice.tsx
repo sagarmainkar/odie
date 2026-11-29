@@ -92,7 +92,7 @@ function VoiceBody({ v, playing, play, kept, forget, save, saveServer }: BodyPro
     </div>
   );
   if (!shown.picker) {
-    // No engine at all (the voice worker off, no OpenAI key): the phone's own voice still reads replies.
+    // No engine at all (no voice server answering, no OpenAI key): the phone's own voice still reads replies.
     return (
       <Part>
         {about}

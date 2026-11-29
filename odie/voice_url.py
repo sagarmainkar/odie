@@ -47,12 +47,12 @@ def url_problem(url: str) -> str | None:
     return None
 
 
-async def available(url: str, transport: httpx.AsyncBaseTransport | None = None) -> bool:
-    """Whether a voice server answers at `url`: its /health, else its model list (a server that has no /health).
-    voiced running -> True; nothing on the port -> False."""
+async def available(url: str, transport: httpx.AsyncBaseTransport | None = None, wait: float = CHECK_WAIT) -> bool:
+    """Whether a voice server answers at `url` within `wait` seconds: its /health, else its model list (a server that
+    has no /health). voiced running -> True; nothing on the port -> False."""
     root = base(url)
     try:
-        async with httpx.AsyncClient(timeout=CHECK_WAIT, transport=transport) as client:
+        async with httpx.AsyncClient(timeout=wait, transport=transport) as client:
             reply = await client.get(f"{root}/health")
             if reply.status_code == 200:
                 return True
