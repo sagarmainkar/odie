@@ -224,7 +224,7 @@ async def test_a_chats_limit_is_read_at_its_first_turn_and_kept(isolated_setting
     import odie.app.runner as runner_mod
     sizes = {"deepseek-v4.1-flash:cloud": 1_048_576, "gemma-4-26b-a4b-it-qat": 70_000}
 
-    async def fake_window(sel, transport=None):
+    async def fake_window(sel, transport=None, store=None):
         return sizes.get(sel.model)
     monkeypatch.setattr(runner_mod, "context_window", fake_window)
     s = Store(tmp_path / "assistant.db")
@@ -234,7 +234,7 @@ async def test_a_chats_limit_is_read_at_its_first_turn_and_kept(isolated_setting
     assert await r._history_limit("chat-2026-10-15") == 300_000           # DeepSeek's 1M: 300k tokens, the cap
     s.set_setting("model.chat", {"provider": "lmstudio", "model": "gemma-4-26b-a4b-it-qat"})
     assert await r._history_limit("chat-2026-10-15") == 300_000           # the same chat keeps its limit
-    assert await r._history_limit("chat-2026-10-16") == 52_500            # a new chat reads Gemma's 70k
+    assert await r._history_limit("chat-2026-10-16") == 56_000            # a new chat reads Gemma's 70k
     assert not hasattr(r, "maybe_rollover")
     await r.close()
 
@@ -246,7 +246,7 @@ async def test_an_unknown_window_is_asked_again_next_turn_not_pinned(isolated_se
     import odie.app.runner as runner_mod
     answers = iter([None, None, 1_048_576, 70_000])
 
-    async def fake_window(sel, transport=None):
+    async def fake_window(sel, transport=None, store=None):
         return next(answers)
     monkeypatch.setattr(runner_mod, "context_window", fake_window)
     s = Store(tmp_path / "assistant.db")
@@ -336,7 +336,7 @@ async def test_the_limit_follows_the_chosen_models_context(isolated_settings, tm
     import odie.app.runner as runner_mod
     sizes = {"glm-5.3:cloud": 1_048_576, "qwen3.8-27b-splash": 75_000}
 
-    async def fake_window(sel, transport=None):
+    async def fake_window(sel, transport=None, store=None):
         return sizes.get(sel.model)
     monkeypatch.setattr(runner_mod, "context_window", fake_window)
     s = Store(tmp_path / "assistant.db")
@@ -345,7 +345,7 @@ async def test_the_limit_follows_the_chosen_models_context(isolated_settings, tm
     s.set_setting("model.chat", {"provider": "ollama", "model": "glm-5.3:cloud"})
     assert (await r.context_usage("2026-10-01"))["limit"] == 300_000  # 1M window, capped
     s.set_setting("model.chat", {"provider": "lmstudio", "model": "qwen3.8-27b-splash"})
-    assert (await r.context_usage("2026-10-01"))["limit"] == 56_250  # 3/4 of 75k
+    assert (await r.context_usage("2026-10-01"))["limit"] == 60_000  # 4/5 of 75k
     await r.close()
 
 
@@ -353,15 +353,15 @@ async def test_lm_studio_is_rechecked_because_its_loaded_size_can_change(isolate
     import odie.app.runner as runner_mod
     answers = iter([262_144, 32_000])  # first: not loaded yet (reports the maximum); then: loaded with 32k
 
-    async def fake_window(sel, transport=None):
+    async def fake_window(sel, transport=None, store=None):
         return next(answers)
     monkeypatch.setattr(runner_mod, "context_window", fake_window)
     s = Store(tmp_path / "assistant.db")
     s.init_schema()
     s.set_setting("model.chat", {"provider": "lmstudio", "model": "gemma-4-26b-a4b-it-qat"})
     r = OdieRunner(s)
-    assert await r.refresh_history_limit() == 196_608
-    assert await r.refresh_history_limit() == 24_000
+    assert await r.refresh_history_limit() == 209_715  # 4/5 of its 262,144
+    assert await r.refresh_history_limit() == 25_600  # then loaded with 32k: 4/5 of it
     await r.close()
 
 

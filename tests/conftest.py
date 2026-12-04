@@ -81,7 +81,7 @@ def no_real_voice_server(monkeypatch):
 @pytest.fixture(autouse=True)
 def no_model_probe(monkeypatch):
     """Tests never ask the real LM Studio or Ollama for a model's context size (a test that needs one patches it)."""
-    async def unknown(sel, transport=None):
+    async def unknown(sel, transport=None, store=None):
         return None
     import odie.app.runner as runner_mod
     monkeypatch.setattr(runner_mod, "context_window", unknown)

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { getJSON, postJSON } from "../api";
-import { KEY_PAGES, addressEditable, answerLine, movedAddress, providerSub, shouldTestBeforeSave, type AddressCheck, type ProviderInfo } from "../providers";
+import { KEY_PAGES, addressEditable, answerLine, contextLine, movedAddress, providerSub, shouldTestBeforeSave, type AddressCheck, type ProviderInfo } from "../providers";
 import { Collapse } from "./Collapse";
 import { Tile, type IconName, type TileColor } from "./Tile";
 
@@ -70,14 +70,18 @@ export function ProvidersSection() {
   );
 }
 
-/** The opened row: address (editable unless the environment fixes it), whether it answers, the key, and the way out
- *  (Remove for a custom provider or a saved key, Reset to default for a built-in one that was moved). */
+/** The opened row: address (editable unless the environment fixes it), whether it answers, the key, the context
+ *  window (tokens) chats compact at for its models, and the way out (Remove for a custom provider or a saved key,
+ *  Reset to default for a built-in one that was moved). */
 function ProviderPanel({ p, onClose, onSaved }: { p: ProviderInfo; onClose: () => void; onSaved: () => void }) {
   const saved = p.base_url ?? "";
   const [url, setUrl] = useState(saved);
   const [name, setName] = useState(p.name);
   const [key, setKey] = useState("");
   const [check, setCheck] = useState<AddressCheck | null>(null);
+  const [ctx, setCtx] = useState(p.context_tokens ? String(p.context_tokens) : "");
+  const [ctxBusy, setCtxBusy] = useState(false);
+  const [ctxError, setCtxError] = useState("");
   // On opening it asks whether the provider answers where it is now; a cloud preset without a key isn't asked (it
   // would only say "wants a key").
   const asksOnOpen = !(p.kind === "preset" && !p.connected);
@@ -91,6 +95,7 @@ function ProviderPanel({ p, onClose, onSaved }: { p: ProviderInfo; onClose: () =
   const urlChanged = url.trim().replace(/\/+$/, "") !== saved;
   const nameChanged = p.kind === "custom" && name.trim() !== p.name;
   const keyTyped = key.trim() !== "";
+  const ctxTyped = ctx.trim() !== (p.context_tokens ? String(p.context_tokens) : "");
   const dirty = urlChanged || nameChanged || keyTyped;
   const failedHere = tested === url.trim() && check !== null && !check.ok;
   const canRemove = p.kind === "custom" || (p.kind === "preset" && p.connected && !p.from_env);
@@ -142,6 +147,24 @@ function ProviderPanel({ p, onClose, onSaved }: { p: ProviderInfo; onClose: () =
     return act(() => send(`/api/providers/${p.id}/key`, "DELETE"));
   }
 
+  /** Saves the context window the user typed (tokens); the server checks the number and the next chat uses it. */
+  async function saveContext() {
+    setCtxBusy(true); setCtxError("");
+    const err = await send(`/api/providers/${p.id}/context`, "PUT", { tokens: Number(ctx) });
+    setCtxBusy(false);
+    if (err) { setCtxError(err); return; }
+    onSaved();
+  }
+
+  /** Forgets what was set here: the size is asked of the provider again, from the next chat. */
+  async function clearContext() {
+    setCtxBusy(true); setCtxError("");
+    const err = await send(`/api/providers/${p.id}/context`, "DELETE");
+    setCtxBusy(false);
+    if (err) { setCtxError(err); return; }
+    onSaved();
+  }
+
   let keyPlaceholder = `${p.name} API key`;
   if (p.kind === "custom") keyPlaceholder = p.has_key ? "Key saved · paste a new key to replace it" : "API key (optional)";
   else if (p.connected) keyPlaceholder = "Key saved · paste a new key to replace it";
@@ -190,6 +213,23 @@ function ProviderPanel({ p, onClose, onSaved }: { p: ProviderInfo; onClose: () =
         </label>
       )}
       {p.kind === "preset" && p.from_env && <div className="text-caption leading-4 text-muted">The key is set in Odie's environment.</div>}
+      <label className="flex flex-col gap-1">
+        <span className={label}>Context window (tokens)</span>
+        <div className="flex items-center gap-2">
+          <input value={ctx} onChange={(e) => { setCtx(e.target.value); setCtxError(""); }} placeholder="e.g. 131072" inputMode="numeric"
+            autoCapitalize="none" autoCorrect="off" className={`${input} flex-1 font-mono text-ui`} />
+          {ctxTyped && (
+            <button type="button" disabled={ctxBusy} onClick={() => void saveContext()} className="pill pill-solid h-9 text-ui shadow-none shrink-0">
+              {ctxBusy ? "Saving…" : "Save"}
+            </button>
+          )}
+          {p.context_tokens && (
+            <button type="button" disabled={ctxBusy} onClick={() => void clearContext()} className="pill h-9 text-ui shadow-none shrink-0">Use the server's</button>
+          )}
+        </div>
+        <span className="text-caption leading-4 text-muted">{contextLine({ ...p, context_tokens: ctxTyped ? null : p.context_tokens })}</span>
+        {ctxError && <span className="text-small text-warn-ink">{ctxError}</span>}
+      </label>
       {error && <div className="text-small text-warn-ink">{error}</div>}
       {confirming ? (
         <div className="rounded-control bg-warn-tint px-3 py-2.5 flex flex-wrap items-center gap-2">

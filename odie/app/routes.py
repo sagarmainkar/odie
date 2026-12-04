@@ -19,7 +19,8 @@ from sse_starlette.sse import EventSourceResponse
 
 from odie import approvals_mode, config, devices, persona, qr
 from odie.models import (BASE_URL_ENV, PRESET_BY_ID, PRESETS, Provider, address_problem, address_set_in_environment,
-                         all_providers, auth_headers, brain_chosen, check_address, custom_key_name, custom_providers,
+                         all_providers, auth_headers, brain_chosen, check_address, context_problem, context_setting,
+                         custom_key_name, custom_providers,
                          default_base_url, list_models, lm_studio_url, local_providers, preset_base_url,
                          refresh_fallback, reset_address, resolve_selection, save_address, slug, with_claude_v1)
 from odie.morning.round import add_brief_to_hello, hello_due, hello_for, morning_day, morning_round, round_running
@@ -3738,16 +3739,19 @@ async def providers_get(request: Request):
     from odie import models as models_mod  # through the module, so tests' stand-in for the local servers applies
     have = {p.id for p in all_providers(store)}
     answering = {row["id"] for row in await models_mod.ask_local_providers() if row["error"] is None}  # running now
+    set_sizes = context_setting(store)  # what the user set in the panel below, shown with each row
     rows = []
     for p in local_providers():
         rows.append({"id": p.id, "name": p.name, "kind": "local", "connected": p.id in answering,
-                     **_address_fields(p.id, p.base_url)})
+                     "context_tokens": set_sizes.get(p.id), **_address_fields(p.id, p.base_url)})
     for preset in PRESETS:
         rows.append({"id": preset.id, "name": preset.name, "kind": "preset", "connected": preset.id in have,
-                     "from_env": bool(os.environ.get(preset.env)), **_address_fields(preset.id, preset_base_url(preset))})
+                     "from_env": bool(os.environ.get(preset.env)), "window": preset.window,
+                     "context_tokens": set_sizes.get(preset.id),
+                     **_address_fields(preset.id, preset_base_url(preset))})
     for p in custom_providers(store):
         rows.append({"id": p.id, "name": p.name, "kind": "custom", "connected": True, "base_url": p.base_url,
-                     "has_key": bool(p.api_key)})
+                     "has_key": bool(p.api_key), "context_tokens": set_sizes.get(p.id)})
     return {"providers": rows}
 
 
@@ -3833,6 +3837,52 @@ async def provider_address_reset(pid: str, request: Request):
     reset_address(pid)
     request.app.state.store.audit("user", "provider_address_reset", result_summary=pid)
     _models_changed(request)
+    return {"ok": True}
+
+
+class ContextIn(BaseModel):
+    tokens: int = Field(ge=1, le=10_000_000)
+
+
+def _known_provider(pid: str, store) -> None:
+    """404 unless `pid` is a provider Odie can use now (running, keyed, custom) or a built-in one without a key yet."""
+    if pid not in BASE_URL_ENV and pid not in PRESET_BY_ID and pid not in {p.id for p in all_providers(store)}:
+        raise HTTPException(404, "unknown provider")
+
+
+def _forget_provider_window(request: Request, pid: str) -> None:
+    """The runner's cached context size for this provider's models leaves, so the next turn reads what was just set
+    (or asks the provider again after a clear). Chats already pinned keep their limit."""
+    forget = getattr(request.app.state.runner, "forget_windows", None)
+    if forget:
+        forget(pid)
+
+
+@router.put("/providers/{pid}/context")
+async def provider_context_put(pid: str, body: ContextIn, request: Request):
+    """Settings -> Providers: what this provider's models hold, in tokens, when the provider can't say (most custom
+    servers). Used from the next chat: its history is cut at 80% of this number instead of the 50,000 'can't say'
+    guess. A number the user typed also wins over what a provider does say."""
+    store = request.app.state.store
+    _known_provider(pid, store)
+    if problem := context_problem(body.tokens):
+        raise HTTPException(422, problem)
+    from odie.models import set_context
+    set_context(store, pid, body.tokens)
+    store.audit("user", "provider_context_set", result_summary=f"{pid}: {body.tokens} tokens")
+    _forget_provider_window(request, pid)
+    return {"ok": True, "context_tokens": body.tokens}
+
+
+@router.delete("/providers/{pid}/context")
+async def provider_context_delete(pid: str, request: Request):
+    """A provider's context back to what its provider reports (or 'can't say'): the number set here leaves."""
+    store = request.app.state.store
+    _known_provider(pid, store)
+    from odie.models import clear_context
+    clear_context(store, pid)
+    store.audit("user", "provider_context_cleared", result_summary=pid)
+    _forget_provider_window(request, pid)
     return {"ok": True}
 
 
