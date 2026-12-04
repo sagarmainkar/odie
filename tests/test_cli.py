@@ -177,21 +177,20 @@ def test_paths_come_from_the_environment(inst, tmp_path):
     assert inst.plist == tmp_path / "agents" / "dev.odie.unittest.plist"
     assert inst.command == tmp_path / "bin" / "odie"
     assert inst.server_log == tmp_path / "home" / "logs" / "server.log"
-    assert inst.voice_port == 8999 + 771
     assert inst.service.endswith("/dev.odie.unittest")
 
 
 def test_defaults_are_the_real_install():
     i = cli.install_from({})
-    assert i.home == REAL_HOME and i.label == REAL_LABEL and i.port == 8000 and i.voice_port == 8771
-    assert i.command == REAL_COMMAND and i.agents_dir == REAL_AGENTS and i.branch == "releases" and i.voice
+    assert i.home == REAL_HOME and i.label == REAL_LABEL and i.port == 8000
+    assert i.command == REAL_COMMAND and i.agents_dir == REAL_AGENTS and i.branch == "releases"
 
 
-def test_voice_wanted():
-    assert cli.voice_wanted("off") is False
-    assert cli.voice_wanted("0") is False
-    assert cli.voice_wanted("") is True
-    assert cli.voice_wanted("on") is True
+def test_no_voice_server_is_built_or_started():
+    """Voice comes from the user's voice server (voiced) by its address: nothing of Odie's own to build or start."""
+    inst = cli.install_from({})
+    assert not any("voice" in name for name, _, _ in cli.build_steps(inst))
+    assert not hasattr(inst, "voice_port")
 
 
 def test_tool_path_puts_homebrew_first():
@@ -652,8 +651,8 @@ def test_update_when_already_up_to_date(inst, world, capsys):
 def test_update_moves_to_the_newest_and_remembers_the_previous(inst, world, capsys):
     running_world(world)
     assert cli.cmd_update(inst, world) == 0
-    assert world.events == ["checkout @b", "build uv sync --frozen @b", "build uv sync --frozen @b",
-                            "build npm ci @b", "build npm run build @b", "kickstart @b"]  # Odie's and the voice worker's (the embedding service only with ODIE_EMBED=on)
+    assert world.events == ["checkout @b", "build uv sync --frozen @b",
+                            "build npm ci @b", "build npm run build @b", "kickstart @b"]  # Odie's (the embedding service only with ODIE_EMBED=on)
     assert world.head == NEW and world.running == NEW
     assert inst.previous_file.read_text().strip() == OLD
     out = capsys.readouterr().out
@@ -978,7 +977,7 @@ def test_the_command_file_never_replaces_someone_elses(inst, capsys):
 
 def test_serve_environment_without_tailscale(inst, world):
     env = cli.serve_environment(inst, {}, world)
-    assert env == {"ODIE_HOME": str(inst.home), "ODIE_PORT": "8999", "ODIE_VOICE_PORT": "9770", "ODIE_EMBED_PORT": "9771"}
+    assert env == {"ODIE_HOME": str(inst.home), "ODIE_PORT": "8999", "ODIE_EMBED_PORT": "9771"}
 
 
 def test_serve_environment_with_tailscale_pointing_here(inst, world):
@@ -988,8 +987,8 @@ def test_serve_environment_with_tailscale_pointing_here(inst, world):
 
 def test_serve_environment_keeps_what_is_set(inst, world):
     world.tailscale_serve = "|-- / proxy http://127.0.0.1:8999\n"
-    env = cli.serve_environment(inst, {"ODIE_PUBLIC_URL": "https://mine", "ODIE_VOICE_PORT": "9000"}, world)
-    assert "ODIE_PUBLIC_URL" not in env and "ODIE_VOICE_PORT" not in env
+    env = cli.serve_environment(inst, {"ODIE_PUBLIC_URL": "https://mine", "ODIE_EMBED_PORT": "9000"}, world)
+    assert "ODIE_PUBLIC_URL" not in env and "ODIE_EMBED_PORT" not in env
 
 
 def test_tailscale_serves_port():
@@ -1080,19 +1079,19 @@ def test_serve_sets_up_and_runs_uvicorn(env, world, monkeypatch, capsys):
     assert cli.cmd_serve(inst, world) == 0
     assert ran == {"app": "odie.app.main:create_app", "factory": True, "host": "127.0.0.1", "port": 8999,
                    "log_level": "info"}
-    assert os.environ["ODIE_HOME"] == str(inst.home) and os.environ["ODIE_VOICE_PORT"] == "9770"
+    assert os.environ["ODIE_HOME"] == str(inst.home) and os.environ["ODIE_EMBED_PORT"] == "9771"
     assert os.environ["ODIE_PUBLIC_URL"] == "https://mini.tail1234.ts.net"
     assert not (inst.home / "setup-link").exists()  # a stale link from an earlier start is never opened
-    assert "Odie: http://localhost:8999  ·  phone: https://mini.tail1234.ts.net  ·  voice worker: off" in capsys.readouterr().out
+    assert "Odie: http://localhost:8999  ·  phone: https://mini.tail1234.ts.net\n" in capsys.readouterr().out
 
 
 def test_the_embedding_service_is_built_only_when_asked_for(tmp_path):
     """Since 25 Oct 2026 Odie's own embedding service is opt-in (ODIE_EMBED=on): EmbeddingGemma 2 on Ollama does the
-    same job with no download or torch of Odie's own. The voice worker stays opt-out."""
+    same job with no download or torch of Odie's own."""
     inst = cli.install_from({"ODIE_HOME": str(tmp_path)})
     assert not inst.embed and inst.embed_port == 8000 + 772
     names = [name for name, _, _ in cli.build_steps(inst)]
-    assert "the embedding service's uv sync" not in names and "the voice worker's uv sync" in names
+    assert "the embedding service's uv sync" not in names
     on = cli.install_from({"ODIE_HOME": str(tmp_path), "ODIE_EMBED": "on"})
     assert on.embed and "the embedding service's uv sync" in [n for n, _, _ in cli.build_steps(on)]
     folder = next(folder for name, _, folder in cli.build_steps(on) if name.startswith("the embedding"))
@@ -1104,5 +1103,23 @@ def test_the_embedding_service_is_built_only_when_asked_for(tmp_path):
 def test_the_service_environment_names_the_embedding_port(tmp_path):
     inst = cli.install_from({"ODIE_HOME": str(tmp_path), "ODIE_PORT": "8100"})
     env = cli.serve_environment(inst, {}, cli.Runner())
-    assert env["ODIE_EMBED_PORT"] == "8872" and env["ODIE_VOICE_PORT"] == "8871"
+    assert env["ODIE_EMBED_PORT"] == "8872" and "ODIE_VOICE_PORT" not in env
     assert "ODIE_EMBED" in cli.PASSED_TO_SERVICE
+
+
+def test_an_update_clears_the_retired_voice_server_folder(inst, world):
+    """Odie's own voice server is gone (29 Nov): git removes its files, but its installed packages (voice_server/.venv,
+    1.2 GB) stay behind untracked. An update clears them; a checkout that still has the server keeps it."""
+    leftover = inst.app / "voice_server" / ".venv" / "lib"
+    leftover.mkdir(parents=True)
+    running_world(world)
+    assert cli.cmd_update(inst, world) == 0
+    assert not (inst.app / "voice_server").exists()
+
+
+def test_a_checkout_that_still_has_the_voice_server_keeps_it(inst):
+    kept = inst.app / "voice_server"
+    (kept / ".venv").mkdir(parents=True)
+    (kept / "server.py").write_text("# an older Odie, rolled back to\n")
+    cli.clear_retired(inst)
+    assert (kept / ".venv").exists()

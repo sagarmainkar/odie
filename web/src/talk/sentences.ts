@@ -1,16 +1,16 @@
 // What Talk says of a reply, sentence by sentence as it streams in (the Mac app's SentenceStream, kept small): only the
 // prose. Code, visual blocks and tables are drawn in the chat, never read out. Libra's sound tags stay in the words
 // (<laugh> is performed); the tone marker goes, and travels beside each sentence instead (toneOf).
-import { TONES } from "../blocks/voiceMarkup";
+import { latin, TONE_SOURCE } from "../blocks/voiceMarkup";
 
-const TONE_MARKER = new RegExp(`<tone:(${TONES.join("|")})>`, "i");
-const TONE_MARKERS = new RegExp(`[ \\t]*<tone:(?:${TONES.join("|")})>`, "gi");
+const TONE_MARKER = new RegExp(TONE_SOURCE, "i");
+const TONE_MARKERS = new RegExp(`[ \\t]*${TONE_SOURCE}`, "gi");
 
 /** The tone a reply asks for: "<tone:wry>You paid twice?" → "wry"; "Plain." → null; "<tone:grumpy>Hi" → null. */
 export function toneOf(text: string): string | null {
   const found = TONE_MARKER.exec(text);
   if (!found) return null;
-  return found[1].toLowerCase();
+  return latin(found[1]).toLowerCase();
 }
 
 /**

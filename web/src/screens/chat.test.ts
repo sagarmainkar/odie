@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chatOnScreen, shouldShowMorning } from "../morning";
-import { afterLastNewChat, askedFromHash, composerHeight, runFromHash } from "./Chat";
+import { afterLastNewChat, askedFromHash, composerHeight, runFromHash, showsTalkHere } from "./Chat";
 
 describe("composerHeight", () => {
   it("grows from one to five lines", () => {
@@ -59,5 +59,14 @@ describe("runFromHash", () => {
   it("reads the request a Today card's button sends", () => {
     expect(runFromHash("#chat?run=Show%20the%20draft%20for%20watch%20item%20mail%3Ar1")).toBe("Show the draft for watch item mail:r1");
     expect(runFromHash("#chat?q=hello")).toBeNull();
+  });
+});
+
+describe("showsTalkHere", () => {
+  // seen 29 Nov: switching to a personality hid Talk. Talk sends through the chat's own send, so it works for anyone.
+  it("shows Talk on this Mac for everyday Odie and for every personality", () => {
+    expect(showsTalkHere(new Set(["local_talk"]))).toBe(true);
+    expect(showsTalkHere(new Set(["dictation"]))).toBe(false);
+    expect(showsTalkHere(new Set(["local_talk", "talk"]))).toBe(false); // the held-back OpenAI Speak takes its place
   });
 });

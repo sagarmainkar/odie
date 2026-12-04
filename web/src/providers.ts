@@ -1,8 +1,10 @@
 /** One row of Settings → Providers. base_url is where Odie reaches it now; a built-in one (local, preset) also has
- *  default_url, its own address, and address_from_env when Odie's environment fixes the address. */
+ *  default_url, its own address, and address_from_env when Odie's environment fixes the address. context_tokens is
+ *  the context window the user set (tokens); a preset's own `window` is what Odie assumes when nothing is set. */
 export type ProviderInfo = {
   id: string; name: string; kind: "local" | "preset" | "custom"; connected: boolean; base_url?: string;
   from_env?: boolean; default_url?: string; address_from_env?: boolean; has_key?: boolean;
+  context_tokens?: number | null; window?: number | null;
 };
 export type Model = { id: string; local: boolean };
 /** What the server said when asked whether a provider answers (POST /api/providers/{id}/check). */
@@ -88,6 +90,22 @@ export function answerLine(check: AddressCheck | null): string {
   if (!check.ok) return check.problem ?? "It doesn't answer.";
   if (!check.models) return "Answers · no chat models loaded";
   return `Answers · ${check.models} ${check.models === 1 ? "model" : "models"}`;
+}
+
+const tokenCount = (n: number): string => n.toLocaleString("en-US");
+
+/** The line under the Context window field, saying what chats compact at for this provider.
+ *    {context_tokens: 131072}                     -> "Chats compact at 80% of this: 104,857 tokens."
+ *    {kind: "preset", window: 128000}             -> "Its models hold at least 128,000. Until you set a size, chats
+ *                                                     compact at 80% of that."
+ *    {kind: "custom"}                             -> "… Until you set one, chats compact at 80% of 50,000."
+ *    {kind: "local"}                              -> "Asked of the server each time it's used."
+ */
+export function contextLine(p: ProviderInfo): string {
+  if (p.context_tokens) return `Chats compact at 80% of this: ${tokenCount(Math.floor(p.context_tokens * 0.8))} tokens.`;
+  if (p.window) return `Its models hold at least ${tokenCount(p.window)}. Until you set a size, chats compact at 80% of that.`;
+  if (p.kind === "local") return "Asked of the server each time it's used.";
+  return "Until you set one, chats compact at 80% of 50,000 tokens.";
 }
 
 /** Whether pressing Save should first ask the typed address, rather than save straight away. Only a changed address

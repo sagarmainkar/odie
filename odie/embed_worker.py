@@ -1,6 +1,6 @@
 """Odie's own embedding service worker: embed_server/ (EmbeddingGemma 2 on this Mac), started by Odie as a child process
-on its own port (ODIE_EMBED_PORT, 8772) the way the voice worker is (odie/voice_worker.py: it dies with its Odie, is
-never someone else's, and is never in the way). Started at launch only when the vault's embeddings are set to Odie's
+on its own port (ODIE_EMBED_PORT, 8772) (odie/child_worker.py: it dies with its Odie, is never someone else's, and is
+never in the way). Started at launch only when the vault's embeddings are set to Odie's
 own service, and on demand when that is chosen in Settings."""
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 
 from odie.secrets import load_secret
-from odie.voice_worker import VoiceWorker
+from odie.child_worker import ChildWorker
 
 EMBED_DIR = Path(__file__).resolve().parent.parent / "embed_server"
 TITLE = "odie-embed"  # what embed_server/server.py calls itself
@@ -20,7 +20,7 @@ def embed_port() -> int:
     return int(os.environ.get("ODIE_EMBED_PORT", "8772"))
 
 
-class EmbedWorker(VoiceWorker):
+class EmbedWorker(ChildWorker):
     title = TITLE
     what = "local embeddings"
     port_setting = "ODIE_EMBED_PORT"

@@ -19,7 +19,8 @@ from sse_starlette.sse import EventSourceResponse
 
 from odie import approvals_mode, config, devices, persona, qr
 from odie.models import (BASE_URL_ENV, PRESET_BY_ID, PRESETS, Provider, address_problem, address_set_in_environment,
-                         all_providers, auth_headers, brain_chosen, check_address, custom_key_name, custom_providers,
+                         all_providers, auth_headers, brain_chosen, check_address, context_problem, context_setting,
+                         custom_key_name, custom_providers,
                          default_base_url, list_models, lm_studio_url, local_providers, preset_base_url,
                          refresh_fallback, reset_address, resolve_selection, save_address, slug, with_claude_v1)
 from odie.morning.round import add_brief_to_hello, hello_due, hello_for, morning_day, morning_round, round_running
@@ -83,7 +84,7 @@ async def health(request: Request) -> dict[str, Any]:
         connections.update(more)
     from odie import update, voice
     brain_reachable = lm or chosen["provider"] != "lmstudio"  # only LM Studio is probed here; a cloud brain has its key
-    hearing = await voice.hearing_available()  # the Mac listens through /api/talk/listen when this is true
+    hearing = await voice.hearing_available(request.app.state.store)  # the Mac listens through /api/talk/listen when this is true
     return {"status": "ok", "name": "Odie", "version": update.version(), "model": chosen["model"], "provider": chosen["provider"],
             "leaves_mini": chosen["leaves_mini"], "lm_studio": lm, "connections": connections,
             "brain_chosen": brain_chosen(request.app.state.store), "brain_reachable": brain_reachable, "hearing": hearing,
@@ -980,7 +981,7 @@ async def capabilities_get(request: Request) -> dict[str, Any]:
         caps.add("talk")       # the Speak button: a live conversation through OpenAI (held back for now)
     from odie import machine
     if machine.local_voice_wanted():
-        caps.add("local_talk")  # Talk on this Mac: Silero and Parakeet listen (/api/talk/listen), the chosen voice answers
+        caps.add("local_talk")  # Talk on this Mac: the voice server listens (/api/talk/listen), the chosen voice answers
     from odie import update
     if update.can_update():
         caps.add("update")  # this is the installed copy: the app can check for and start an update
@@ -1729,9 +1730,10 @@ class VoiceIn(BaseModel):
     voice: str | None = None
     engine: str | None = None
     reminders_spoken: bool | None = None
-    libra_style: str | None = Field(None, max_length=40)  # Libra's tone when a reply names none; "" for none
-    libra_url: str | None = Field(None, max_length=300)  # where the Libra server answers
-    libra_speed: str | None = Field(None, max_length=20)  # how quickly Libra talks: normal, brisk or quick
+    server_style: str | None = Field(None, max_length=40)  # the tone when a reply names none (a model with styles); "" for none
+    server_url: str | None = Field(None, max_length=300)  # where the voice server (voiced) answers
+    server_speed: str | None = Field(None, max_length=20)  # how quickly a model with styles talks: normal, brisk or quick
+    hear_model: str | None = Field(None, max_length=80)  # which of the voice server's models hears dictation
 
 
 class TtsIn(BaseModel):
@@ -1773,31 +1775,32 @@ async def voice_get(request: Request):
     phonon_ok = await voice.phonon_available()  # Ollama has a phonon model: one quick /api/tags per Settings open
     if phonon_ok:
         await voice.phonon_voices()  # Ollama's list, asked once per process
+    server_ok = await voice.learn_server(store)  # the voice server's models: one quick /v1/models per Settings open
     engine, current = voice.get_tts(store)
     openai_ok = bool(load_secret("OPENAI_API_KEY"))
-    local_ok = await voice.own_server_can_speak() if machine.local_voice_wanted() else False  # not asked for where it can't run
     hidden = voice.disabled()
-    voice_settings = store.get_setting("voice") or {}
-    libra_url = voice.voice_libra.server_url(voice_settings)
-    libra_ok = await voice.voice_libra.available(libra_url)  # one quick /health per Settings open
+    voice_settings = voice.migrated(store.get_setting("voice") or {})
+    hearing = voice.hearing(store)
 
-    def ready(engine_id: str, local: bool) -> bool:
-        """Whether an engine can speak now: Phonon when Ollama has it, Libra when its server answers, Odie's own
-        server when it can, OpenAI with its key. phonon, Ollama has it -> True; libra, nothing on its address ->
-        False; kokoro, voice server not set up -> False; openai, no key -> False."""
+    def ready(engine_id: str) -> bool:
+        """Whether an engine can speak now: Phonon when Ollama has it, a voice server model when the server answers,
+        OpenAI with its key. phonon, Ollama has it -> True; kokoro, nothing on the server's address -> False;
+        openai, no key -> False."""
         if engine_id == "phonon":
             return phonon_ok
-        if engine_id == "libra":
-            return libra_ok
-        return local_ok if local else openai_ok
-    engines = [{"id": k, **v, "available": ready(k, v["local"]), "voices": voice.engine_voices(k, store)}
+        if voice.is_server_engine(engine_id):
+            return server_ok
+        return openai_ok
+    engines = [{"id": k, **v, "available": ready(k), "voices": voice.engine_voices(k, store),
+                "styles": voice.has_styles(k), "server": voice.is_server_engine(k)}
                for k, v in voice.ENGINES.items() if k not in hidden and (v["local"] or openai_ok)]  # OpenAI only with its key
-    # local_voice: whether Odie's own voice is meant to run on this Mac at all (False on an Intel Mac: Settings says why)
+    # local_voice: whether a voice server is expected on this Mac (False on an Intel Mac: Settings says why)
     return {"available": openai_ok, "engine": engine, "voice": current, "talk_voice": voice.get_voice(store), "engines": engines,
             "local_voice": machine.local_voice_wanted(),
-            "libra": {"url": libra_url, "tone": voice.voice_libra.settings_tone(voice_settings) or "",
-                      "tones": voice.voice_libra.TONES, "answering": libra_ok,
-                      "speed": voice.voice_libra.settings_speed(voice_settings), "speeds": list(voice.voice_libra.SPEEDS)},
+            "server": {"url": voice.server_url(store), "answering": server_ok,
+                       "tone": voice.voice_libra.settings_tone(voice_settings) or "", "tones": voice.voice_libra.TONES,
+                       "speed": voice.voice_libra.settings_speed(voice_settings), "speeds": list(voice.voice_libra.SPEEDS),
+                       "hear_model": hearing[1] if hearing else "", "hear_models": voice.hearing_models()},
             "reminders_spoken": voice.reminders_spoken(store),
             "voices": voice.VOICES, "models": {"tts": voice.tts_model(), "stt": voice.stt_model(), "realtime": voice.REALTIME_MODEL}}
 
@@ -1806,24 +1809,29 @@ async def voice_get(request: Request):
 async def voice_put(body: VoiceIn, request: Request):
     from odie import voice
     store = request.app.state.store
-    if body.libra_url is not None:
-        problem = voice.voice_libra.url_problem(body.libra_url)
+    if body.server_url is not None:
+        problem = voice.voice_url.url_problem(body.server_url)
         if problem is not None:
             raise HTTPException(422, problem)
-        voice.set_libra(store, url=body.libra_url.strip())
-    if body.libra_style is not None:
-        tone = body.libra_style.strip().lower()
+        voice.set_server(store, url=voice.voice_url.base(body.server_url))
+        await voice.learn_server(store)  # the new server's models become the engines
+    if body.server_style is not None:
+        tone = body.server_style.strip().lower()
         if tone and tone not in voice.voice_libra.TONES:
-            raise HTTPException(422, f"Libra has no tone called {body.libra_style!r}.")
-        voice.set_libra(store, tone=tone)
-    if body.libra_speed is not None:
-        speed = body.libra_speed.strip().lower()
+            raise HTTPException(422, f"There's no tone called {body.server_style!r}.")
+        voice.set_server(store, style=tone)
+    if body.server_speed is not None:
+        speed = body.server_speed.strip().lower()
         if speed not in voice.voice_libra.SPEEDS:
-            raise HTTPException(422, f"Libra has no speed called {body.libra_speed!r}.")
-        voice.set_libra(store, speed=speed)
+            raise HTTPException(422, f"There's no speed called {body.server_speed!r}.")
+        voice.set_server(store, speed=speed)
+    if body.hear_model is not None:
+        model = body.hear_model.strip()
+        if model not in voice.hearing_models():
+            raise HTTPException(422, f"The voice server has no hearing model called {body.hear_model!r}.")
+        voice.set_hearing(store, model)
     engine, v = voice.set_tts(store, body.engine, body.voice)
-    await voice.settle_worker(store)  # away from Kokoro: Odie's own voice server stops
-    request.app.state.runner.invalidate_prompt()  # to or from Libra: the voice markup rule follows on the next message
+    request.app.state.runner.invalidate_prompt()  # to or from a model with styles: the voice markup rule follows
     if engine == "openai" and body.voice:
         voice.set_voice(store, body.voice)  # an OpenAI voice is also Talk's voice
     if body.reminders_spoken is not None:
@@ -1833,7 +1841,7 @@ async def voice_put(body: VoiceIn, request: Request):
 
 def _preview_path(request: Request, engine: str, voice_id: str, how: str = "") -> Path:
     """Where a voice's preview is kept: one file per engine, voice, assistant name and user name (a rename makes a new
-    one), and for Libra per tone and speed (`how`, "wry-brisk"). The voice id goes in as a slug: Phonon's names have
+    one), and for a model with styles per tone and speed (`how`, "wry-brisk"). The voice id goes in as a slug: Phonon's names have
     spaces, accents and brackets ("Noémie (phonon:fr)")."""
     from odie import persona, profile
     name = persona.get(request.app.state.store)["name"]
@@ -1863,29 +1871,31 @@ async def _preview(request: Request, engine: str, voice_id: str, tone: str | Non
     name = persona.get(store)["name"]
     user = profile.get(store)["user_name"]
     how = ""
-    if engine == "libra":
+    styled = voice.has_styles(engine)
+    if styled:
         tone = _libra_preview_tone(tone)
-        speed = _libra_preview_speed(speed, store.get_setting("voice") or {})
+        speed = _libra_preview_speed(speed, voice.migrated(store.get_setting("voice") or {}))
         how = f"{tone}-{speed}"
     path = _preview_path(request, engine, voice_id, how)
     ext = path.suffix.lstrip(".")
     if not path.exists():
         hi = f"Hi {user}" if user else "Hi"
-        line = (f"{hi}! <laugh> I'm {name}. This is how I sound when I read to you." if engine == "maya1"
-                else f"{hi}, I'm {name}. This is how I'll sound when I read to you.")
+        line = f"{hi}, I'm {name}. This is how I'll sound when I read to you."
         try:
             if engine == "openai":
                 audio = await voice.tts(line, voice_id, key=_voice_guard())
-            elif engine == "libra":
-                audio = await voice.libra_tts(store, _libra_preview_line(hi, name), voice_id, tone=tone, speed=speed)
+            elif styled:
+                audio = await voice.server_tts(store, _libra_preview_line(hi, name), engine, voice_id, tone=tone, speed=speed)
+            elif voice.is_server_engine(engine):
+                audio = await voice.server_tts(store, line, engine, voice_id)
             else:
-                audio = await voice.local_tts(engine, line, voice_id)
+                audio = await voice.phonon_tts(line, voice_id)
         except voice.VoiceUnavailable as e:
             raise HTTPException(503, str(e))
         except httpx.HTTPError as e:
             raise HTTPException(502, f"{engine} preview failed: {type(e).__name__}")
         path.write_bytes(audio)
-    kept_for = "no-cache" if engine == "libra" else "public, max-age=86400"  # Libra's changes with its speed setting
+    kept_for = "no-cache" if styled else "public, max-age=86400"  # a styled model's changes with its speed setting
     return Response(path.read_bytes(), media_type="audio/mpeg" if ext == "mp3" else "audio/wav", headers={"Cache-Control": kept_for})
 
 
@@ -1937,7 +1947,6 @@ async def voice_phonon_check(body: PhononCheckIn, request: Request):
         raise HTTPException(503, str(e))
     if kept["audio"] is not None:  # a voice Ollama already lists keeps its own preview
         _preview_path(request, "phonon", kept["id"]).write_bytes(kept["audio"])
-    await voice.settle_worker(store)
     engine, current = voice.get_tts(store)
     return {"engine": engine, "voice": current, "voices": voice.engine_voices("phonon", store)}
 
@@ -1983,14 +1992,26 @@ async def tts_route(body: TtsIn, request: Request):
 
 
 @router.post("/stt")
-async def stt_route(file: UploadFile = File(...)):
+async def stt_route(request: Request, file: UploadFile = File(...)):
+    """Dictation: the recording heard on the voice server, else by OpenAI when its key is there. With neither, 503
+    saying how to get one, so the app can say it and the phone's own dictation is still there."""
     from odie import voice
-    key = _voice_guard()
     data = await file.read()
     if not data:
         raise HTTPException(400, "empty recording")
+    filename = file.filename or "speech.webm"
+    mime = file.content_type or "audio/webm"
     try:
-        text = await voice.stt(data, file.filename or "speech.webm", file.content_type or "audio/webm", key=key)
+        return {"text": await voice.hear(request.app.state.store, data, filename, mime)}
+    except voice.VoiceUnavailable as e:
+        problem = str(e)
+    try:
+        key = voice.api_key()
+    except voice.VoiceUnavailable:
+        log.info("dictation: %s; no OpenAI key either", problem)
+        raise HTTPException(503, "To dictate, start your voice server (voiced start) or add an OpenAI key in Settings.")
+    try:
+        text = await voice.stt(data, filename, mime, key=key)
     except httpx.HTTPError as e:
         raise HTTPException(502, f"OpenAI transcription failed: {type(e).__name__}")
     return {"text": text}
@@ -2085,31 +2106,11 @@ async def voice_transcript(body: TranscriptIn, request: Request):
     return {"saved": True}
 
 
-# --- Live hearing: the Mac's microphone through Odie's own voice server (voice_server/server.py, /stt/stream) ---
-NOT_RUNNING = "Odie's local voice isn't running"
-VOICE_OFF = "Odie's local voice is off (ODIE_VOICE=off)"
-
-
+# --- Live hearing: the app's microphone through the voice server's live stream (voiced's /v1/audio/stream) ---
 def _close_reason(text: str) -> str:
     """A WebSocket close reason fits in 123 bytes: a longer problem is cut there.
-    "local voice isn't set up: run `uv sync` in /a/very/long/path/voice_server" -> its first 123 bytes."""
+    "The voice server isn't answering: … a very long address …" -> its first 123 bytes."""
     return text.encode()[:123].decode(errors="ignore")
-
-
-async def _voice_ears_ready() -> str | None:
-    """Whether Odie's own voice server is up and can hear, started first if it is stopped (read-aloud with Phonon leaves
-    it stopped); None when it is ready, else why not (the 4503 reason). Stopped but set up -> started, None; never set
-    up -> "local voice isn't set up: ..."; running without the hearing models -> "Odie's local voice can't hear ...";
-    no worker at all (ODIE_VOICE=off) -> VOICE_OFF: whatever answers on ODIE_VOICE_PORT is someone else's service."""
-    from odie import voice, voice_worker
-    worker = voice_worker.current
-    if worker is None:
-        return VOICE_OFF
-    if not await worker.ensure():
-        return worker.problem or NOT_RUNNING
-    if not await voice.hearing_available():  # it runs now, so its /health decides
-        return "Odie's local voice can't hear: run `uv sync` in voice_server"
-    return None
 
 
 async def _app_to_voice(websocket: WebSocket, ears) -> None:
@@ -2188,18 +2189,20 @@ async def _close_app(websocket: WebSocket, code: int, reason: str = "") -> None:
 
 
 async def _listen(websocket: WebSocket) -> None:
-    """One listen, after the app's socket is accepted: the voice server ready and hearing, then the pass-through."""
+    """One listen, after the app's socket is accepted: the voice server's stream opened, then the pass-through."""
     import websockets
 
     from odie import voice
-    why_not = await _voice_ears_ready()
-    if why_not:
-        await _close_app(websocket, 4503, _close_reason(why_not))
+    found = voice.hearing(websocket.app.state.store)
+    if found is None:
+        await _close_app(websocket, 4503, voice.SERVER_NOT_HEARING)
         return
+    url, model = found
     try:
-        ears = await websockets.connect(voice.hearing_url(), max_size=None, open_timeout=5, proxy=None)  # never a proxy
+        # never through a proxy; the model loads on the first frames, so a cold start only delays "ready"
+        ears = await websockets.connect(voice.hearing_stream_url(url, model), max_size=None, open_timeout=5, proxy=None)
     except (OSError, TimeoutError, websockets.InvalidHandshake):
-        await _close_app(websocket, 4503, NOT_RUNNING)
+        await _close_app(websocket, 4503, voice.SERVER_NOT_HEARING)
         return
     code = 1000
     try:
@@ -2214,16 +2217,11 @@ async def _listen(websocket: WebSocket) -> None:
 
 @router.websocket("/talk/listen")
 async def talk_listen(websocket: WebSocket) -> None:
-    """Live hearing for a paired app (behind pairing, like every API): its 16 kHz PCM frames go to Odie's own voice
-    server's /stt/stream and that server's ready/speech/words/error events come back, as they are. Nothing is stored
-    or logged. 4503 when the voice server can't be started or can't hear; 1011 on an unexpected failure."""
-    from odie import voice
+    """Live hearing for a paired app (behind pairing, like every API): its 16 kHz PCM frames go to the voice server's
+    live stream and that server's ready/speech/words/error events come back, as they are. Nothing is stored or logged.
+    4503 when the voice server doesn't answer or can't hear; 1011 on an unexpected failure."""
     await websocket.accept()  # first, so a 4503 reaches the app (a close before accept is only an HTTP 403 there)
-    voice.hearing_streams += 1  # before the worker starts (up to 30 s): settle_worker must not stop it meanwhile
-    try:
-        await _listen(websocket)
-    finally:
-        voice.hearing_streams -= 1
+    await _listen(websocket)
 
 
 # --- Persona: the assistant's name and picture ---
@@ -3741,16 +3739,19 @@ async def providers_get(request: Request):
     from odie import models as models_mod  # through the module, so tests' stand-in for the local servers applies
     have = {p.id for p in all_providers(store)}
     answering = {row["id"] for row in await models_mod.ask_local_providers() if row["error"] is None}  # running now
+    set_sizes = context_setting(store)  # what the user set in the panel below, shown with each row
     rows = []
     for p in local_providers():
         rows.append({"id": p.id, "name": p.name, "kind": "local", "connected": p.id in answering,
-                     **_address_fields(p.id, p.base_url)})
+                     "context_tokens": set_sizes.get(p.id), **_address_fields(p.id, p.base_url)})
     for preset in PRESETS:
         rows.append({"id": preset.id, "name": preset.name, "kind": "preset", "connected": preset.id in have,
-                     "from_env": bool(os.environ.get(preset.env)), **_address_fields(preset.id, preset_base_url(preset))})
+                     "from_env": bool(os.environ.get(preset.env)), "window": preset.window,
+                     "context_tokens": set_sizes.get(preset.id),
+                     **_address_fields(preset.id, preset_base_url(preset))})
     for p in custom_providers(store):
         rows.append({"id": p.id, "name": p.name, "kind": "custom", "connected": True, "base_url": p.base_url,
-                     "has_key": bool(p.api_key)})
+                     "has_key": bool(p.api_key), "context_tokens": set_sizes.get(p.id)})
     return {"providers": rows}
 
 
@@ -3836,6 +3837,52 @@ async def provider_address_reset(pid: str, request: Request):
     reset_address(pid)
     request.app.state.store.audit("user", "provider_address_reset", result_summary=pid)
     _models_changed(request)
+    return {"ok": True}
+
+
+class ContextIn(BaseModel):
+    tokens: int = Field(ge=1, le=10_000_000)
+
+
+def _known_provider(pid: str, store) -> None:
+    """404 unless `pid` is a provider Odie can use now (running, keyed, custom) or a built-in one without a key yet."""
+    if pid not in BASE_URL_ENV and pid not in PRESET_BY_ID and pid not in {p.id for p in all_providers(store)}:
+        raise HTTPException(404, "unknown provider")
+
+
+def _forget_provider_window(request: Request, pid: str) -> None:
+    """The runner's cached context size for this provider's models leaves, so the next turn reads what was just set
+    (or asks the provider again after a clear). Chats already pinned keep their limit."""
+    forget = getattr(request.app.state.runner, "forget_windows", None)
+    if forget:
+        forget(pid)
+
+
+@router.put("/providers/{pid}/context")
+async def provider_context_put(pid: str, body: ContextIn, request: Request):
+    """Settings -> Providers: what this provider's models hold, in tokens, when the provider can't say (most custom
+    servers). Used from the next chat: its history is cut at 80% of this number instead of the 50,000 'can't say'
+    guess. A number the user typed also wins over what a provider does say."""
+    store = request.app.state.store
+    _known_provider(pid, store)
+    if problem := context_problem(body.tokens):
+        raise HTTPException(422, problem)
+    from odie.models import set_context
+    set_context(store, pid, body.tokens)
+    store.audit("user", "provider_context_set", result_summary=f"{pid}: {body.tokens} tokens")
+    _forget_provider_window(request, pid)
+    return {"ok": True, "context_tokens": body.tokens}
+
+
+@router.delete("/providers/{pid}/context")
+async def provider_context_delete(pid: str, request: Request):
+    """A provider's context back to what its provider reports (or 'can't say'): the number set here leaves."""
+    store = request.app.state.store
+    _known_provider(pid, store)
+    from odie.models import clear_context
+    clear_context(store, pid)
+    store.audit("user", "provider_context_cleared", result_summary=pid)
+    _forget_provider_window(request, pid)
     return {"ok": True}
 
 
