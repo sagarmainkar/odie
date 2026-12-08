@@ -11,6 +11,13 @@ describe("hideVoiceMarkup", () => {
     expect(hideVoiceMarkup("<sigh> Long day. <short pause> Rest now.")).toBe(" Long day. Rest now.");
   });
 
+  it("takes a marker written with a space after its bracket out whole (seen live 8 Dec: every Talk reply began with <)", () => {
+    expect(hideVoiceMarkup("< tone:warm> Understood. < laugh> No more.")).toBe(" Understood. No more.");
+    expect(toneOf("< tone:warm> Understood.")).toBe("warm");
+    expect(speechOf("< tone:warm> Understood.")).toBe(" Understood.");
+    expect(hideVoiceMarkup("if a < b, tone it down")).toBe("if a < b, tone it down");
+  });
+
   it("reads markers in any case", () => {
     expect(hideVoiceMarkup("<TONE:Calm>Breathe <Sigh>.")).toBe("Breathe.");
   });
