@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { liveLabel, useLive } from "../live";
 import { loadThinking, saveThinking, thinkingAfter, type ChatThinking } from "../thinking";
 import { ThinkChip, ThinkSwitch } from "../components/ThinkHarder";
-import { has, useCaps, userCountry } from "../capabilities";
+import { type Caps, has, useCaps, userCountry } from "../capabilities";
 import { ideasFor } from "../ideas";
 import { getJSON, postJSON, todayISO } from "../api";
 import { speak, stopSpeaking } from "../voice";
@@ -196,6 +196,15 @@ export function runFromHash(hash: string): string | null {
 }
 
 /** Composer height for its content, 1 to 5 lines; "" (natural height) while hidden, when there is nothing to measure. */
+/**
+ * Whether the composer offers Talk on this Mac (LocalTalk): when the Mac can listen, for everyday Odie and for any
+ * personality alike (the spoken words go through the chat's own send, to whoever is picked). The held-back OpenAI
+ * Speak takes its place when granted.  ["local_talk"] → true;  ["local_talk", "talk"] → false;  [] → false
+ */
+export function showsTalkHere(caps: Caps): boolean {
+  return has(caps, "local_talk") && !has(caps, "talk");
+}
+
 export function composerHeight(scrollHeight: number): string {
   return scrollHeight > 0 ? `${Math.min(scrollHeight, 22 * 5 + 4)}px` : "";
 }
@@ -939,7 +948,7 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
             <ThinkChip on={thinking} onTap={() => setPlusOpen(true)} />
             <span className="flex-1" />
             {/* Talk (a live voice conversation) is held back for now: the server never grants "talk", so this stays hidden. */}
-            {has(caps, "local_talk") && !has(caps, "talk") && pick === "" && (  /* Talk with Odie on this Mac */
+            {showsTalkHere(caps) && (  /* Talk on this Mac, with whoever is picked */
               <button type="button" onClick={() => { stopSpeaking(); setTalkAudio(openTalkAudio()); }} aria-label={`Talk with ${name}`} className="pill pill-flat h-[42px]"><Glyph name="wave" size={18} /> Talk</button>
             )}
             {has(caps, "talk") && pick === "" && (  /* Talk is everyday Odie's in this build */

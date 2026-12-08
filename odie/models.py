@@ -373,23 +373,67 @@ async def chat_completion(store: Store, slot: str, messages: list[dict], thinkin
     return text
 
 
-HISTORY_LIMIT_SHARE = 0.75      # 3/4 of the model's window: room for the system prompt, tools and the reply
+HISTORY_LIMIT_SHARE = 0.80      # 4/5 of the model's window: room for the system prompt, tools and the reply
 HISTORY_LIMIT_CAP = 300_000      # a 1M window would make every turn slow and costly long before it filled
-HISTORY_LIMIT_UNKNOWN = 50_000   # a provider that can't say
+HISTORY_LIMIT_UNKNOWN = 50_000   # a provider that can't say and the user set nothing (Settings -> Providers does)
+
+# The context sizes the user set in Settings -> Providers, one number per provider id. A provider that can't say its
+# size (a custom OpenAI-style server, most of them) would leave chats compacting at HISTORY_LIMIT_UNKNOWN; a number
+# here says what its models hold, so the cut happens at HISTORY_LIMIT_SHARE of the real size instead.
+CONTEXT_SETTING = "providers.context"  # {"my-server": 131072}
 
 
 def history_limit_for(window: int | None) -> int:
     """Tokens a chat's history may reach before its older turns go as words only (odie.agent.compaction).
-      DeepSeek or Claude, 1M window -> 300,000 (the cap); GLM, 198k -> 148,500; Gemma at 70k -> 52,500;
+      DeepSeek or Claude, 1M window -> 300,000 (the cap); GLM, 198k -> 158,400; Gemma at 70k -> 56,000;
       a provider that can't say -> 50,000"""
     if not window:
         return HISTORY_LIMIT_UNKNOWN
     return min(HISTORY_LIMIT_CAP, int(window * HISTORY_LIMIT_SHARE))
 
 
-async def context_window(sel: Selection, transport: httpx.AsyncBaseTransport | None = None) -> int | None:
-    """The model's context size as its provider reports it: LM Studio's loaded size (else its maximum), or
-    Ollama's model info. None when the provider doesn't say or can't be reached."""
+def context_setting(store: Store) -> dict:
+    """The context sizes the user set in Settings -> Providers, by provider id.
+      {"my-server": 131072} stored -> {"my-server": 131072};  nothing stored -> {}"""
+    return store.get_setting(CONTEXT_SETTING, {}) or {}
+
+
+def context_problem(tokens: int) -> str | None:
+    """None when `tokens` can be a context window, else one sentence saying why not. Under 1,024 no chat model
+    holds it; over 10M no one does, and a typo there would let a chat overflow before the cut.
+      131072 -> None;  512 -> the 'at least 1,024' sentence;  99_000_000 -> the 'more context than any model' one"""
+    if not isinstance(tokens, int) or tokens < 1024:
+        return "A context window is a number of tokens, at least 1,024."
+    if tokens > 10_000_000:
+        return "That's more context than any model has; check the number."
+    return None
+
+
+def set_context(store: Store, provider_id: str, tokens: int) -> None:
+    """Remembers that this provider's models hold `tokens`, for context_window to use instead of asking."""
+    settings = dict(context_setting(store))
+    settings[provider_id] = tokens
+    store.set_setting(CONTEXT_SETTING, settings)
+
+
+def clear_context(store: Store, provider_id: str) -> None:
+    """Forgets what the user set for this provider: its size is asked of the provider again, from then on."""
+    settings = dict(context_setting(store))
+    if settings.pop(provider_id, None) is not None:
+        store.set_setting(CONTEXT_SETTING, settings)
+
+
+async def context_window(sel: Selection, transport: httpx.AsyncBaseTransport | None = None,
+                         store: Store | None = None) -> int | None:
+    """The model's context size: what the user set in Settings -> Providers when there is one (a number the user
+    typed wins over a probe, for better or worse), else what the provider reports: LM Studio's loaded size (else its
+    maximum), or Ollama's model info. None when the provider doesn't say or can't be reached.
+      the user set 131072 for their custom server -> 131072, whatever the server says (and whether it answers)
+      nothing set, LM Studio loaded at 75000      -> 75000;  nothing set, a server that can't say -> None"""
+    if store is not None:
+        set_size = context_setting(store).get(sel.provider.id)
+        if set_size:
+            return int(set_size)
     root = sel.provider.base_url.removesuffix("/v1").rstrip("/")
     try:
         async with httpx.AsyncClient(timeout=5, transport=transport) as c:

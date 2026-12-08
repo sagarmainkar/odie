@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addressEditable, addressHint, answerLine, creativityLabel, hostAndPort, movedAddress, providerSub, shouldTestBeforeSave,
+import { addressEditable, addressHint, answerLine, contextLine, creativityLabel, hostAndPort, movedAddress, providerSub, shouldTestBeforeSave,
   visibleModels, type ProviderInfo } from "./providers";
 
 const ms = (ids: string[]) => ids.map((id) => ({ id, local: false }));
@@ -80,5 +80,22 @@ describe("creativityLabel", () => {
     expect(creativityLabel(0.7)).toBe("0.7 · balanced");
     expect(creativityLabel(0)).toBe("0.0 · steady");
     expect(creativityLabel(1.2)).toBe("1.2 · inventive");
+  });
+});
+
+describe("contextLine", () => {
+  const row = (over: Partial<ProviderInfo>): ProviderInfo => ({ id: "x", name: "X", kind: "custom", connected: true, ...over });
+  it("says what chats compact at when a size is set: 80% of it", () => {
+    expect(contextLine(row({ context_tokens: 131072 }))).toBe("Chats compact at 80% of this: 104,857 tokens.");
+  });
+  it("names a preset's own assumption until one is set", () => {
+    expect(contextLine(row({ kind: "preset", window: 128000 })))
+      .toBe("Its models hold at least 128,000. Until you set a size, chats compact at 80% of that.");
+  });
+  it("says the 'can't say' guess for a custom server with nothing set", () => {
+    expect(contextLine(row({}))).toBe("Until you set one, chats compact at 80% of 50,000 tokens.");
+  });
+  it("says local providers are asked each time", () => {
+    expect(contextLine(row({ kind: "local" }))).toBe("Asked of the server each time it's used.");
   });
 });

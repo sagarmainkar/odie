@@ -21,14 +21,14 @@ os.environ.setdefault("ODIE_TIMEZONE", "Asia/Kolkata")  # the region the existin
 os.environ.setdefault("ODIE_LOCALE", "en-IN")
 
 
-# Tests that need a Mac with Odie built on it, not GitHub's bare runner: the voice and embedding workers' own
-# environments (`uv sync` in voice_server and embed_server), the embedding model, and a Photos library.
+# Tests that need a Mac with Odie built on it, not GitHub's bare runner: the embedding worker's own environment
+# (`uv sync` in embed_server), a local child service, the embedding model, and a Photos library.
 # On the runner (GITHUB_ACTIONS=true) they are skipped with this reason; on the owner's Mac they run.
 # Each entry: file -> (the part(s) of the test's name it applies to, or "" for the whole file; why).
 # Worked example: test_photos_odie.py::test_the_worker_reads_the_library on the runner -> skipped;
 # test_photos_odie.py::test_search_only_photos on the runner -> runs; both run on this Mac.
 THIS_MAC_ONLY = {
-    "test_voice_worker.py": ("", "starts the voice worker's own environment (uv sync in voice_server)"),
+    "test_child_worker.py": ("", "starts local child services as subprocesses"),
     "test_embed_server.py": ("", "the embedding service answers 503 until the model is on disk"),
     "test_photos_odie.py": (("worker", "switching_photos_off"), "the vault worker needs the embedding worker's environment"),
     "test_pictures_meaning.py": ("worker", "reads pictures by meaning with the embedding worker's environment"),
@@ -68,17 +68,20 @@ def no_real_ollama_voice(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def no_real_libra(monkeypatch):
-    """The voice side never reaches a real Libra server from a test (the owner's Mac runs one on 8794): its default
-    address is a closed port. A test that speaks to Libra brings an httpx.MockTransport."""
-    from odie import voice_libra
-    monkeypatch.setattr(voice_libra, "DEFAULT_URL", "http://127.0.0.1:9")
+def no_real_voice_server(monkeypatch):
+    """The voice side never reaches a real voice server from a test (the owner's Mac runs voiced on 12000): its
+    default address is a closed port, and the models Odie knows start as the ones it ships with. A test that speaks
+    to the server brings an httpx.MockTransport."""
+    from odie import voice, voice_url
+    monkeypatch.setattr(voice_url, "DEFAULT_URL", "http://127.0.0.1:9")
+    monkeypatch.setattr(voice, "server_seen", False)
+    voice.forget_server_models()
 
 
 @pytest.fixture(autouse=True)
 def no_model_probe(monkeypatch):
     """Tests never ask the real LM Studio or Ollama for a model's context size (a test that needs one patches it)."""
-    async def unknown(sel, transport=None):
+    async def unknown(sel, transport=None, store=None):
         return None
     import odie.app.runner as runner_mod
     monkeypatch.setattr(runner_mod, "context_window", unknown)

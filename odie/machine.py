@@ -1,5 +1,5 @@
-"""What this machine runs of Odie's own services: the local voice worker (Kokoro, on MLX, which only exists for Apple
-Silicon) and the local embedding service (EmbeddingGemma 2 on PyTorch, which has no Intel Mac builds). The installer
+"""What this machine runs or offers of the local services: a local voice server (voiced's models run on MLX, which
+only exists for Apple Silicon) and the local embedding service (EmbeddingGemma 2 on PyTorch, which has no Intel Mac builds). The installer
 sets ODIE_VOICE=off and ODIE_EMBED=off on a Mac that can't run them (an Intel Mac, 20 Oct 2026) and the service keeps
 those words; anyone can set them by hand too. Everything that offers Kokoro or EmbeddingGemma 2 (setup, Settings, the
 voice routes, the workers' start) asks here first, so a machine without them never shows them."""

@@ -130,10 +130,10 @@ calendar by itself. When mail or an event comes through both the Mac and an MCP 
 ### Voice
 
 Read-aloud and podcasts run on the Mac. The recommended voice is **Phonon through Ollama** (`ollama pull phonon`, 113
-MB): quick, private, and one process less, since Odie's own voice server then doesn't run. With Phonon the text goes
-to Ollama on this computer and nowhere else (to that computer, if `OLLAMA_BASE_URL` names another). **Kokoro** remains
-Odie's own voice server, and **OpenAI** the cloud option, which also brings dictation and live talk with an OpenAI
-key. Settings → Voice groups Phonon's voices (American and British, female and male, characters); "Another voice"
+MB): quick and private. With Phonon the text goes to Ollama on this computer and nowhere else (to that computer, if
+`OLLAMA_BASE_URL` names another). **Your voice server** (voiced, or any server with OpenAI's audio API, by its address in
+Settings → Voice) brings its models (Kokoro, Libra, …) and hears dictation and Talk; Odie never starts one itself.
+**OpenAI** is the cloud option, which also brings dictation with an OpenAI key. Settings → Voice groups Phonon's voices (American and British, female and male, characters); "Another voice"
 tries any name you type, and French, German, Spanish and Portuguese voices need another Phonon model, for example
 `ollama pull phonon:fr`.
 

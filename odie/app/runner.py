@@ -1767,12 +1767,20 @@ class OdieRunner:
         key = model_key(selection)
         ask_now = key not in self._windows or selection.provider.id == "lmstudio"
         if ask_now:
-            window = await context_window(selection)
+            window = await context_window(selection, store=self.store)  # the user's Settings -> Providers number wins
             if window is None:
                 self._windows.pop(key, None)
             else:
                 self._windows[key] = window
         return self._windows.get(key)
+
+    def forget_windows(self, provider_id: str) -> None:
+        """A provider's context changed in Settings (set or cleared): drop the window its models were asked for, so
+        the next turn asks again and finds what the user set. Chats already pinned keep their limit (a limit that
+        moved mid-chat would move the cut); the next chat gets the new one.
+          Ollama cached at 1M, the user sets 262144 -> its keys leave _windows, the next turn reads 262144"""
+        for key in [k for k in self._windows if k.startswith(provider_id + "|")]:
+            self._windows.pop(key)
 
     async def refresh_history_limit(self, selection=None) -> int:
         """The history limit that follows from a brain's context size (3/4, capped): everyday Odie's when no brain is

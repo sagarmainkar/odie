@@ -1,10 +1,9 @@
-"""/api/talk/listen copies frames both ways to the voice server's /stt/stream, behind pairing."""
+"""/api/talk/listen copies frames both ways to the voice server's live stream (voiced's /v1/audio/stream), behind
+pairing. Odie runs no voice server of its own."""
 import asyncio
 import json
 import socket
 import threading
-import time
-from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import httpx
 import pytest
@@ -12,7 +11,7 @@ import websockets
 from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from odie import devices, voice, voice_worker
+from odie import devices, voice, voice_url
 from odie.app.main import create_app
 from odie.store.db import Store
 from tests.test_api import FakeRunner
@@ -26,10 +25,8 @@ def free_port() -> int:
 
 
 def _app(tmp_path, monkeypatch):
-    """Odie with a fresh store, pairing on, a fake brain and no voice worker (as with ODIE_VOICE=off): a test that
-    listens installs a FakeWorker (the voice_server fixture does)."""
+    """Odie with a fresh store, pairing on and a fake brain."""
     monkeypatch.setenv("ODIE_PAIRING", "on")
-    monkeypatch.setattr(voice_worker, "current", None)
     store = Store(tmp_path / "assistant.db")
     store.init_schema()
     return create_app(runner=FakeRunner(), store=store), store
@@ -53,20 +50,24 @@ def unpaired_client(isolated_settings, tmp_path, monkeypatch):
 
 
 class FakeEars:
-    """What the stand-in voice server saw: each binary frame's length, and whether its socket closed."""
+    """What the stand-in voice server saw: the stream path asked for, each binary frame's length, and whether its
+    socket closed."""
     def __init__(self):
+        self.path = ""
         self.got: list[int] = []
         self.closed = threading.Event()
 
 
 def fake_voice_server(port: int, ears: FakeEars, ready: threading.Event, stop: threading.Event):
-    """A stand-in voice server: /health says it hears; /stt/stream says ready, echoes each binary frame's length as a
-    words event, final on 'end'. On 'fail' it does what the real one does when a model fails: an error event, then a
-    close with 1011."""
+    """A stand-in voiced: /health answers; /v1/audio/stream says ready, echoes each binary frame's length as a words
+    event, final on 'end'. On 'fail' it does what the real one does when a model fails: an error event, then a close
+    with 1011."""
     def health(connection, request):
         if request.path == "/health":
-            return connection.respond(200, json.dumps({"ok": True, "hearing": True}))
+            return connection.respond(200, json.dumps({"ok": True}))
+        ears.path = request.path
         return None  # anything else: the WebSocket handshake
+
     async def handle(ws):
         try:
             await ws.send(json.dumps({"type": "ready"}))
@@ -100,8 +101,7 @@ def voice_server(monkeypatch, free_port):
     t = threading.Thread(target=fake_voice_server, args=(free_port, ears, ready, stop), daemon=True)
     t.start()
     assert ready.wait(5)
-    monkeypatch.setenv("ODIE_VOICE_PORT", str(free_port))
-    monkeypatch.setattr(voice_worker, "current", FakeWorker(installed=True, url=f"http://127.0.0.1:{free_port}"))
+    monkeypatch.setattr(voice_url, "DEFAULT_URL", f"http://127.0.0.1:{free_port}")
     yield ears
     stop.set()
     t.join(5)
@@ -141,25 +141,20 @@ def test_a_voice_server_error_reaches_the_app_with_its_code(app_client, voice_se
     assert closed.value.reason == "the model failed"
 
 
+def test_the_stream_asks_voiced_for_its_hearing_model(app_client, voice_server):
+    with app_client.websocket_connect("/api/talk/listen") as ws:
+        assert json.loads(ws.receive_text()) == {"type": "ready"}
+    assert voice_server.path == "/v1/audio/stream?model=parakeet"
+
+
 def test_no_voice_server_closes_with_4503(app_client, monkeypatch, free_port):
     """The route accepts first and then closes with 4503, so the code reaches the Mac (a close before accept is only
     an HTTP 403 there)."""
-    monkeypatch.setenv("ODIE_VOICE_PORT", str(free_port))   # nothing listens there
-    monkeypatch.setattr(voice_worker, "current", FakeWorker(installed=True, url=f"http://127.0.0.1:{free_port}"))
+    monkeypatch.setattr(voice_url, "DEFAULT_URL", f"http://127.0.0.1:{free_port}")  # nothing listens there
     with pytest.raises(WebSocketDisconnect) as closed, app_client.websocket_connect("/api/talk/listen") as ws:
         ws.receive_text()
     assert closed.value.code == 4503
-    assert closed.value.reason == "Odie's local voice isn't running"
-
-
-def test_with_local_voice_off_the_port_is_never_tried(app_client, voice_server, monkeypatch):
-    """No worker (ODIE_VOICE=off): 4503, even with a voice server answering on the port (it is someone else's)."""
-    monkeypatch.setattr(voice_worker, "current", None)
-    with pytest.raises(WebSocketDisconnect) as closed, app_client.websocket_connect("/api/talk/listen") as ws:
-        ws.receive_text()
-    assert closed.value.code == 4503
-    assert closed.value.reason == "Odie's local voice is off (ODIE_VOICE=off)"
-    assert voice_server.got == []
+    assert closed.value.reason == voice.SERVER_NOT_HEARING
 
 
 def test_an_unpaired_browser_is_refused(unpaired_client):
@@ -168,44 +163,15 @@ def test_an_unpaired_browser_is_refused(unpaired_client):
     assert closed.value.code == 4401  # DeviceGate: not paired
 
 
-def _settled(expected: int) -> bool:
-    """The route's count, given a moment to settle (the server side closes on its own thread)."""
-    for _ in range(50):
-        if voice.hearing_streams == expected:
-            return True
-        time.sleep(0.02)
-    return False
+def test_the_stream_url_is_voiced_s_with_the_hearing_model():
+    assert voice.hearing_stream_url("http://127.0.0.1:12000", "parakeet") == \
+        "ws://127.0.0.1:12000/v1/audio/stream?model=parakeet"
+    assert voice.hearing_stream_url("https://studio.local:12000/v1/", "whisper-small") == \
+        "wss://studio.local:12000/v1/audio/stream?model=whisper-small"
 
 
-def test_an_open_stream_is_counted_so_the_worker_stays(app_client, voice_server):
-    assert voice.hearing_streams == 0
-    with app_client.websocket_connect("/api/talk/listen") as ws:
-        assert json.loads(ws.receive_text()) == {"type": "ready"}
-        assert voice.hearing_streams == 1
-    assert _settled(0)
-
-
-class FakeWorker:
-    """voice_worker.VoiceWorker's face as hearing_available and the listen see it: set up or not, where it would
-    answer, and always up when asked (ensure) or checked (healthy)."""
-    def __init__(self, installed: bool, url: str = "http://127.0.0.1:9"):
-        self.installed, self.url = installed, url
-        self.problem = ""
-
-    async def ensure(self) -> bool:
-        return True
-
-    async def healthy(self) -> bool:
-        return True
-
-    async def stop(self):  # the app's shutdown stops the current worker
-        pass
-
-
-def _health(hears: bool | None) -> httpx.MockTransport:
-    """A voice server's /health: {"hearing": hears}, or without the field (an older server) when hears is None."""
-    body = {"ok": True} if hears is None else {"ok": True, "hearing": hears}
-    return httpx.MockTransport(lambda request: httpx.Response(200, json=body))
+def _answers() -> httpx.MockTransport:
+    return httpx.MockTransport(lambda request: httpx.Response(200, json={"ok": True}))
 
 
 def _nothing_answers() -> httpx.MockTransport:
@@ -214,77 +180,30 @@ def _nothing_answers() -> httpx.MockTransport:
     return httpx.MockTransport(refuse)
 
 
-async def test_hearing_is_offered_while_the_worker_is_merely_set_up(monkeypatch):
-    monkeypatch.setattr(voice_worker, "current", FakeWorker(installed=True))
-    assert await voice.hearing_available(transport=_nothing_answers())  # stopped (Phonon reads aloud): the listen starts it
-    monkeypatch.setattr(voice_worker, "current", FakeWorker(installed=False))
-    assert not await voice.hearing_available(transport=_nothing_answers())
+async def test_hearing_is_offered_when_the_voice_server_answers(isolated_settings, tmp_path):
+    store = Store(tmp_path / "a.db")
+    store.init_schema()
+    assert await voice.hearing_available(store, transport=_answers())
+    assert not await voice.hearing_available(store, transport=_nothing_answers())
 
 
-async def test_a_running_worker_says_whether_it_hears(monkeypatch):
-    monkeypatch.setattr(voice_worker, "current", FakeWorker(installed=True))
-    assert await voice.hearing_available(transport=_health(True))
-    assert not await voice.hearing_available(transport=_health(False))  # running without the hearing models
-    assert not await voice.hearing_available(transport=_health(None))  # an older voice server
+async def test_no_hearing_model_means_no_hearing(isolated_settings, tmp_path):
+    """A voice server that lists only speaking models can't listen."""
+    store = Store(tmp_path / "a.db")
+    store.init_schema()
+    voice.learn_server_models([voice_url.Model("kokoro", "tts")])
+    assert not await voice.hearing_available(store, transport=_answers())
 
 
-async def test_without_a_worker_nothing_is_asked(monkeypatch):
-    monkeypatch.setattr(voice_worker, "current", None)  # ODIE_VOICE=off
-    assert not await voice.hearing_available(transport=_health(True))  # whatever hears on the port isn't Odie's
-
-
-@pytest.fixture
-def hearing_health(free_port):
-    """A voice server's /health on a real port that says it hears."""
-    class Health(BaseHTTPRequestHandler):
-        def do_GET(self):
-            body = json.dumps({"ok": True, "hearing": True}).encode()
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-
-        def log_message(self, *args):
-            pass
-    server = HTTPServer(("127.0.0.1", free_port), Health)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    yield f"http://127.0.0.1:{free_port}"
-    server.shutdown()
-    server.server_close()
-
-
-def test_health_says_hearing_to_a_paired_app(app_client, hearing_health, monkeypatch):
-    monkeypatch.setattr(voice_worker, "current", FakeWorker(installed=True, url=hearing_health))
+def test_health_says_hearing_to_a_paired_app(app_client, voice_server):
     assert app_client.get("/api/health").json()["hearing"] is True
 
 
 def test_health_says_no_hearing_when_nothing_answers(app_client, free_port, monkeypatch):
-    monkeypatch.setenv("ODIE_VOICE_PORT", str(free_port))  # no worker, nothing on the port
+    monkeypatch.setattr(voice_url, "DEFAULT_URL", f"http://127.0.0.1:{free_port}")
     assert app_client.get("/api/health").json()["hearing"] is False
 
 
 def test_an_unpaired_health_says_nothing_of_hearing(unpaired_client):
     r = unpaired_client.get("/api/health")
     assert r.status_code == 200 and "hearing" not in r.json()
-
-
-def test_the_hearing_url_is_the_voice_port_s_stream(monkeypatch):
-    monkeypatch.setenv("ODIE_VOICE_PORT", "8771")
-    assert voice.hearing_url() == "ws://127.0.0.1:8771/stt/stream"
-
-
-async def test_settle_leaves_the_worker_running_while_a_talk_listens(monkeypatch):
-    stopped = []
-
-    class Worker:
-        async def stop(self):
-            stopped.append(True)
-    monkeypatch.setattr(voice_worker, "current", Worker())
-    monkeypatch.setattr(voice, "worker_wanted", lambda store: False)  # read-aloud uses Phonon
-    monkeypatch.setattr(voice, "hearing_streams", 1)
-    await voice.settle_worker(store=None)
-    assert stopped == []
-    monkeypatch.setattr(voice, "hearing_streams", 0)
-    await voice.settle_worker(store=None)
-    assert stopped == [True]

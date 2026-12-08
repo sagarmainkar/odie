@@ -205,3 +205,38 @@ async def test_editing_a_custom_provider_keeps_its_id_and_key(client):
     bad = await c.put(f"/api/models/providers/{pid}", json={"name": "Big box", "base_url": "studio.local"})
     assert bad.status_code == 422
     assert (await c.put("/api/models/providers/nope", json={"name": "x", "base_url": "http://a.local/v1"})).status_code == 404
+
+
+# ── The context window the user sets in Settings -> Providers ──
+
+async def test_setting_a_providers_context_shows_in_its_row_and_clears(client):
+    c, s = client
+    rows = {r["id"]: r for r in (await c.get("/api/providers")).json()["providers"]}
+    assert rows["ollama"]["context_tokens"] is None  # nothing set: the provider is asked, or nothing is known
+    r = await c.put("/api/providers/ollama/context", json={"tokens": 262144})
+    assert r.status_code == 200 and r.json() == {"ok": True, "context_tokens": 262144}
+    assert s.get_setting("providers.context") == {"ollama": 262144}
+    rows = {r["id"]: r for r in (await c.get("/api/providers")).json()["providers"]}
+    assert rows["ollama"]["context_tokens"] == 262144
+    assert rows["openai"]["window"] == 128_000  # a preset's own assumption, shown for comparison
+    r = await c.delete("/api/providers/ollama/context")
+    assert r.status_code == 200
+    assert s.get_setting("providers.context") == {}
+
+
+async def test_a_context_that_is_not_a_window_is_refused(client):
+    c, _ = client
+    assert (await c.put("/api/providers/ollama/context", json={"tokens": 512})).status_code == 422
+    assert (await c.put("/api/providers/ollama/context", json={"tokens": 99_000_000})).status_code == 422
+    assert (await c.put("/api/providers/nope/context", json={"tokens": 131072})).status_code == 404
+
+
+async def test_a_custom_providers_context_can_be_set(client):
+    c, s = client
+    r = await c.post("/api/models/providers", json={"name": "Quiet server", "base_url": "http://quiet.local:8080/v1"})
+    pid = r.json()["id"]
+    r = await c.put(f"/api/providers/{pid}/context", json={"tokens": 131072})
+    assert r.status_code == 200
+    assert s.get_setting("providers.context") == {pid: 131072}
+    rows = {r["id"]: r for r in (await c.get("/api/providers")).json()["providers"]}
+    assert rows[pid]["context_tokens"] == 131072
