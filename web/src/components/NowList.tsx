@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { getJSON, postJSON, putJSON } from "../api";
 import { usePick } from "../pick";
 import { canAdd, cleanLines, LINE_MOST, moveLine, saveReady, withoutLine, type NowGot } from "../now";
+import { Icon } from "./Icon";
 
 /** What the editor opens with when Odie's proposal card's Edit was tapped: its lines, and its number so saving
  *  answers it. */
@@ -108,11 +109,11 @@ export function NowList({ who, initial, editWith, onSaved, onClosed }: {
               <input value={line} onChange={(e) => setLine(i, e.target.value)} maxLength={LINE_MOST} aria-label={`Line ${i + 1}`}
                 placeholder="Something that matters now" className="flex-1 min-w-0 h-10 rounded-tile bg-well px-3 text-ui text-ink outline-none focus:ring-2 focus:ring-brand" />
               <button type="button" onClick={() => setEditing(moveLine(editing, i, -1))} disabled={i === 0} aria-label={`Move line ${i + 1} up`}
-                className="h-9 w-7 shrink-0 grid place-items-center rounded-full text-ui text-muted active:bg-well disabled:opacity-30">↑</button>
+                className="h-9 w-7 shrink-0 grid place-items-center rounded-full text-ui text-muted active:bg-well disabled:opacity-30"><Icon name="up" size={16} /></button>
               <button type="button" onClick={() => setEditing(moveLine(editing, i, 1))} disabled={i === editing.length - 1} aria-label={`Move line ${i + 1} down`}
-                className="h-9 w-7 shrink-0 grid place-items-center rounded-full text-ui text-muted active:bg-well disabled:opacity-30">↓</button>
+                className="h-9 w-7 shrink-0 grid place-items-center rounded-full text-ui text-muted active:bg-well disabled:opacity-30"><Icon name="down" size={16} /></button>
               <button type="button" onClick={() => setEditing(withoutLine(editing, i))} aria-label={`Remove line ${i + 1}`}
-                className="h-9 w-7 shrink-0 grid place-items-center rounded-full text-ui text-muted active:bg-well">×</button>
+                className="h-9 w-7 shrink-0 grid place-items-center rounded-full text-ui text-muted active:bg-well"><Icon name="x" size={16} /></button>
             </div>
           ))}
           <button type="button" onClick={() => setEditing([...editing, ""])} disabled={!canAdd(editing, most)}

@@ -4,7 +4,7 @@ import { Blocks } from "../blocks/Blocks";
 import { parseBlocks } from "../blocks/parse";
 import { useLive } from "../live";
 import { ago, everyText, ordered, pageText, setSignin, type Tracker } from "../trackers";
-import { Icon } from "./Tile";
+import { Icon } from "./Icon";
 
 /** Today: what Odie is keeping an eye on. One card per tracker, newest result first; hidden when there are none. */
 export function TrackingSection() {
@@ -33,7 +33,7 @@ export function TrackingSection() {
   if (!rows.length) return null;
   return (
     <section className="flex flex-col gap-2">
-      <div className="section-label text-small leading-5 font-bold text-muted px-1.5 flex items-center gap-1.5"><Icon name="bell" size={14} /> Tracking</div>
+      <div className="section-label text-small leading-5 font-bold text-muted px-1.5 flex items-center gap-1.5"><Icon name="bell" size={16} /> Tracking</div>
       {rows.map((t) => {
         const blocks = t.blocks ? parseBlocks(JSON.stringify(t.blocks)) : null;
         const live = t.status === "active";
@@ -58,9 +58,9 @@ export function TrackingSection() {
               <span className="flex-1 min-w-0 truncate">{ago(t.last_checked_at)} · {everyText(t.schedule)}</span>
               {(t.status === "active" || t.status === "paused") && (
                 <>
-                  {live && <button aria-label="Check now" disabled={busy === t.id} onClick={() => act(t.id, "check")} className="pill pill-flat w-8 h-8 px-0"><Icon name="refresh" size={14} /></button>}
+                  {live && <button aria-label="Check now" disabled={busy === t.id} onClick={() => act(t.id, "check")} className="pill pill-flat w-8 h-8 px-0"><Icon name="refresh" size={16} /></button>}
                   <button aria-label={live ? "Pause" : "Resume"} disabled={busy === t.id} onClick={() => act(t.id, live ? "pause" : "resume")} className="pill pill-flat h-8 px-3 text-small">{live ? "Pause" : "Resume"}</button>
-                  <button aria-label="Stop" disabled={busy === t.id} onClick={() => { if (confirm(`Stop tracking ${t.title}?`)) void act(t.id, "stop"); }} className="pill pill-flat w-8 h-8 px-0"><Icon name="x" size={14} /></button>
+                  <button aria-label="Stop" disabled={busy === t.id} onClick={() => { if (confirm(`Stop tracking ${t.title}?`)) void act(t.id, "stop"); }} className="pill pill-flat w-8 h-8 px-0"><Icon name="x" size={16} /></button>
                 </>
               )}
             </div>

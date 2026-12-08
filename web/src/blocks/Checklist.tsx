@@ -1,5 +1,5 @@
 import { useContext } from "react";
-import { Icon } from "../components/Tile";
+import { Icon } from "../components/Icon";
 import { InCard } from "./InCard";
 import { InlineText } from "./InlineText";
 import type { ChecklistItem } from "./parse";
@@ -54,7 +54,7 @@ function ItemRow({ text, number, ticked, onTap }: { text: string; number: number
     <button type="button" role="checkbox" aria-checked={ticked} onClick={onTap}
       className="w-full flex items-start gap-3 py-2 text-left active:opacity-70">
       <span className={`mt-px w-[22px] h-[22px] shrink-0 rounded-full border-2 grid place-items-center text-tiny font-bold tabular-nums transition-colors ${circle}`}>
-        {ticked ? <Icon name="check" size={13} stroke={3} /> : number}
+        {ticked ? <Icon name="check" size={12} /> : number}
       </span>
       <span className={`flex-1 min-w-0 text-body leading-[22px] transition-colors ${ticked ? "line-through decoration-1 text-muted" : "text-ink"}`}>
         <InlineText text={text} />

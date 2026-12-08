@@ -2,7 +2,8 @@ import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { postJSON } from "../api";
 import { mediaUrl } from "../media";
-import { Tile, type IconName, type TileColor } from "./Tile";
+import { Tile, type TileColor } from "./Tile";
+import { Icon, type IconName } from "./Icon";
 import { userLocale } from "../locale";
 import { tapTime } from "../steps";
 import { useApprovalsMode } from "../approvalsMode";
@@ -34,7 +35,7 @@ function toolTileFor(tool: string): { icon: IconName; color: TileColor } {
 }
 
 function Warn() {
-  return <svg className="shrink-0 mt-0.5 text-warn-ink" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01" /></svg>;
+  return <Icon name="alert" size={16} className="shrink-0 mt-0.5 text-warn-ink" />;
 }
 
 function expiresIn(created?: string): string {

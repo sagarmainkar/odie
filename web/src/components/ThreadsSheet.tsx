@@ -5,16 +5,9 @@ import { getJSON, postJSON, todayISO } from "../api";
 import { groupThreads, sameAsTopRow, whenText, type Thread } from "../threads";
 import { usePick } from "../pick";
 import { onApple, shortcutText, showsThreadsPill } from "../threadsSidebar";
-import { Icon } from "./Tile";
+import { Icon } from "./Icon";
+import { IconButton } from "./IconButton";
 import { ToBody } from "./ToBody";
-
-function Star({ on }: { on: boolean }) {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill={on ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
-      <path d="m12 4 2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 16.4l-4.8 2.5.9-5.4-3.9-3.8 5.4-.8z" />
-    </svg>
-  );
-}
 
 function threadsUrl(q: string): string {
   const query = q.trim();
@@ -99,9 +92,8 @@ function ThreadsPanel({ threads, current, pickThread, onOpen, actions }: { threa
                   <span className="block text-body font-medium truncate">{t.title}</span>
                   <span className="block text-small text-muted truncate">{t.snippet ? hideVoiceMarkup(t.snippet) : `${whenText(t, today)} · ${t.messages} messages`}</span>
                 </button>
-                <button onClick={() => void pin(t)} aria-label={t.pinned ? "Unpin" : "Pin"} className={`w-10 h-10 grid place-items-center shrink-0 ${t.pinned ? "text-gold" : "text-dim"}`}>
-                  <Star on={t.pinned} />
-                </button>
+                <IconButton icon="star" filled={t.pinned} label={t.pinned ? "Unpin" : "Pin"} onClick={() => void pin(t)}
+                  className={`w-10 h-10 grid place-items-center shrink-0 ${t.pinned ? "text-gold" : "text-dim"}`} />
               </div>
             ))}
           </div>
@@ -138,7 +130,7 @@ export function ThreadsSheet({ open, current, pickThread, onClose, onOpen }: {
               className="fixed z-50 left-0 top-0 bottom-0 w-[86%] max-w-[400px] bg-ground border-r border-line shadow-2xl flex flex-col safe-top"
               initial={{ x: "-100%" }} animate={{ x: 0 }} exit={{ x: "-100%" }} transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}>
               <ThreadsPanel threads={threads} current={current} pickThread={pickThread} onOpen={onOpen}
-                actions={<button onClick={onClose} aria-label="Close" className="pill w-10 h-10 px-0"><Icon name="x" size={16} /></button>} />
+                actions={<IconButton icon="x" label="Close" size={16} onClick={onClose} className="pill w-10 h-10 px-0" />} />
             </motion.aside>
           </>
         )}
@@ -159,10 +151,8 @@ export function ThreadsSidebar({ open, onHide, hideRef, current, pickThread, onO
   const actions = (
     <>
       <button onClick={onNewChat} className="pill pill-flat h-10 text-ui"><Icon name="plus" size={16} /> New chat</button>
-      <button ref={hideRef} onClick={onHide} aria-label="Hide threads" title={hideTitle}
-        className="w-9 h-9 -mr-1.5 grid place-items-center rounded-full text-muted hover:text-ink hover:bg-well">
-        <Icon name="sidebar" size={18} />
-      </button>
+      <IconButton ref={hideRef} icon="sidebar" label="Hide threads" tip={hideTitle} onClick={onHide}
+        className="w-9 h-9 -mr-1.5 grid place-items-center rounded-full text-muted hover:text-ink hover:bg-well" />
     </>
   );
   // inert: while hidden its rows and buttons can't be tabbed to or read out.
@@ -185,7 +175,5 @@ export function ThreadsPill({ wide, sidebarOpen, onPress, pillRef }: { wide: boo
     label = "Show threads";
     title = `Show threads (${shortcutText(onApple())})`;
   }
-  return <button ref={pillRef} onClick={onPress} aria-label={label} title={title} className="pill w-11 px-0"><Icon name="menu" size={18} /></button>;
+  return <IconButton ref={pillRef} icon="menu" label={label} tip={title} onClick={onPress} className="pill w-11 px-0" />;
 }
-
-export { Star };

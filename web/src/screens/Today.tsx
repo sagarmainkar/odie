@@ -16,7 +16,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useLive } from "../live";
 import { getJSON, postJSON, todayISO } from "../api";
 import { Avatar } from "../components/Avatar";
-import { Icon, Tile, type IconName } from "../components/Tile";
+import { Tile } from "../components/Tile";
+import { Icon, type IconName } from "../components/Icon";
 import type { Approval } from "../components/ApprovalCard";
 import { greetingParts } from "../greeting";
 import { InstallNudge } from "../components/InstallNudge";
@@ -267,7 +268,7 @@ export function Today() {
           <a href="#settings" className="glass rounded-tile px-3.5 py-3 flex items-center gap-3 text-ui rise" style={delay(0.06)}>
             <Tile icon="spark" color="violet" small />
             <span className="flex-1 min-w-0">Turn on <b>Proactive intelligence</b> in Settings and {picked.name} checks {proactive?.apps.join(", ")} every 30 minutes.</span>
-            <span className="text-dim" aria-hidden="true">›</span>
+            <span className="text-dim flex"><Icon name="next" size={16} /></span>
           </a>
         )}
         <div className="contents lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-6 lg:items-start">
@@ -344,7 +345,7 @@ export function Today() {
                 {/* Approvals live in Chat, next to what asked for them; Today only points there. */}
                 <Tile icon="bell" color="yellow" small />
                 <span className="flex-1">{approvals.length === 1 ? "1 thing waits" : `${approvals.length} things wait`} for your tap</span>
-                <span aria-hidden="true">›</span>
+                <span className="flex"><Icon name="next" size={16} /></span>
               </motion.a>
             )}
           </AnimatePresence>
@@ -382,19 +383,19 @@ export function Today() {
                   {cal.today.length === 0 ? (
                     <div className="band band-a rounded-tile px-3.5 py-3.5 mb-1.5 bg-[linear-gradient(160deg,rgba(186,214,255,.6),rgba(186,214,255,.18))] flex items-center justify-between">
                       <span><b className="text-ui text-ink-2">Today</b><span className="block text-small text-muted">Nothing on the calendar. The day is yours.</span></span>
-                      <span className="opacity-55"><Icon name="sun" size={18} /></span>
+                      <span className="opacity-55"><Icon name="sun" size={20} /></span>
                     </div>
                   ) : (
                     <>
-                      <Band name="Morning" icon="sunset" tone="m" events={bands.morning} nowHM={nowHM} />
+                      <Band name="Morning" icon="sunrise" tone="m" events={bands.morning} nowHM={nowHM} />
                       <Band name="Afternoon" icon="sun" tone="a" events={bands.afternoon} nowHM={nowHM} />
                       <Band name="Evening" icon="moon" tone="e" events={bands.evening} nowHM={nowHM} />
                     </>
                   )}
                   <button onClick={() => ask("What's on my calendar tomorrow?")} className="w-full flex items-center gap-3 px-3 pt-2.5 pb-2 text-ui text-left">
-                    <span className="text-muted"><Icon name="cal" size={18} /></span>
+                    <span className="text-muted"><Icon name="cal" size={20} /></span>
                     <span className="flex-1 min-w-0 text-ink-2"><b>Tomorrow</b> · {cal.tomorrow.length ? cal.tomorrow.map((e) => `${e.time} ${e.title}`).join(", ") : "Clear"}</span>
-                    <span className="text-dim" aria-hidden="true">›</span>
+                    <span className="text-dim flex"><Icon name="next" size={16} /></span>
                   </button>
                 </>
               )}

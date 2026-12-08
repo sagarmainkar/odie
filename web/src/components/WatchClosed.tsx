@@ -1,4 +1,4 @@
-import { Icon } from "./Tile";
+import { Icon } from "./Icon";
 
 export type WatchClosedItem = { id: number; title: string; why: string; closed: string };
 
@@ -22,7 +22,7 @@ export function WatchClosed<T extends string | number = number>({ items, onReope
       {items.map((t) => (
         <div key={t.id} className="flex items-center gap-3 py-2.5 px-1">
           <span className="w-9 h-9 shrink-0 rounded-full grid place-items-center bg-good text-white" aria-hidden="true">
-            <Icon name="check" size={18} stroke={2.6} />
+            <Icon name="check" size={20} />
           </span>
           <div className="flex-1 min-w-0">
             <div className="text-body leading-[1.35] font-semibold break-words text-ink-2">{t.title}</div>

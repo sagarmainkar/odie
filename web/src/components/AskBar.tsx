@@ -1,6 +1,6 @@
 import { usePickedPersona } from "../persona";
 import { Orb } from "./Orb";
-import { Icon } from "./Tile";
+import { Icon } from "./Icon";
 
 /** Today's way into Chat: a floating frosted bar with the orb, like a message field. On a desktop it centres under Today's
  *  column, beside the 84px rail (half of it: 42px), and is a little wider. */

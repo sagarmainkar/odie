@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { getJSON, postJSON } from "../api";
 import { KEY_PAGES, addressEditable, answerLine, contextLine, movedAddress, providerSub, shouldTestBeforeSave, type AddressCheck, type ProviderInfo } from "../providers";
 import { Collapse } from "./Collapse";
-import { Tile, type IconName, type TileColor } from "./Tile";
+import { Tile, type TileColor } from "./Tile";
+import { type IconName } from "./Icon";
 
 const LOOK: Record<string, { icon: IconName; color: TileColor }> = {
   lmstudio: { icon: "brain", color: "ink" }, ollama: { icon: "brain", color: "ink" },

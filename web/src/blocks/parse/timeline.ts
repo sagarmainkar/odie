@@ -1,5 +1,5 @@
 import { clean, firstList, firstText, icon, keepFirst, str, type Trail } from "./fields";
-import type { IconName } from "../../components/Tile";
+import type { IconName } from "../../components/Icon";
 
 export type Stop = { time?: string; title: string; place?: string; note?: string; icon?: IconName };
 export type TimelineBlock = { type: "timeline"; title?: string; groups: { label: string; items: Stop[] }[] };

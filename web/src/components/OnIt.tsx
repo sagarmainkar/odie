@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { onItLine, type OnIt as OnItItem } from "../pulse";
 import { pulseTaps, useListChanged } from "../tapGuard";
-import { Icon } from "./Tile";
+import { Icon } from "./Icon";
 
 /** Pulse's "Odie is on it": the jobs going now (each with Stop) and the loops Odie is still working on (waiting for CI,
  *  a draft, someone else), one line each. Nothing on -> nothing drawn. `who` is whose Pulse it is ("Odie", "Mira"). */
@@ -29,7 +29,7 @@ export function OnIt({ items, who, onStop }: { items: OnItItem[]; who: string; o
       <div className="glass rounded-card px-3 py-1">
         {items.map((it, i) => (
           <div key={it.id} className={`flex items-center gap-3 py-2.5 px-1 ${i ? "border-t border-line" : ""}`}>
-            <span className="w-9 h-9 shrink-0 rounded-full grid place-items-center bg-well text-ink-2" aria-hidden="true"><Icon name="clock" size={17} /></span>
+            <span className="w-9 h-9 shrink-0 rounded-full grid place-items-center bg-well text-ink-2" aria-hidden="true"><Icon name="clock" size={16} /></span>
             <div className="flex-1 min-w-0">
               <div className="text-body leading-[1.35] font-semibold break-words text-ink-2">{it.title}</div>
               <div className="text-small leading-[17px] text-muted mt-0.5">{onItLine(it)}</div>

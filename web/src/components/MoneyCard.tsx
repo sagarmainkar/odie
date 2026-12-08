@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { getJSON } from "../api";
 import { bankStyle, money, type Overview } from "../money";
-import { Icon } from "./Tile";
+import { Icon } from "./Icon";
 
 /** Today: one line of money (total, this month's spend) with the bank badges; opens #money. Hidden without the ledger. */
 export function MoneyCard() {

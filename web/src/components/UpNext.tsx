@@ -2,7 +2,7 @@ import { motion } from "framer-motion";
 import { useState } from "react";
 import { dateParts, relative, sourceText, subline, timeText, type UpItem } from "../upnext";
 import { EventArt, KIND_LABEL, kindVars } from "./EventArt";
-import { Icon } from "./Tile";
+import { Icon } from "./Icon";
 import { SourceBadges } from "./SourceBadges";
 
 const ask = (q: string) => { location.hash = `#chat?q=${encodeURIComponent(q)}`; };
@@ -12,7 +12,7 @@ const DONE_LABEL: Record<string, string> = { paid: "Paid", delivered: "Delivered
 /** The stamp on a card the watch marked done: "Paid" or "Delivered" with a tick, "Cancelled" with a cross. */
 function DoneStamp({ done }: { done: string }) {
   const icon = done === "cancelled" ? "x" : "check";
-  return <span className={`done-stamp done-${done}`}><Icon name={icon} size={12} stroke={2.8} />{DONE_LABEL[done] ?? "Done"}</span>;
+  return <span className={`done-stamp done-${done}`}><Icon name={icon} size={12} />{DONE_LABEL[done] ?? "Done"}</span>;
 }
 
 /** Whether a card shows its picture: when it has one, until the picture fails to load. A birthday with Asha's photo
@@ -70,7 +70,7 @@ function Hero({ it }: { it: UpItem }) {
           </div>
         </div>
         <button type="button" onClick={() => ask(it.ask)} className="mt-1 pill pill-solid h-10 text-ui shadow-none">
-          <Icon name="spark" size={15} /> Ask about it
+          <Icon name="spark" size={16} /> Ask about it
         </button>
       </div>
     </motion.div>

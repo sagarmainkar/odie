@@ -1,5 +1,7 @@
 import { motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
+import { Icon } from "./Icon";
+import { IconButton } from "./IconButton";
 import { createPortal } from "react-dom";
 import { getJSON } from "../api";
 import { fromBeforeInput, fromKey, gesture, liveUrl, paidLine, sendInChat, signedInLine, toPage, upiDetails, upiLink, type LiveMsg, type Point, type SavedCard } from "../signin";
@@ -180,7 +182,7 @@ function Live({ tab, site, start, chat, onClose, watch = false, who = "Odie", pa
           : <button onClick={() => finish(false)} disabled={finishing} className="h-10 px-3 rounded-full text-ui font-semibold text-white/85 active:bg-white/15">{chat ? "Not now" : "Cancel"}</button>}
         <div className="flex-1 min-w-0 text-center">
           <div className="text-ui font-semibold truncate flex items-center justify-center gap-1.5">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+            <Icon name="lock" size={12} />
             {host || site}
           </div>
           <div className="text-caption text-white/55 truncate">{page.loading ? "Loading…" : page.title || "Your turn: Odie can't see this"}</div>
@@ -190,29 +192,19 @@ function Live({ tab, site, start, chat, onClose, watch = false, who = "Odie", pa
         </button>
       </div>
       <div className="flex items-center gap-2 px-3 pb-2">
-        <button aria-label="Back" onClick={() => send({ t: "back" })} disabled={phase !== "live"} className={bar}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M15 18l-6-6 6-6" /></svg>
-        </button>
-        <button aria-label="Forward" onClick={() => send({ t: "forward" })} disabled={phase !== "live"} className={bar}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M9 18l6-6-6-6" /></svg>
-        </button>
-        <button aria-label="Reload" onClick={() => send({ t: "reload" })} disabled={phase !== "live"} className={bar}>
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5" /></svg>
-        </button>
+        <IconButton icon="back" label="Back" onClick={() => send({ t: "back" })} disabled={phase !== "live"} className={bar} />
+        <IconButton icon="next" label="Forward" onClick={() => send({ t: "forward" })} disabled={phase !== "live"} className={bar} />
+        <IconButton icon="refresh" label="Reload" size={16} onClick={() => send({ t: "reload" })} disabled={phase !== "live"} className={bar} />
         {start !== undefined || watch ? (
           <form className="flex-1 min-w-0" onSubmit={(e) => { e.preventDefault(); if (address.trim()) send({ t: "go", url: address.trim() }); }}>
             <input value={address} onChange={(e) => { typing.current = true; setAddress(e.target.value); }} onBlur={() => { typing.current = false; }} inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false}
               aria-label="Address" placeholder="amazon.in" className="w-full h-10 rounded-full bg-white/12 px-4 text-ui outline-none placeholder:text-white/40" />
           </form>
         ) : <div className="flex-1 text-caption leading-4 text-white/55">You type your password and codes yourself. Odie doesn't see them.</div>}
-        <button aria-label="Keyboard" onClick={() => { const k = keys.current; if (!k) return; if (document.activeElement === k) k.blur(); else k.focus(); }}
-          disabled={phase !== "live"} className={bar}>
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="6" width="20" height="12" rx="2" /><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10" /></svg>
-        </button>
+        <IconButton icon="keyboard" label="Keyboard" onClick={() => { const k = keys.current; if (!k) return; if (document.activeElement === k) k.blur(); else k.focus(); }}
+          disabled={phase !== "live"} className={bar} />
         {cards.length > 0 && (
-          <button aria-label="Fill a saved card" onClick={() => setPicking((v) => !v)} disabled={phase !== "live"} className={bar}>
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20M6 15h4" /></svg>
-          </button>
+          <IconButton icon="card" label="Fill a saved card" onClick={() => setPicking((v) => !v)} disabled={phase !== "live"} className={bar} />
         )}
         {zoom.s > 1.01 && <button onClick={() => setZoom({ s: 1, x: 0, y: 0 })} className="h-10 px-3 rounded-full bg-white/12 text-small font-semibold">1×</button>}
       </div>

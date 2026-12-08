@@ -32,7 +32,7 @@ describe("Up next pictures", () => {
     const html = draw([item({ badges: gmail }), item({ id: "cal:2", title: "Buy medicine", kind: "general", badges: icloud })]);
     expect(html.match(/badge-gmail/g)).toHaveLength(1);
     expect(html.match(/badge-icloud/g)).toHaveLength(1);  // the small card's
-    expect(html).toContain('title="Calendar"');  // the app's name on a long press or hover
+    expect(html).toContain('aria-label="Calendar"');  // the app's name; a long press or hover shows it as the tooltip
   });
 
   it("draw a paid bill or a delivered order as done, with its stamp", () => {

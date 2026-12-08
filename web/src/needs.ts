@@ -1,4 +1,5 @@
-import type { IconName, TileColor } from "./components/Tile";
+import type { TileColor } from "./components/Tile";
+import type { IconName } from "./components/Icon";
 import type { Media } from "./media";
 
 /** What a card's button does, decided by the server (odie/watch/needs.py, odie/loops/cards.py). "later": put the card

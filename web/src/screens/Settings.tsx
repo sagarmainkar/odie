@@ -5,7 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { deleteJSON, getJSON, postJSON, putJSON, urlBase64ToUint8Array } from "../api";
 import { applyLook, applyStyle, getLook, lookNote, shownStyle, type Look, type Style } from "../theme";
-import { Icon, Tile, type IconName, type TileColor } from "../components/Tile";
+import { Tile, type TileColor } from "../components/Tile";
+import { Icon, type IconName } from "../components/Icon";
+import { Tooltip } from "../components/Tooltip";
 import { Avatar } from "../components/Avatar";
 import { PluginsSection } from "../components/PluginsSection";
 import { googleRows, renewBy, type GoogleCheck } from "../google";
@@ -46,7 +48,7 @@ function StatusDot({ ok }: { ok: Dot }) {
 }
 
 function Chevron() {
-  return <svg className="text-dim shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>;
+  return <Icon name="next" size={16} className="text-dim shrink-0" />;
 }
 
 function Row({ ok, title, sub, meta, right, chevron, icon }: { ok?: Dot; title: string; sub?: ReactNode; meta?: ReactNode; right?: ReactNode; chevron?: boolean; icon?: { icon: IconName; color: TileColor } }) {
@@ -280,12 +282,14 @@ function MemoryRow() {
   const file = v?.memory_file ?? "";
   const dir = v?.settings.dir ?? "";
   const inVault = !!dir && file.startsWith(dir);
-  const place = memoryPlace(file, dir);  // the file's name, then its folder shortened; the whole path is the title
+  const place = memoryPlace(file, dir);  // the file's name, then its folder shortened; the whole path is the tooltip
   const where = (
-    <span title={file} className="block">
-      <span className="block truncate text-muted">{place.name}</span>
-      <span className="block truncate">{place.folder}</span>
-    </span>
+    <Tooltip label={file}>
+      <span className="block">
+        <span className="block truncate text-muted">{place.name}</span>
+        <span className="block truncate">{place.folder}</span>
+      </span>
+    </Tooltip>
   );
   return <Row icon={{ icon: "brain", color: "violet" }} ok={true} title="Long-term memory" sub="Reviewed every 10 turns"
     meta={where} right={inVault ? <Pill tone="moss">Obsidian</Pill> : undefined} />;

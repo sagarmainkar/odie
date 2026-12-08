@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Icon, type IconSize } from "./Icon";
 import { clock, filled, mediaUrl, type Media } from "../media";
 import { markPlaying, markStopped } from "../playing";
 
@@ -57,12 +58,8 @@ export function usePlayer(m: Media) {
   return { playing, time, duration, ready, toggle, seek, seekAt };
 }
 
-export function PlayPause({ playing, size = 18 }: { playing: boolean; size?: number }) {
-  return playing ? (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden><rect x="6" y="5" width="4" height="14" rx="1.2" /><rect x="14" y="5" width="4" height="14" rx="1.2" /></svg>
-  ) : (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" /></svg>
-  );
+export function PlayPause({ playing, size = 20 }: { playing: boolean; size?: IconSize }) {
+  return <Icon name={playing ? "pause" : "play"} size={size} filled />;
 }
 
 /** A voice memo: a compact pill with play/pause, the waveform (played part filled) and the time. */

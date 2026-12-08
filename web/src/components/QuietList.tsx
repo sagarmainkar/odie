@@ -3,6 +3,7 @@ import { deleteJSON, getJSON, postJSON } from "../api";
 import { learnedLine, quietShows, type QuietGot } from "../digest";
 import { usePick } from "../pick";
 import { pulseTaps } from "../tapGuard";
+import { Icon } from "./Icon";
 
 /** Pulse's "Quiet": what goes to the evening digest instead of cards. His rules (written by his tap on "Less like
  *  this", or Add the rule on Odie's proposal), each in plain words with × to delete; and the kinds Odie learned he
@@ -46,7 +47,7 @@ export function QuietList({ initial, reload = 0 }: { initial?: QuietGot; reload?
           <li key={`r${r.id}`} className={`flex items-center gap-3 py-2.5 ${i ? "border-t border-line" : ""}`}>
             <span className="flex-1 min-w-0 text-ui leading-[20px] text-ink-2 break-words">{r.text}</span>
             <button type="button" onClick={() => void remove(r.id)} aria-label={`Delete: ${r.text}`}
-              className="h-8 w-8 shrink-0 grid place-items-center rounded-full text-ui text-muted active:bg-well">×</button>
+              className="h-8 w-8 shrink-0 grid place-items-center rounded-full text-ui text-muted active:bg-well"><Icon name="x" size={16} /></button>
           </li>
         ))}
         {g.learned.map((l, i) => (

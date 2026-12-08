@@ -3,7 +3,9 @@ import { useRef, useState } from "react";
 import { badgeTone, busyWord, buttonsOf, knowsAction, menuItems, splitReady, tileColour, type Need, type NeedAction, type WatchNote } from "../needs";
 import { mediaUrl } from "../media";
 import { Orb } from "./Orb";
-import { Icon, Tile } from "./Tile";
+import { Tile } from "./Tile";
+import { Icon } from "./Icon";
+import { Tooltip } from "./Tooltip";
 import { WatchClosed, type WatchClosedItem } from "./WatchClosed";
 import type { JobDone, LoopDone } from "../pulse";
 import { fresh } from "../freshness";
@@ -237,8 +239,10 @@ export function NeedsYou({ items, footer, closed, notes = [], loopsDone = [], jo
                 const working = busy[n.ref] === a.action;  // this button's call is running: it says so
                 const label = working ? busyWord(a.action) : a.label;
                 return (
-                  <button key={a.action + i} type="button" onClick={() => void tap(n, a)} title={a.label} disabled={!!busy[n.ref]}
-                    className={`${i === 0 ? "pill pill-solid h-9 px-4 text-ui shadow-none min-w-0 shrink max-w-[60%]" : "pill h-9 px-3 text-ui shrink-0"} disabled:opacity-60`}><span className="truncate">{label}</span></button>
+                  <Tooltip key={a.action + i} label={a.label}>
+                    <button type="button" onClick={() => void tap(n, a)} disabled={!!busy[n.ref]}
+                      className={`${i === 0 ? "pill pill-solid h-9 px-4 text-ui shadow-none min-w-0 shrink max-w-[60%]" : "pill h-9 px-3 text-ui shrink-0"} disabled:opacity-60`}><span className="truncate">{label}</span></button>
+                  </Tooltip>
                 );
               })}
             </div>
@@ -255,7 +259,7 @@ export function NeedsYou({ items, footer, closed, notes = [], loopsDone = [], jo
           {showClosed && notes.map((n) => (
             <div key={n.at + n.message} className="flex items-start gap-3 py-2.5 px-1 border-t border-line">
               <span className="w-9 h-9 shrink-0 rounded-full grid place-items-center bg-good text-white" aria-hidden="true">
-                <Icon name="check" size={18} stroke={2.6} />
+                <Icon name="check" size={20} />
               </span>
               <div className="flex-1 min-w-0">
                 <div className="text-ui leading-[1.35] text-ink-2 break-words">{n.message}</div>

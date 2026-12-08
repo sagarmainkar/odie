@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Icon } from "./Icon";
 import { getJSON, postJSON } from "../api";
 import { originalUrl, viewFor, type OwnInfo } from "../ownPhoto";
 
@@ -50,7 +51,7 @@ export function OwnPhotoLarge({ uuid, big, caption }: { uuid: string; big: strin
         {view?.button && (
           <button type="button" onClick={play} aria-label={view.button} onPointerDown={stop}
             className="absolute inset-0 m-auto w-20 h-20 rounded-full bg-white/90 text-ink grid place-items-center text-body font-semibold shadow-lg active:scale-95">
-            {view.button === "Play" ? <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M8 5v14l11-7z" /></svg> : "Retry"}
+            {view.button === "Play" ? <Icon name="play" size={32} filled /> : "Retry"}
           </button>
         )}
       </div>
