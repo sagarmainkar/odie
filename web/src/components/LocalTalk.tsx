@@ -1,3 +1,4 @@
+import { keepThePageQuiet } from "../talk/quiet";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { hideVoiceMarkup } from "../blocks/voiceMarkup";
@@ -68,6 +69,7 @@ export function LocalTalk({ audio, onClose, send, replyId, replyText, busy }: Pr
   // Start: a voice for replies and the ears, both on the AudioContext the tap that opened Talk made.
   useEffect(() => {
     setTalking(true);  // a spoken reminder waits while Talk is on
+    const letThePagePlayAgain = keepThePageQuiet();  // a video in the chat would take the phone's sound from Talk
     const context = audio;
     void context.resume();
     const voice = new TalkSpeaker(context);
@@ -97,6 +99,7 @@ export function LocalTalk({ audio, onClose, send, replyId, replyText, busy }: Pr
     })();
     return () => {
       setTalking(false);
+      letThePagePlayAgain();
       gather.reset();
       ears.close();
       voice.stop();
