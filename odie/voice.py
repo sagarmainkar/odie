@@ -441,15 +441,16 @@ async def hearing_available(store: Store, transport: httpx.AsyncBaseTransport | 
 
 
 async def speak(store: Store, text: str, engine: str | None = None, voice: str | None = None,
-                tone: str | None = None) -> tuple[bytes, str]:
+                tone: str | None = None, pace: str | None = None) -> tuple[bytes, str]:
     """Read-aloud with the chosen engine. Returns (audio, media type). A voice server model with styles hears the
-    reply's voice markup (its tone, or `tone` when the caller passes the reply's tone with one sentence of it); every
-    other engine gets it stripped. A voice server that doesn't answer hands over to instead_of_server."""
+    reply's voice markup (its tones and paces, or `tone` and `pace` when the caller passes the ones in force at one
+    sentence of it); every other engine gets it stripped. A voice server that doesn't answer hands over to
+    instead_of_server."""
     eng, v = get_tts(store)
     eng, v = engine or eng, voice or v
     if is_server_engine(eng):
         try:
-            return await server_tts(store, text, eng, v, tone=tone), "audio/wav"
+            return await server_tts(store, text, eng, v, tone=tone, pace=pace), "audio/wav"
         except VoiceUnavailable as e:
             eng, v = instead_of_server(store, e)
     text = voice_libra.hidden(text)
@@ -499,27 +500,59 @@ def instead_of_server(store: Store, problem: VoiceUnavailable) -> tuple[str, str
     return engine, default_voice(engine)
 
 
+STRETCH_GAP_MS = 120  # the pause between two stretches of one reply said in different tones or paces
+
+
 async def server_tts(store: Store, text: str, engine: str, voice: str, tone: str | None = None,
-                     speed: str | None = None, transport: httpx.AsyncBaseTransport | None = None) -> bytes:
-    """`text` spoken by the voice server's model `engine` in `voice`, as a WAV. A model with styles (Libra) gets the
-    tone the text or the caller asks for (tone_to_use), its sound tags performed, silent ends trimmed, and is played
-    at `speed` (else the Settings speed); any other model gets plain text. A server that doesn't answer or refuses is
-    VoiceUnavailable, saying where Odie looked and how to start it."""
+                     speed: str | None = None, transport: httpx.AsyncBaseTransport | None = None,
+                     pace: str | None = None) -> bytes:
+    """`text` spoken by the voice server's model `engine` in `voice`, as a WAV. A model with styles (Libra) hears the
+    text in stretches (voice_libra.stretches): each in the tone and pace in force there, starting from `tone` (else
+    the Settings tone) and `pace`, with its sound tags performed and silent ends trimmed; the stretches are joined and
+    played at `speed` (else the Settings speed). Any other model gets plain text. A server that doesn't answer or
+    refuses is VoiceUnavailable, saying where Odie looked and how to start it."""
     settings = _voice_settings(store)
     url = server_url(store)
-    styled = has_styles(engine)
-    if styled:
-        spoken = voice_libra.for_libra(text)
-        style = voice_libra.tone_to_use(tone, text, settings)
-        extra = {"trim": True}
-    else:
-        spoken = voice_libra.hidden(text)
-        style = None
-        extra = {}
-    if not voice_libra.has_words(spoken):
+    if not has_styles(engine):
+        plain = voice_libra.hidden(text)
+        if not voice_libra.has_words(plain):
+            raise VoiceUnavailable("There's nothing to say once the voice markup is taken out.")
+        return await _server_speak(url, engine, voice, plain, None, {}, transport)
+    opening_tone = voice_libra.tone_to_use(tone, "", settings)
+    opening_pace = voice_libra.pace_to_use(pace, "")
+    parts = voice_libra.stretches(text, opening_tone, opening_pace)
+    if not parts:
         raise VoiceUnavailable("There's nothing to say once the voice markup is taken out.")
+    wavs = []
+    for part in parts:
+        wavs.append(await _server_speak(url, engine, voice, part.text, part.tone, _libra_fields(part), transport))
+    wav = wavs[0]
+    if len(wavs) > 1:
+        from odie.media import join_wavs as join_with_gaps
+        try:
+            wav, _ = join_with_gaps(wavs, gap_ms=STRETCH_GAP_MS)
+        except ValueError as e:
+            raise VoiceUnavailable(f"The voice server's pieces couldn't be joined: {e}")
+    if speed is None:
+        speed = voice_libra.settings_speed(settings)
+    return await voice_libra.quicken(wav, speed)
+
+
+def _libra_fields(part: voice_libra.Stretch) -> dict:
+    """Libra's own fields for one stretch: silent ends trimmed, and its pace when it has one. Libra refuses a pace
+    without a style, so a stretch with a pace but no tone goes at Libra's own pace.
+    ("Go!", excited, fast) -> {"trim": True, "pace": "fast"}; ("Go!", None, fast) -> {"trim": True}."""
+    fields: dict = {"trim": True}
+    if part.pace and part.tone:
+        fields["pace"] = part.pace
+    return fields
+
+
+async def _server_speak(url: str, engine: str, voice: str, spoken: str, style: str | None, extra: dict,
+                        transport: httpx.AsyncBaseTransport | None) -> bytes:
+    """One request to the voice server, its failures said as VoiceUnavailable."""
     try:
-        wav = await voice_url.speak(url, engine, voice, spoken, style=style, extra=extra, transport=transport)
+        return await voice_url.speak(url, engine, voice, spoken, style=style, extra=extra, transport=transport)
     except httpx.ConnectError:
         raise VoiceUnavailable(f"The voice server isn't answering at {url}: start it with `voiced start`.")
     except httpx.TimeoutException:
@@ -528,11 +561,6 @@ async def server_tts(store: Store, text: str, engine: str, voice: str, tone: str
         raise VoiceUnavailable(f"The voice server refused it: {e}")
     except httpx.HTTPError as e:  # up but failing: a 5xx (a model that won't load), a dropped connection
         raise VoiceUnavailable(f"The voice server at {url} couldn't speak it: {type(e).__name__}")
-    if not styled:
-        return wav
-    if speed is None:
-        speed = voice_libra.settings_speed(settings)
-    return await voice_libra.quicken(wav, speed)
 
 
 def styles_on(store: Store) -> bool:

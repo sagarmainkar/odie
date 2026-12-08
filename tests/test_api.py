@@ -137,7 +137,7 @@ async def test_voice_routes_without_key(client, monkeypatch):
     c = client[0] if isinstance(client, tuple) else client
     j = (await c.get("/api/voice")).json()
     assert j["available"] is False and j["engine"] == "kokoro" and j["voice"] == "af_heart" and len(j["voices"]) == 10
-    async def fake_speak(store, text, tone=None):
+    async def fake_speak(store, text, tone=None, pace=None):
         return b"wav", "audio/wav"
     monkeypatch.setattr(v, "speak", fake_speak)  # no key: read-aloud is Kokoro (never the real local service in tests)
     assert (await c.post("/api/tts", json={"text": "hi"})).status_code == 200

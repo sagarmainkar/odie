@@ -1,3 +1,4 @@
+import { keepThePageQuiet } from "../talk/quiet";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { hideVoiceMarkup } from "../blocks/voiceMarkup";
@@ -5,7 +6,7 @@ import { usePersona } from "../persona";
 import { setTalking } from "../playing";
 import { Gatherer } from "../talk/gather";
 import { Hearing } from "../talk/hearing";
-import { TalkSentences, toneOf } from "../talk/sentences";
+import { TalkSentences } from "../talk/sentences";
 import { canInterrupt, faceFor, type TalkPhase } from "../talk/phase";
 import { TalkSpeaker } from "../talk/speaker";
 import { Avatar } from "./Avatar";
@@ -68,6 +69,7 @@ export function LocalTalk({ audio, onClose, send, replyId, replyText, busy }: Pr
   // Start: a voice for replies and the ears, both on the AudioContext the tap that opened Talk made.
   useEffect(() => {
     setTalking(true);  // a spoken reminder waits while Talk is on
+    const letThePagePlayAgain = keepThePageQuiet();  // a video in the chat would take the phone's sound from Talk
     const context = audio;
     void context.resume();
     const voice = new TalkSpeaker(context);
@@ -97,6 +99,7 @@ export function LocalTalk({ audio, onClose, send, replyId, replyText, busy }: Pr
     })();
     return () => {
       setTalking(false);
+      letThePagePlayAgain();
       gather.reset();
       ears.close();
       voice.stop();
@@ -123,9 +126,8 @@ export function LocalTalk({ audio, onClose, send, replyId, replyText, busy }: Pr
     const now = turn.current;
     if (!now || now.hushed || now.done) return;
     if (replyId === null || replyId === now.after) return;  // still the reply before this question
-    const tone = toneOf(replyText);
     const fresh = busy ? now.sentences.feed(replyText) : now.sentences.finish(replyText);
-    for (const sentence of fresh) speaker.current?.say(sentence, tone);
+    for (const line of fresh) speaker.current?.say(line);  // each with the tone and pace in force where it is written
     if (busy) return;
     now.done = true;
     void speaker.current?.whenQuiet().then(() => {
