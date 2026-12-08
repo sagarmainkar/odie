@@ -1,7 +1,7 @@
 """Runtime settings, from the environment or the .env in Odie's folder (KEY=value lines, like the keys).
 Odie's own: ODIE_HOME, ODIE_DATA_DIR, ODIE_CONFIG_DIR, ODIE_MODEL, ODIE_MEMORY_FILE, ODIE_PREFETCH, ODIE_HOST,
 ODIE_PORT, ODIE_PUBLIC_URL, ODIE_APP_NAME, ODIE_USER_ID, ODIE_TIMEZONE, ODIE_EMBED_IDLE_MINUTES,
-ODIE_LOCALE, ODIE_CURRENCY, ODIE_ADDONS, ODIE_VOICE (off: no local voice worker), ODIE_VOICE_PORT (8771), ODIE_TTS_MODEL
+ODIE_LOCALE, ODIE_CURRENCY, ODIE_ADDONS, ODIE_VOICE (off: no voice server offered), ODIE_TTS_MODEL
 and ODIE_STT_MODEL (OpenAI's voice models, odie.voice), ODIE_VIDEO_VOICE (the voice videos are narrated in),
 ODIE_CAPTURE (1: keep model calls to train a smaller model on, odie.agent.capture). Others: each
 built-in provider's address, LM_STUDIO_BASE_URL, OLLAMA_BASE_URL, OPENAI_BASE_URL, OPENROUTER_BASE_URL, GEMINI_BASE_URL and

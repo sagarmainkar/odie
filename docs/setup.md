@@ -123,8 +123,9 @@ Browsers that haven't paired see nothing but the pairing screen. `odie pair` aga
 
 - **Read-aloud and podcasts** run on the Mac. Setup recommends **Phonon through Ollama** when Ollama has it: run
   `ollama pull phonon` (113 MB) and choose it. With Phonon the text goes to Ollama on this computer and nowhere else
-  (to that computer, if `OLLAMA_BASE_URL` names another), and Odie's own voice server doesn't run at all. **Kokoro** is Odie's own voice server: it starts only while Kokoro is
-  the chosen voice (`ODIE_VOICE=off` keeps it off for good). **OpenAI** voices are the cloud option, with an OpenAI key.
+  (to that computer, if `OLLAMA_BASE_URL` names another). **Your voice server** (voiced, `http://127.0.0.1:12000`, or any
+  server with OpenAI's audio API, set in Settings → Voice) offers its models (Kokoro, Libra, …) and hears dictation and
+  Talk; Odie never starts or installs it. **OpenAI** voices are the cloud option, with an OpenAI key.
 - **Finding a voice**: Settings → Voice shows Phonon's voices in groups (American and British, female and male, then
   the characters), each with a line about how it sounds and a preview. Under them, "Another voice" tries a name you
   type against every Phonon model Ollama has and keeps the first that speaks it under "Your voices" (× removes it).
@@ -208,7 +209,7 @@ line. An address set in the service's own environment wins over this file, so Se
 | Name | What it changes | Default |
 |---|---|---|
 | `ODIE_TIMEZONE`, `ODIE_LOCALE`, `ODIE_CURRENCY` | The clock, number and money formats in the prompt | from the Mac |
-| `ODIE_VOICE` | `off`: Odie's own voice server (Kokoro) is never offered or started; Phonon through Ollama and OpenAI still are | on (started only while Kokoro is the chosen voice) |
+| `ODIE_VOICE` | `off`: a voice server is offered only once one has answered; Phonon through Ollama and OpenAI still are | on |
 | `ODIE_TTS_MODEL`, `ODIE_STT_MODEL` | OpenAI's read-aloud and transcription models, for when OpenAI retires one | `gpt-4o-mini-tts`, `gpt-4o-mini-transcribe` |
 | `ODIE_VIDEO_VOICE` | The voice explainer videos are narrated in (a voice's id or name, any engine), kept when the read-aloud voice changes | the read-aloud voice |
 | `ODIE_PORT` | The port the service listens on | 8000 |

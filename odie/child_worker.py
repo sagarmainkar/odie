@@ -1,11 +1,12 @@
-"""Odie's own voice worker: voice_server/ (Kokoro and Maya1 on Apple Silicon, via MLX), started by Odie as a child
-process on its own port (ODIE_VOICE_PORT, 8771), restarted if it dies, and stopped with Odie.
+"""A local service Odie starts as a child process on its own port, restarts if it dies, and stops with Odie: today the
+embedding service (odie/embed_worker.py). Odie's own voice server used to be one; voice now comes from the voice
+server the user runs (voiced), by its address.
 
 - **It dies with its Odie.** It holds one end of a pipe whose other end only its Odie has. When that Odie is gone,
   however it went (a kill -9, a second Ctrl-C), the pipe closes and the worker exits. So a worker left on the port
   belongs to a running Odie, and can be shared.
 - **Never someone else's.** Any other service answering on the port is never used.
-- **Never in the way.** Without its environment (`uv sync` in voice_server), or if it can't start, local voice is
+- **Never in the way.** Without its environment (`uv sync` in its folder), or if it can't start, the service is
   simply off and Odie starts as usual."""
 from __future__ import annotations
 
@@ -19,25 +20,18 @@ from pathlib import Path
 
 import httpx
 
-VOICE_DIR = Path(__file__).resolve().parent.parent / "voice_server"
-TITLE = "odie-voice"  # what voice_server/server.py calls itself
-log = logging.getLogger("odie.voice")
-current: VoiceWorker | None = None  # the running server's worker (set by the app at startup)
+log = logging.getLogger("odie.worker")
 
 
-def voice_port() -> int:
-    return int(os.environ.get("ODIE_VOICE_PORT", "8771"))
+class ChildWorker:
+    """A local service Odie starts and keeps. A subclass names it (the embedding service, odie/embed_worker.py)."""
+    title = ""         # what the service calls itself (its FastAPI title): only that is ever used on the port
+    what = ""          # how it's named in log lines and problems
+    port_setting = ""  # the environment setting that moves it to another port
 
-
-class VoiceWorker:
-    """A local service Odie starts and keeps: the voice worker, and (odie/embed_worker.py) the embedding service."""
-    title = TITLE          # what the service calls itself (its FastAPI title): only that is ever used on the port
-    what = "local voice"   # how it's named in log lines and problems
-    port_setting = "ODIE_VOICE_PORT"  # the environment setting that moves it to another port
-
-    def __init__(self, folder: Path = VOICE_DIR, port: int | None = None, cmd: list[str] | None = None, log: Path | None = None):
+    def __init__(self, folder: Path, port: int, cmd: list[str] | None = None, log: Path | None = None):
         self.folder = folder
-        self.port = port or voice_port()
+        self.port = port
         self._custom = cmd is not None  # tests bring their own
         self.cmd = cmd or [str(folder / ".venv" / "bin" / "uvicorn"), "server:app", "--host", "127.0.0.1", "--port", str(self.port)]
         self.log_path = log
@@ -70,7 +64,7 @@ class VoiceWorker:
             return "something else"
 
     def environment(self) -> dict[str, str]:
-        """What the service needs besides Odie's own environment (a subclass says; the voice worker needs nothing)."""
+        """What the service needs besides Odie's own environment (a subclass says; none by default)."""
         return {}
 
     async def healthy(self) -> bool:
@@ -133,7 +127,7 @@ class VoiceWorker:
         return False
 
     async def ensure(self, timeout: float = 30) -> bool:
-        """The worker is up, started again if it died; False (with `problem` saying why) if local voice can't run."""
+        """The worker is up, started again if it died; False (with `problem` saying why) if the service can't run."""
         if await self.healthy():
             return True
         async with self._lock:  # two requests at once start one worker

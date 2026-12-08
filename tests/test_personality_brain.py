@@ -269,16 +269,16 @@ async def test_the_trim_reads_the_window_of_the_threads_brain(runner, store, mon
     windows = {"odies-model": 1_048_576, "miras-model": 70_000}
     asked = []
 
-    async def window(sel, transport=None):
+    async def window(sel, transport=None, store=None):
         asked.append(sel.model)
         return windows[sel.model]
     monkeypatch.setattr(runner_mod, "context_window", window)
     mira = personalities.create(store, "Mira")
     brains.choose(store, mira.id, "work-box", "miras-model")
     miras = await runner.session_for(mira.id, D)
-    assert await runner._history_limit(miras) == 52_500  # 3/4 of her 70k
+    assert await runner._history_limit(miras) == 56_000  # 4/5 of her 70k
     assert await runner._history_limit(runner.current_session_id(D)) == 300_000  # Odie's 1M, capped
-    assert (await runner.context_usage(D, mira.id))["limit"] == 52_500  # her chat's ring
+    assert (await runner.context_usage(D, mira.id))["limit"] == 56_000  # her chat's ring
     assert (await runner.context_usage(D))["limit"] == 300_000
     assert set(asked) == {"odies-model", "miras-model"}
 

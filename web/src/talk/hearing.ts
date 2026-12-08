@@ -12,7 +12,7 @@ export type HearingEvent =
   | { type: "words"; text: string; final: boolean }
   | { type: "error"; text?: string };
 
-/** Why the ears closed, in words for the screen: Odie's 4503 says its own voice server can't hear here. */
+/** Why the ears closed, in words for the screen: Odie's 4503 says the voice server (voiced) can't hear. */
 export function closedBecause(code: number, reason: string): string {
   if (code === 4503) return reason || "Odie's listening isn't running on the Mac.";
   if (code === 1008 || code === 4401) return "This phone isn't paired with Odie.";

@@ -10,7 +10,6 @@ web/dist/
 .superpowers/
 eval/results/
 .playwright-mcp/
-voice_server/.venv/
 web/public/samples/
 .measure/
 # Your own test chats and their replays (scripts/chat_replay.sh): personal, never committed
