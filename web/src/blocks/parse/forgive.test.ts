@@ -3,9 +3,10 @@
 // model wrote and checks it now draws, with nothing lost.
 import { describe, expect, it } from "vitest";
 import fences from "../testdata/forgive-fences.json";
+import surplus from "../testdata/surplus-closers.json";
 import { parseChart } from "../../components/ChartBlock";
 import { readBlocks } from "../parse";
-import { closeUnclosedStrings, dropStrayCommas, joinThousands, readJson } from "./lenientJson";
+import { closeUnclosedStrings, dropStrayCommas, dropSurplusClosers, joinThousands, readJson } from "./lenientJson";
 
 const gemmaChat = "gemma", glmChat = "glm", opusChat = "opus", qwenChat = "qwen", deepseekChat = "deepseek";
 
@@ -127,6 +128,7 @@ describe("JSON slips (Gemma 4)", () => {
     expect(closeUnclosedStrings(fine)).toBe(fine);
     expect(joinThousands(fine)).toBe(fine);
     expect(dropStrayCommas(fine)).toBe(fine);
+    expect(dropSurplusClosers(fine)).toBe(fine);
   });
   it("joins thousands only outside strings, and only when a group shows it (a group starting with 0)", () => {
     expect(joinThousands('{"t": "₹1,000", "d": [1,000, 2,500]}')).toBe('{"t": "₹1,000", "d": [1000, 2500]}');
@@ -150,5 +152,48 @@ describe("JSON slips (DeepSeek V4.1 Flash)", () => {
   it("drops a comma before ] or } only outside strings", () => {
     expect(dropStrayCommas('{"a": [1, 2, ], "b": {"c": 3, }, }')).toBe('{"a": [1, 2], "b": {"c": 3}}');
     expect(dropStrayCommas('{"text": "one, ] two, }", "n": [1, ]}')).toBe('{"text": "one, ] two, }", "n": [1]}');
+  });
+});
+
+describe("surplus closing brackets (seen live 8 Dec 2026)", () => {
+  // A board shaped like the one that drew blank: after the hotel list's items the model closed ]} once too often, so
+  // the top-level list ended after the first section (testdata/surplus-closers.json, trimmed and made up).
+  const board = (surplus as Record<string, string>)["travel-board"];
+
+  it("draws every block of the board: the callout, both sections with their children, and the actions", () => {
+    expect(() => JSON.parse(board)).toThrow();
+    const read = readBlocks(board)!;
+    expect(read.dropped).toEqual([]);
+    expect(read.blocks.map((b) => b.type)).toEqual(["callout", "section", "section", "actions"]);
+    const hotels = read.blocks[1] as any, cost = read.blocks[2] as any;
+    expect(hotels.title).toBe("Hotels");
+    expect(hotels.children[0].items.map((i: any) => i.title)).toEqual(["Casa Azul", "Sea Breeze"]);
+    expect(cost.children[0].type).toBe("calculator");
+    expect((read.blocks[3] as any).items).toHaveLength(2);
+  });
+  it("leaves brackets inside strings as written", () => {
+    const read = readBlocks(board)!;
+    expect((read.blocks[0] as any).text).toBe("Goa in March: warm days, quiet beaches [after the season].");
+    expect((read.blocks[1] as any).children[0].items[0].subtitle).toBe("Assagao · pool {small}");
+    expect(dropSurplusClosers('[{"t": "a ]}"}]')).toBe('[{"t": "a ]}"}]');
+    expect(dropSurplusClosers('[{"t": "say \\"]}\\""}]}]')).toBe('[{"t": "say \\"]}\\""}]');
+  });
+  it("drops a surplus closer at the very end", () => {
+    expect(readJson('[{"type": "divider"}]]')).toEqual([{ type: "divider" }]);
+    expect(readJson('[{"type": "divider"}]}')).toEqual([{ type: "divider" }]);
+  });
+  it("still mends the other slips in the same fence", () => {
+    expect(readJson('[{"data": [1, 2, ]}]}, {"n": 37,846,000}]')).toEqual([{ data: [1, 2] }, { n: 37846000 }]);
+  });
+  it("leaves a board cut off mid-stream unread, even with its surplus closers already in", () => {
+    const cut = board.slice(0, board.indexOf('{"type":"actions"') + 10);
+    expect(readJson(cut)).toBeUndefined();
+    expect(readJson('[{"t": "a", "c": [1]}]}, {"t": "b"}')).toBeUndefined();
+    expect(readJson('[{"t": "a", "c": [1]}]}, ')).toBeUndefined();
+  });
+  it("does not guess at a closer of the wrong kind, so that stays unreadable", () => {
+    expect(dropSurplusClosers('[{"c": [1}]')).toBe('[{"c": [1}]');
+    expect(readJson('[{"c": [1}]')).toBeUndefined();
+    expect(readJson('[{"a": 1}]}, "loose words"]')).toBeUndefined();
   });
 });
