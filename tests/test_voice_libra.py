@@ -304,3 +304,13 @@ def test_a_marker_with_a_colon_or_no_opening_bracket_is_hidden():
 def test_words_that_merely_contain_tone_are_left_alone():
     assert voice_libra.hidden("The baritone:calm> stays") == "The baritone:calm> stays"
     assert voice_libra.hidden("Set the tone: calm and clear.") == "Set the tone: calm and clear."
+
+
+def test_a_marker_written_with_a_space_after_its_bracket_goes_whole():
+    """Seen live 8 Dec in Talk: the model wrote "< tone:warm>", only "tone:warm>" was taken out, and every reply
+    began with "<"."""
+    reply = "< tone:warm> Understood. < laugh> No more lecturing."
+    assert voice_libra.hidden(reply) == "Understood. No more lecturing."
+    assert voice_libra.tone_of(reply) == "warm"
+    assert voice_libra.for_libra(reply) == "Understood. <laugh> No more lecturing."
+    assert voice_libra.hidden("if a < b, tone it down") == "if a < b, tone it down"  # not a marker: left as it is

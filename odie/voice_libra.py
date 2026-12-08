@@ -56,10 +56,12 @@ def latin(text: str) -> str:
 
 
 # The tone marker opens with "<", or (models slip) with ":" or nothing before a word start: ":tone:calm>" after a chart
-# was seen live 29 Nov. "baritone:calm>" isn't one: "tone" there is inside a word.
-_TONE_OPENING = r"(?:[<:]|\b)"
+# was seen live 29 Nov. "baritone:calm>" isn't one: "tone" there is inside a word. A space after the "<" is a slip too:
+# "< tone:warm>" was seen live 8 Dec in Talk, and matching only from "tone" left the "<" in every reply. So spaces
+# after the "<" belong to the marker, for a tone and for a sound tag ("< laugh>").
+_TONE_OPENING = r"(?:<[ \t]*|:|\b)"
 _TONE_PATTERN = _TONE_OPENING + _either_letter("tone") + ":(" + "|".join(_either_letter(t) for t in TONES) + ")>"
-_TAG_PATTERN = "<(?:" + "|".join(_either_letter(t) for t in TAGS) + ")>"
+_TAG_PATTERN = r"<[ \t]*(?:" + "|".join(_either_letter(t) for t in TAGS) + ")>"
 TONE_MARKER = re.compile(_TONE_PATTERN, re.IGNORECASE)
 TAG_MARKER = re.compile(_TAG_PATTERN, re.IGNORECASE)
 ANY_MARKER = re.compile(f"{_TONE_PATTERN}|{_TAG_PATTERN}", re.IGNORECASE)
@@ -135,8 +137,15 @@ def for_libra(text: str) -> str:
     """The reply as Libra hears it: the tone marker goes (it travels as the style), the sound tags stay, written the way
     Libra knows them. "<tone:wry>You paid twice? <Laugh> No harm." -> "You paid twice? <laugh> No harm."."""
     without_tone = TONE_MARKER.sub("", text)
-    lowered = TAG_MARKER.sub(lambda found: latin(found.group(0)).lower(), without_tone)
+    lowered = TAG_MARKER.sub(_tag_as_libra_knows_it, without_tone)
     return tidy(lowered)
+
+
+def _tag_as_libra_knows_it(found: re.Match) -> str:
+    """One sound tag written Libra's way: Latin letters, lower case, no space after the "<".
+    "<Laugh>" -> "<laugh>"; "< sigh>" -> "<sigh>"."""
+    name = found.group(0)[1:-1].strip()
+    return "<" + latin(name).lower() + ">"
 
 
 def keeping_markers(clean, text: str) -> str:
