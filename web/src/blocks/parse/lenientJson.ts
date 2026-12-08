@@ -1,20 +1,23 @@
-// A fence's JSON as models write it. Most fences are plain JSON. When one isn't, three slips seen in real replies are
+// A fence's JSON as models write it. Most fences are plain JSON. When one isn't, four slips seen in real replies are
 // mended and the text is read again; nothing else is guessed, so a fence that still isn't JSON stays unread (and the
 // chat shows "Couldn't draw this", as before). Each mend touches only spots that can't be valid JSON, so a fence that
 // already reads is never changed.
 
 /**
  * The text read as JSON, or undefined when it isn't JSON even after mending. Tries, in order: the text as written,
- * each string or number mend on its own, both together, then each of those again with stray commas dropped.
+ * each string or number mend on its own, both together, then each of those again with stray commas dropped, and last
+ * all of those again with surplus closing brackets dropped.
  *   '{"data": [1, 2]}'                         → {data: [1, 2]}            (as written)
  *   '{"data": [37,846,000, 27,950,000]}'       → {data: [37846000, 27950000]}
  *   '[{"text": "Jacket (warm!), "checked": false}]' → [{text: "Jacket (warm!)", checked: false}]
  *   '{"series": [{"data": [1, 2]}, ]}'         → {series: [{data: [1, 2]}]}
+ *   '[{"type": "a"}]}, {"type": "b"}]'          → [{type: "a"}, {type: "b"}]
  *   '[{"type": "table"'                        → undefined                  (cut off: still streaming in)
  */
 export function readJson(text: string): unknown {
   const mended = [text, closeUnclosedStrings(text), joinThousands(text), joinThousands(closeUnclosedStrings(text))];
-  const tries = [...mended, ...mended.map(dropStrayCommas)];
+  const withCommas = [...mended, ...mended.map(dropStrayCommas)];
+  const tries = [...withCommas, ...withCommas.map(dropSurplusClosers)];
   for (const attempt of tries) {
     try {
       return JSON.parse(attempt);
@@ -93,4 +96,61 @@ const STRAY_COMMA = /,\s*([\]}])/g;
  */
 export function dropStrayCommas(text: string): string {
   return outsideStrings(text, (part) => part.replace(STRAY_COMMA, "$1"));
+}
+
+/**
+ * Drops closing brackets the model wrote once too often (a travel board: after a list's items it closed `]}` twice, so
+ * the top-level list ended after the first section and nothing drew). Walks the text outside strings, keeping the
+ * brackets still open; a closer is surplus when it has nothing to close (no bracket of its kind is open), or when it
+ * would close the top-level list while more blocks follow. Brackets inside strings are never touched.
+ *   '[{"t": "a", "c": [1]}]}, {"t": "b"}]' → '[{"t": "a", "c": [1]}, {"t": "b"}]'
+ *   '[{"t": "a"}]]'                         → '[{"t": "a"}]'
+ *   '[{"t": "a ]}"}]'                       → unchanged (the brackets are inside a string)
+ *   '[{"c": [1}]'                           → unchanged (a } where ] is due: a missing ] or a stray }? not guessed)
+ * Dropping closers never closes a bracket, so a fence cut off mid-stream (no final ] yet) still doesn't read.
+ */
+export function dropSurplusClosers(text: string): string {
+  const open: string[] = [];  // the opening brackets not yet closed, outermost first
+  let kept = "";
+  let inString = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      kept += ch;
+      if (ch === "\\") {
+        kept += text[i + 1] ?? "";
+        i++;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (ch === '"') inString = true;
+    if (ch === "[" || ch === "{") open.push(ch);
+    if (ch === "]" || ch === "}") {
+      const opener = ch === "]" ? "[" : "{";
+      if (!open.includes(opener)) continue;  // nothing of its kind to close: surplus
+      if (closesListWithBlocksAfter(open, ch, text, i)) continue;  // ends the list too early: surplus
+      if (open[open.length - 1] !== opener) return text;  // the wrong kind for what is open: not guessed
+      open.pop();
+    }
+    kept += ch;
+  }
+  return kept;
+}
+
+/**
+ * Whether the closer at `at` would close the top-level list while more blocks clearly follow: after it come only
+ * spaces and more closers, then a comma and the { of a next block.
+ *   '[{"a": 1}]}, {"b": 2}]' at the first ]  → true  (a block follows: the list goes on)
+ *   '[{"a": 1}], {"b": 2}]'  at the first ]  → true
+ *   '[{"a": 1}]'             at the ]        → false (the real end)
+ *   '[{"a": 1}]}'            at the ]        → false (nothing follows: the } is the surplus one)
+ *   '[[1], [2]]'             at the first ]  → false (it closes an inner list, not the top-level one)
+ */
+function closesListWithBlocksAfter(open: string[], closer: string, text: string, at: number): boolean {
+  const closesTopList = closer === "]" && open.length === 1 && open[0] === "[";
+  if (!closesTopList) return false;
+  const after = text.slice(at + 1);
+  return /^[\s\]}]*,\s*\{/.test(after);
 }
