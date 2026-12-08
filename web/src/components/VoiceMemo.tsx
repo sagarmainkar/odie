@@ -73,7 +73,7 @@ export function VoiceMemo({ m, autoPlay = false }: { m: Media; autoPlay?: boolea
   const on = filled(bars, p.duration ? p.time / p.duration : 0);
   return (
     <div className="flex flex-col gap-1.5 w-full max-w-[340px]" data-media={m.kind} data-ready={p.ready ? "1" : "0"}>
-      <div className="glass rounded-full flex items-center gap-3 pl-1.5 pr-4 py-1.5">
+      <div className="surface rounded-full flex items-center gap-3 pl-1.5 pr-4 py-1.5">
         <button onClick={p.toggle} aria-label={p.playing ? "Pause voice memo" : "Play voice memo"}
           className="w-10 h-10 rounded-full bg-ember text-on-ember grid place-items-center shrink-0"><PlayPause playing={p.playing} /></button>
         <div onClick={p.seekAt} role="slider" aria-label="Voice memo position" aria-valuemin={0} aria-valuemax={Math.round(p.duration)} aria-valuenow={Math.round(p.time)}

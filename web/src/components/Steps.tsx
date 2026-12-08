@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Icon } from "./Icon";
 import { allowedPill, argLine, cutAtWord, metaLine, outputHead, stepsCount, type Tool } from "../steps";
 
@@ -140,26 +140,45 @@ function StepRow({ t, spinning, delay }: { t: Tool; spinning: boolean; delay: nu
 
 /** What the assistant did, as a trace (after Beautiful UI's ThinkingState, MIT, © 2026 Shane Levine): a shimmering
  * header while it works, steps fading in along a thin line (spinner, then a tick), and once done a quiet summary that
- * opens to show them again. */
-export function Steps({ tools, running }: { tools: Tool[]; running: boolean }) {
+ * opens to show them again. `more`: something else the reply made, joined to the same line once it is done
+ * ("26 steps · 8 screenshots"), that opens its own detail under the line. */
+export function Steps({ tools, running, more }: { tools: Tool[]; running: boolean; more?: { label: string; detail: ReactNode } }) {
   const [manual, setManual] = useState<boolean | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
   if (!tools.length) return null;
   const current = [...tools].reverse().find((t) => !t.done);
   const working = running && !!current;
   const open = manual ?? working;  // open while it works, folds itself when done; a tap decides from then on
-  // While it works: the step running now. Once done: the count, then what it did, cut at a word to fit one line.
-  const title = working ? `${toolLabel(current!)}…` : cutAtWord(stepsSummary(tools), SUMMARY_FITS);
+  // While it works: the step running now. Once done: the count, then what it did, cut at a word to fit one line; with
+  // something joined beside it, the count alone, so both fit on a phone's line.
+  const joined = more && !working ? more : null;
+  let title = working ? `${toolLabel(current!)}…` : cutAtWord(stepsSummary(tools), SUMMARY_FITS);
+  if (joined) title = stepsCount(tools.length);
   return (
     <div className="flex flex-col py-0.5">
+      <div className="flex max-w-full items-center gap-1.5">
       <button type="button" onClick={() => setManual(!open)} aria-expanded={open}
         className="-mx-1.5 flex w-fit max-w-full min-h-9 items-center gap-2 rounded-inner px-1.5 py-1 text-left active:bg-well">
         <Icon name="spark" size={16} filled className={`shrink-0 ${working ? "text-ink-2" : "text-dim"}`} />
-        {!working && <span className="shrink-0 text-caption text-dim">{stepsCount(tools.length)} ·</span>}
+        {!working && !joined && <span className="shrink-0 text-caption text-dim">{stepsCount(tools.length)} ·</span>}
         <span role="status" className={`min-w-0 truncate text-ui font-semibold ${working ? "shimmer-text" : "text-ink-2 trace-fade"}`}>{title}</span>
         <span className="flex shrink-0 text-dim transition-transform duration-300" style={{ transform: open ? "rotate(180deg)" : "none" }}>
           <Icon name="expand" size={12} />
         </span>
       </button>
+      {joined && (
+        <>
+          <span aria-hidden="true" className="text-dim">·</span>
+          <button type="button" onClick={() => setMoreOpen(!moreOpen)} aria-expanded={moreOpen}
+            className="flex min-h-9 min-w-0 items-center gap-1 rounded-inner px-1.5 text-left text-ui font-semibold text-ink-2 active:bg-well">
+            <span className="truncate">{joined.label}</span>
+            <span className="flex shrink-0 text-dim transition-transform duration-200 motion-reduce:transition-none" style={{ transform: moreOpen ? "rotate(90deg)" : "none" }}>
+              <Icon name="next" size={12} />
+            </span>
+          </button>
+        </>
+      )}
+      </div>
       <div className="grid transition-[grid-template-rows,opacity] duration-[400ms]" style={{ gridTemplateRows: open ? "1fr" : "0fr", opacity: open ? 1 : 0, transitionTimingFunction: "cubic-bezier(.23,1,.32,1)" }}>
         <div className="overflow-hidden">
           <div className="relative mt-0.5 ml-[6px] pl-4">
@@ -172,6 +191,7 @@ export function Steps({ tools, running }: { tools: Tool[]; running: boolean }) {
           </div>
         </div>
       </div>
+      {joined && moreOpen && <div className="mt-1.5 flex flex-col gap-2.5">{joined.detail}</div>}
     </div>
   );
 }

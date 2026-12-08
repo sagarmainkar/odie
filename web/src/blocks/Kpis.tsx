@@ -14,7 +14,7 @@ export function KpiCard({ item, trendColour }: { item: KpiItem; trendColour?: st
   const full = kpiValue(item, { full: true });
   const valueSize = isText ? "text-body leading-snug" : "text-display-sm leading-tight tabular-nums";
   return (
-    <div className="glass glass-solid rounded-tile px-3.5 py-3 flex flex-col">
+    <div className="surface rounded-tile px-3.5 py-3 flex flex-col">
       <div className="text-caption font-semibold text-muted">{item.label}</div>
       <div className={`${valueSize} font-extrabold tracking-[-0.02em] mt-0.5 [overflow-wrap:anywhere]`} title={full !== shown ? full : undefined}>
         {isText ? <InlineText text={shown} /> : shown}

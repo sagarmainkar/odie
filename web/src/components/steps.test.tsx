@@ -197,3 +197,32 @@ describe("the opened receipt", () => {
     expect(step.querySelectorAll("button")).toHaveLength(0);
   });
 });
+
+describe("screenshots joined to the steps line", () => {
+  let host: HTMLDivElement | null = null;
+  afterEach(() => { host?.remove(); host = null; });
+  it("shows '26 steps · 8 screenshots' on one line, each part opening its own detail", () => {
+    host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const tools: Tool[] = Array.from({ length: 26 }, () => ({ name: "browser_open", done: true }));
+    act(() => root.render(<Steps tools={tools} running={false} more={{ label: "8 screenshots", detail: <p data-shots>the strip</p> }} />));
+    const buttons = host.querySelectorAll("button[aria-expanded]");
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0].textContent).toContain("26 steps");
+    expect(buttons[1].textContent).toBe("8 screenshots");
+    expect(host.querySelector("[data-shots]")).toBeNull();
+    act(() => (buttons[1] as HTMLButtonElement).click());
+    expect(host.querySelector("[data-shots]")?.textContent).toBe("the strip");
+    expect(buttons[0].getAttribute("aria-expanded")).toBe("false");  // the steps stay folded
+    act(() => root.unmount());
+  });
+  it("keeps the running step alone while Odie works", () => {
+    host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    act(() => root.render(<Steps tools={[{ name: "web_search", done: false }]} running more={{ label: "8 screenshots", detail: null }} />));
+    expect(host.textContent).not.toContain("screenshots");
+    act(() => root.unmount());
+  });
+});

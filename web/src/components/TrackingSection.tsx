@@ -38,7 +38,7 @@ export function TrackingSection() {
         const blocks = t.blocks ? parseBlocks(JSON.stringify(t.blocks)) : null;
         const live = t.status === "active";
         return (
-          <div key={t.id} className={`glass rounded-card px-4 py-3.5 flex flex-col gap-1.5 ${live ? "" : "opacity-70"}`}>
+          <div key={t.id} className={`surface rounded-card px-4 py-3.5 flex flex-col gap-1.5 ${live ? "" : "opacity-70"}`}>
             <div className="flex items-center gap-2">
               <span className={`w-2 h-2 rounded-full shrink-0 ${live ? "bg-good" : "bg-dim"}`} />
               <b className="text-body font-semibold flex-1 min-w-0 truncate">{t.title}</b>
