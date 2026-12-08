@@ -1,18 +1,8 @@
 import { useState } from "react";
 import { renderPicture } from "../picture";
 import { SMALL_PIECE, canShareHere, shareFile, shareReply, shareWords, visualsIn, type ShareableFile } from "../share";
-
-function ShareIcon({ size = 16 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M12 3v12" /><path d="M8 7l4-4 4 4" /><path d="M4 13v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6" />
-    </svg>
-  );
-}
-
-function Cross({ size = 16 }: { size?: number }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>;
-}
+import { Icon } from "./Icon";
+import { Tooltip } from "./Tooltip";
 
 /** Under a reply: the share sheet with its words and, when the bubble (`bubbleId`, the reply's data-bubble) holds
  * charts, tables or other drawn pieces, those as pictures too. Nothing where the browser has no sheet (Firefox on a
@@ -35,10 +25,12 @@ export function ShareWords({ text, title, bubbleId, sheet = canShareHere() }: { 
   }
   return (
     <>
-      <button type="button" aria-label={failed ? "Couldn't share" : "Share"} title={failed ? "Couldn't share" : "Share"} disabled={drawing}
-        className="hit w-7 h-7 rounded-full flex items-center justify-center text-muted active:text-ink" onClick={() => void toSheet()}>
-        {failed ? <span className="text-ember-text"><Cross /></span> : drawing ? <span className="spinner" /> : <ShareIcon />}
-      </button>
+      <Tooltip label={failed ? "Couldn't share" : "Share"}>
+        <button type="button" aria-label={failed ? "Couldn't share" : "Share"} disabled={drawing}
+          className="hit w-7 h-7 rounded-full flex items-center justify-center text-muted active:text-ink" onClick={() => void toSheet()}>
+          {failed ? <span className="text-ember-text"><Icon name="x" size={16} /></span> : drawing ? <span className="spinner" /> : <Icon name="share" size={16} />}
+        </button>
+      </Tooltip>
       {note && <span className="text-caption text-muted">{note}</span>}
     </>
   );
@@ -64,10 +56,12 @@ export function ShareFile({ file, sheet = canShareHere(), dark = false }: { file
   }
   const label = note === "failed" ? "Couldn't share the file" : note === "unsupported" ? "This browser can't share files; download it instead" : "Share";
   return (
-    <button type="button" aria-label={label} title={label}
-      onClick={(e) => { e.preventDefault(); e.stopPropagation(); void toSheet(); }}
-      className={`shrink-0 w-9 h-9 rounded-full grid place-items-center ${dark ? "bg-white/15 text-white" : "bg-well text-ink-2 active:bg-line"}`}>
-      {note ? <span className="text-ember-text"><Cross /></span> : <ShareIcon />}
-    </button>
+    <Tooltip label={label}>
+      <button type="button" aria-label={label}
+        onClick={(e) => { e.preventDefault(); e.stopPropagation(); void toSheet(); }}
+        className={`shrink-0 w-9 h-9 rounded-full grid place-items-center ${dark ? "bg-white/15 text-white" : "bg-well text-ink-2 active:bg-line"}`}>
+        {note ? <span className="text-ember-text"><Icon name="x" size={16} /></span> : <Icon name="share" size={16} />}
+      </button>
+    </Tooltip>
   );
 }

@@ -52,7 +52,7 @@ describe("Needs you on Pulse", () => {
     expect(html).toContain("Sorts threads newest first.");
     expect([...html.matchAll(/>(Open PR #49|Done|Later)<\/span><\/button>/g)].map((m) => m[1])).toEqual(["Open PR #49", "Done", "Later"]);
     expect(html).not.toContain("flex-wrap");  // the three buttons stay on one row; a long move ends in "…"
-    expect(html).toContain('title="Open PR #49"');
+    // the whole move, when "…" cut it, is the button's tooltip (NeedsYouNewer.test.tsx checks it shows)
     expect(html).toContain("1 done today");
     expect(html).toContain("Merged 18 Nov 09:00");
     expect(html).toContain(">Reopen</button>");

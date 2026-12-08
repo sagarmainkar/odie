@@ -1,6 +1,6 @@
 // Atoms and the callout: small pieces a reply can place on their own or inside a row, section or grid.
 import { useContext } from "react";
-import { Icon, type IconName } from "../components/Tile";
+import { Icon, type IconName } from "../components/Icon";
 import { SafeImage } from "../components/ImageStrip";
 import { ChatActions } from "./ChatActions";
 import { InCard } from "./InCard";
@@ -28,14 +28,14 @@ export function Button({ label, run, url }: { label: string; run?: string; url?:
     return (
       <div className="my-2">
         <button type="button" disabled={busy} onClick={() => send(run)} className="pill pill-solid h-10 text-ui shadow-none disabled:opacity-40">
-          <Icon name="spark" size={15} /> {label}
+          <Icon name="spark" size={16} /> {label}
         </button>
       </div>
     );
   }
   return (
     <div className="my-2">
-      <a href={url} target="_blank" rel="noreferrer" className="pill h-10 text-ui block-tap"><Icon name="globe" size={15} /> {label}</a>
+      <a href={url} target="_blank" rel="noreferrer" className="pill h-10 text-ui block-tap"><Icon name="globe" size={16} /> {label}</a>
     </div>
   );
 }
@@ -44,7 +44,7 @@ export function LinkLine({ text, url }: { text: string; url: string }) {
   return (
     <div className="my-1.5">
       <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-ui font-semibold text-ember-text underline underline-offset-2">
-        <Icon name="globe" size={14} stroke={2.2} />{text}
+        <Icon name="globe" size={16} />{text}
       </a>
     </div>
   );
@@ -104,7 +104,7 @@ export function Callout({ tone, title, text }: { tone: Tone; title?: string; tex
   const look = TONE_LOOK[tone];
   return (
     <div className={`${look.box} rounded-tile px-3.5 py-3 my-2 flex gap-2.5`}>
-      <span className={`${look.ink} shrink-0 mt-px`}><Icon name={look.icon} size={18} stroke={2.2} /></span>
+      <span className={`${look.ink} shrink-0 mt-px`}><Icon name={look.icon} size={20} /></span>
       <div className="min-w-0 text-ui leading-[20px]">
         {title && <div className="font-bold text-ink"><InlineText text={title} /></div>}
         <div className="text-ink-2"><InlineText text={text} /></div>

@@ -10,7 +10,7 @@ import { canInterrupt, faceFor, type TalkPhase } from "../talk/phase";
 import { TalkSpeaker } from "../talk/speaker";
 import { Avatar } from "./Avatar";
 import { SpeakingBars } from "./Orb";
-import { Icon } from "./Tile";
+import { Icon } from "./Icon";
 import { Wash } from "./Wash";
 
 const STATUS: Record<TalkPhase, string> = {
@@ -181,7 +181,7 @@ export function LocalTalk({ audio, onClose, send, replyId, replyText, busy }: Pr
           </button>
         )}
         <button onClick={end} aria-label="End" className="pill w-[60px] h-[60px] px-0 !bg-[#f0605a] text-white !border-transparent">
-          <Icon name="x" size={24} stroke={2.4} />
+          <Icon name="x" size={24} />
         </button>
       </div>
     </motion.div>

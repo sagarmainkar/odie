@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { Icon } from "../components/Icon";
 import { getJSON } from "../api";
 import { AnotherVoice } from "../components/AnotherVoice";
 import { ServerSettings, type ServerSave } from "../components/ServerSettings";
@@ -62,7 +63,7 @@ export function Voice() {
     <div className="h-full overflow-y-auto no-scrollbar px-[18px] safe-top flex flex-col gap-6 pb-6">
       <div className="flex items-center gap-3">
         <a href="#settings" aria-label="Back" className="pill w-11 px-0">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 6l-6 6 6 6" /></svg>
+          <Icon name="back" />
         </a>
         <div className="text-heading font-bold tracking-[-0.015em]">Voice</div>
       </div>
@@ -135,9 +136,9 @@ function VoiceBody({ v, playing, play, kept, forget, save, saveServer }: BodyPro
                     {x.note && <span className="block text-caption leading-4 text-dim line-clamp-2">{x.note}</span>}
                   </button>
                   <button onClick={() => play(eng.id, x.id)} aria-label={`Hear ${x.label}`} className="w-10 h-10 rounded-full flex items-center justify-center text-muted shrink-0">
-                    {playing === key ? <span className="spinner" /> : <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>}
+                    {playing === key ? <span className="spinner" /> : <Icon name="play" size={16} filled />}
                   </button>
-                  {x.kept && <button onClick={() => forget(x.id)} aria-label={`Remove ${x.label}`} className="w-8 h-10 flex items-center justify-center text-dim shrink-0">×</button>}
+                  {x.kept && <button onClick={() => forget(x.id)} aria-label={`Remove ${x.label}`} className="w-8 h-10 flex items-center justify-center text-dim shrink-0"><Icon name="x" size={16} /></button>}
                 </div>
               );
             })}

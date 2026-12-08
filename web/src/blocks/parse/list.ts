@@ -1,5 +1,5 @@
 import { clean, firstList, firstText, firstTextOrNumber, https, icon, keepFirst, type Trail } from "./fields";
-import type { IconName } from "../../components/Tile";
+import type { IconName } from "../../components/Icon";
 
 export type ListItem = { title: string; subtitle?: string; value?: string; icon?: IconName; image?: string; run?: string; url?: string };
 export type ListBlock = { type: "list"; title?: string; ranked: boolean; items: ListItem[] };

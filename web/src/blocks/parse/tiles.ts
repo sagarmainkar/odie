@@ -1,5 +1,5 @@
 import { clean, firstList, https, icon, keepFirst, str, textOrNumber, type Trail } from "./fields";
-import type { IconName } from "../../components/Tile";
+import type { IconName } from "../../components/Icon";
 
 export type TileItem = { title: string; subtitle?: string; image?: string; icon?: IconName; run?: string; ask?: string };
 export type TilesBlock = { type: "tiles"; items: TileItem[] };

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { SpeakingBars, type OrbState } from "./Orb";
 import { Avatar } from "./Avatar";
 import { Wash } from "./Wash";
-import { Icon } from "./Tile";
+import { Icon } from "./Icon";
 import { usePersona } from "../persona";
 import { setTalking } from "../playing";
 
@@ -180,16 +180,13 @@ export function TalkMode({ onClose }: { onClose: () => void }) {
       </div>
       <div className="flex items-center gap-[18px] pb-6">
         <button onClick={toggleMute} aria-label={muted ? "Unmute" : "Mute"} className={`pill w-[60px] h-[60px] px-0 ${muted ? "pill-solid" : ""}`}>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            {muted ? <path d="M9 9v3a3 3 0 0 0 5.1 2.1M15 9.3V5a3 3 0 0 0-5.9-.7M19 11a7 7 0 0 1-.6 2.8M5 11a7 7 0 0 0 11 5.7M12 18v3M3 3l18 18" />
-              : <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></>}
-          </svg>
+          <Icon name={muted ? "mic-off" : "mic"} size={24} />
         </button>
         <button onClick={end} aria-label="End" className="pill w-[60px] h-[60px] px-0 !bg-[#f0605a] text-white !border-transparent">
-          <Icon name="x" size={24} stroke={2.4} />
+          <Icon name="x" size={24} />
         </button>
         <button onClick={() => setCaptions((v) => !v)} aria-label={captions ? "Hide captions" : "Show captions"} className={`pill w-[60px] h-[60px] px-0 ${captions ? "" : "pill-solid"}`}>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M4 12h10M4 18h7" /></svg>
+          <Icon name="lines" size={24} />
         </button>
       </div>
     </motion.div>

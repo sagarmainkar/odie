@@ -7,7 +7,7 @@
 import { useSyncExternalStore } from "react";
 import type { Tab } from "./App";
 import { has, type Caps } from "./capabilities";
-import type { IconName } from "./components/Tile";
+import type { IconName } from "./components/Icon";
 
 export const WIDE_QUERY = "(min-width: 1024px)";
 

@@ -386,6 +386,17 @@ figure.chart:not(.chart-wide) { max-width: 720px; }
 .kpi-spark path { fill: none; stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 @media (prefers-reduced-motion: reduce) { .chart-tip, .chart-svg g, .chart-hbar-bar, .chart-slice, .chart-pie-legend tr { transition: none; } }
 
+/* The app's tooltip (components/Tooltip.tsx): the charts' card look, one short line, placed by tooltip.ts. It never
+   takes the pointer, so it can't get in the way of what is under it. */
+.tooltip { position: fixed; top: 0; left: 0; z-index: 80; max-width: min(260px, calc(100vw - 16px)); padding: 5px 9px;
+  border: 1px solid var(--t-line-2); border-radius: 9px; background: var(--t-surface-2); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  box-shadow: 0 6px 18px -8px rgba(0,0,0,.3); color: var(--t-ink); font-size: 12.5px; font-weight: 600; line-height: 1.35;
+  pointer-events: none; animation: tooltip-in 120ms ease-out; }
+@keyframes tooltip-in { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
+.tooltip[data-side="below"] { animation-name: tooltip-in-below; }
+@keyframes tooltip-in-below { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tooltip { animation: none; } }
+
 /* Up next cards: the kind's pastel by day, its jewel tone at night; text follows the theme's ink. */
 .kind-card { background: linear-gradient(160deg, var(--ka) 0%, var(--kb) 100%); border-color: rgba(255,255,255,.7); }
 .kind-inner { background: rgba(255,255,255,.65); border-color: rgba(255,255,255,.8); }
@@ -548,6 +559,7 @@ figure.chart:not(.chart-wide) { max-width: 720px; }
 :root[data-style="paper"] .glass-solid { background: var(--t-surface-2); }
 :root[data-style="paper"] .pill { border-radius: 2px; background: var(--t-surface); -webkit-backdrop-filter: none; backdrop-filter: none; border: 1px solid var(--t-line-2); box-shadow: none; font-weight: 600; }
 :root[data-style="paper"] .pill-flat { background: var(--t-well); border-color: transparent; }
+:root[data-style="paper"] .tooltip { border-radius: 2px; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
 :root[data-style="paper"] .pill-solid { background: var(--t-solid); color: var(--t-on-solid); border-color: var(--t-solid); }
 /* Chips are small tracked capitals in a ruled box; the red one is for what needs him. Inline chips in a reply stay
    in the sentence's own case. */

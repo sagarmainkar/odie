@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { mediaUrl, type Media } from "../media";
 import { site } from "../screenshots";
+import { Icon } from "./Icon";
 
 /** The page the browser is on, large, while the reply is being written (like watching it work). `onWatch` (the chat
  * knows the browser tab, and signed-in browsing is on): a Watch button that opens the page live (LiveView, watch). */
@@ -72,15 +73,15 @@ function Viewer({ shots, at, setAt }: { shots: Media[]; at: number; setAt: (i: n
           {s.url && <a href={s.url} target="_blank" rel="noreferrer" className="block text-small text-white/70 truncate">{s.url}</a>}
         </div>
         <span className="text-small text-white/60 shrink-0 mt-0.5">{at + 1} / {shots.length}</span>
-        <button ref={close} onClick={(e) => { keep(e); setAt(null); }} aria-label="Close" className="w-9 h-9 -mt-1 rounded-full bg-white/15 grid place-items-center shrink-0">✕</button>
+        <button ref={close} onClick={(e) => { keep(e); setAt(null); }} aria-label="Close" className="w-9 h-9 -mt-1 rounded-full bg-white/15 grid place-items-center shrink-0"><Icon name="x" size={16} /></button>
       </div>
       <div className="flex-1 min-h-0 flex items-center justify-center px-2">
         <img src={mediaUrl(s)} alt={s.title} onClick={keep} className="max-w-full max-h-full object-contain rounded-inner" />
       </div>
       <div className="flex items-center justify-between px-6 py-4 pb-[max(16px,env(safe-area-inset-bottom))] text-white">
-        <button onClick={(e) => { keep(e); go(-1); }} disabled={at === 0} aria-label="Previous screenshot" className="w-11 h-11 rounded-full bg-white/15 disabled:opacity-30">‹</button>
+        <button onClick={(e) => { keep(e); go(-1); }} disabled={at === 0} aria-label="Previous screenshot" className="w-11 h-11 rounded-full bg-white/15 grid place-items-center disabled:opacity-30"><Icon name="back" /></button>
         <span className="text-small text-white/80 truncate px-3">{s.step}</span>
-        <button onClick={(e) => { keep(e); go(1); }} disabled={at === shots.length - 1} aria-label="Next screenshot" className="w-11 h-11 rounded-full bg-white/15 disabled:opacity-30">›</button>
+        <button onClick={(e) => { keep(e); go(1); }} disabled={at === shots.length - 1} aria-label="Next screenshot" className="w-11 h-11 rounded-full bg-white/15 grid place-items-center disabled:opacity-30"><Icon name="next" /></button>
       </div>
     </motion.div>
   );

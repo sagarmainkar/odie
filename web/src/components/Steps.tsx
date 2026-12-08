@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Icon } from "./Tile";
+import { Icon } from "./Icon";
 import { allowedPill, argLine, cutAtWord, metaLine, outputHead, stepsCount, type Tool } from "../steps";
 
 export type { Tool };
@@ -82,7 +82,7 @@ function StepMark({ t, spinning }: { t: Tool; spinning: boolean }) {
   if (t.state === "lost") return <span role="img" aria-label="No result" className="size-3.5 shrink-0 rounded-full border-[1.5px] border-line-2" />;
   const refused = t.state === "no";
   const tone = refused ? "bg-bad-tint text-bad" : "bg-good-tint text-good";
-  return <span className={`grid size-3.5 shrink-0 place-items-center rounded-full ${tone}`}><Icon name={refused ? "x" : "check"} size={9} stroke={3.2} /></span>;
+  return <span className={`grid size-3.5 shrink-0 place-items-center rounded-full ${tone}`}><Icon name={refused ? "x" : "check"} size={12} /></span>;
 }
 
 /** One step of the opened trace, as a receipt: what it was, who let it run, what it was asked, and (on a tap) what it
@@ -153,15 +153,12 @@ export function Steps({ tools, running }: { tools: Tool[]; running: boolean }) {
     <div className="flex flex-col py-0.5">
       <button type="button" onClick={() => setManual(!open)} aria-expanded={open}
         className="-mx-1.5 flex w-fit max-w-full min-h-9 items-center gap-2 rounded-inner px-1.5 py-1 text-left active:bg-well">
-        <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" className="shrink-0" style={{ fill: working ? "var(--t-ink-2)" : "var(--t-dim)" }}>
-          <path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z" />
-        </svg>
+        <Icon name="spark" size={16} filled className={`shrink-0 ${working ? "text-ink-2" : "text-dim"}`} />
         {!working && <span className="shrink-0 text-caption text-dim">{stepsCount(tools.length)} ·</span>}
         <span role="status" className={`min-w-0 truncate text-ui font-semibold ${working ? "shimmer-text" : "text-ink-2 trace-fade"}`}>{title}</span>
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--t-dim)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"
-          className="shrink-0 transition-transform duration-300" style={{ transform: open ? "rotate(180deg)" : "none" }} aria-hidden="true">
-          <path d="M6 9l6 6 6-6" />
-        </svg>
+        <span className="flex shrink-0 text-dim transition-transform duration-300" style={{ transform: open ? "rotate(180deg)" : "none" }}>
+          <Icon name="expand" size={12} />
+        </span>
       </button>
       <div className="grid transition-[grid-template-rows,opacity] duration-[400ms]" style={{ gridTemplateRows: open ? "1fr" : "0fr", opacity: open ? 1 : 0, transitionTimingFunction: "cubic-bezier(.23,1,.32,1)" }}>
         <div className="overflow-hidden">

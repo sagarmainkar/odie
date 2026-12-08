@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { getJSON } from "../api";
-import { Icon } from "./Tile";
+import { Icon } from "./Icon";
 
 /** The Connect Google card under a message that needs it: one tap to Google's consent and back to Chat. */
 export function ConnectCard({ since }: { since?: number }) {
@@ -17,7 +17,7 @@ export function ConnectCard({ since }: { since?: number }) {
   }, []);
   return (
     <div className="glass rounded-tile px-4 py-3.5 flex items-center gap-3">
-      <span className="w-10 h-10 rounded-control grid place-items-center bg-[#e8f0fe] text-[#1a73e8] shrink-0"><Icon name={done ? "check" : "mail"} size={18} stroke={2.2} /></span>
+      <span className="w-10 h-10 rounded-control grid place-items-center bg-[#e8f0fe] text-[#1a73e8] shrink-0"><Icon name={done ? "check" : "mail"} size={20} /></span>
       <div className="flex-1 min-w-0">
         <b className="text-body font-semibold block">{done ? "Google connected" : "Connect Google"}</b>
         <span className="text-small text-muted">{done ? "Mail and calendar work again." : "Gmail and Calendar, in one step."}</span>

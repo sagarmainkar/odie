@@ -6,7 +6,7 @@
 //   :icon[plane]              one of the app's icons; an unknown name is dropped and the text around it kept
 //   **bold**                  bold         } block text only: reply text already gets these from Markdown
 //   [label](https://…)        a link       }
-import { ICON_NAMES, type IconName } from "../components/Tile";
+import { ICON_NAMES, type IconName } from "../icons";
 
 export type Piece =
   | { kind: "text"; text: string }

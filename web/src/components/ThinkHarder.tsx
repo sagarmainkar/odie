@@ -1,4 +1,5 @@
-import { Icon as Glyph, Tile } from "./Tile";
+import { Tile } from "./Tile";
+import { Icon as Glyph } from "./Icon";
 
 /** By the composer while this chat thinks harder, so it shows without opening the + menu. A tap opens the menu (its
  * switch turns it off). Off: nothing. */
@@ -6,7 +7,7 @@ export function ThinkChip({ on, onTap }: { on: boolean; onTap: () => void }) {
   if (!on) return null;
   return (
     <button type="button" onClick={onTap} aria-label="Think harder is on for this chat" className="pill pill-flat h-[42px] text-ui">
-      <Glyph name="brain" size={17} /> Think harder
+      <Glyph name="brain" size={16} /> Think harder
     </button>
   );
 }

@@ -5,7 +5,8 @@ import { clampPan, deckLine, pinchScale, step, swipe, visible, type DeckPage } f
 import { size } from "../files";
 import { mediaUrl, type Media } from "../media";
 import { ShareFile } from "./ShareButton";
-import { Icon, Tile } from "./Tile";
+import { Tile } from "./Tile";
+import { Icon } from "./Icon";
 
 type Download = { id: string; filename: string; size: number; label: string };
 
@@ -20,7 +21,7 @@ function DownloadButton({ d, dark = false }: { d: Download; dark?: boolean }) {
   return (
     <a href={mediaUrl(d)} download={d.filename} onClick={(e) => e.stopPropagation()} aria-label={`Download ${d.filename}, ${d.label}, ${size(d.size)}`}
       className={`h-10 px-3.5 rounded-full flex items-center gap-2 text-ui font-semibold shrink-0 ${dark ? "bg-white/15 text-white" : "bg-well text-ink-2 active:bg-line"}`}>
-      <span className="rotate-180 grid place-items-center"><Icon name="up" size={15} /></span>
+      <span className="rotate-180 grid place-items-center"><Icon name="up" size={16} /></span>
       {d.label}<span className={`font-normal ${dark ? "text-white/70" : "text-muted"}`}>{size(d.size)}</span>
     </a>
   );
@@ -133,7 +134,7 @@ function DeckViewer({ pages, at, setAt, files, title }: { pages: DeckPage[]; at:
       <div className="flex items-center gap-3 px-4 pt-[max(16px,env(safe-area-inset-top))] pb-3 text-white">
         <div className="flex-1 min-w-0 text-body font-semibold truncate" onClick={keep}>{title}</div>
         <span className="text-small text-white/70 shrink-0 tabular-nums">{at + 1} / {pages.length}</span>
-        <button ref={close} onClick={(e) => { keep(e); setAt(null); }} aria-label="Close" className="w-9 h-9 rounded-full bg-white/15 grid place-items-center shrink-0">✕</button>
+        <button ref={close} onClick={(e) => { keep(e); setAt(null); }} aria-label="Close" className="w-9 h-9 rounded-full bg-white/15 grid place-items-center shrink-0"><Icon name="x" size={16} /></button>
       </div>
       <div className="flex-1 min-h-0 flex items-center justify-center px-2 overflow-hidden" style={{ touchAction: "none" }}>
         {p && <img ref={img} key={p.view} src={mediaUrl({ id: p.view })} alt={`Slide ${at + 1}`} onClick={keep} draggable={false}
@@ -143,9 +144,9 @@ function DeckViewer({ pages, at, setAt, files, title }: { pages: DeckPage[]; at:
       </div>
       <div className="flex flex-col gap-3 px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] text-white">
         <div className="flex items-center justify-between">
-          <button onClick={(e) => { keep(e); go(-1); }} disabled={at === 0} aria-label="Previous slide" className="w-11 h-11 rounded-full bg-white/15 disabled:opacity-30">‹</button>
+          <button onClick={(e) => { keep(e); go(-1); }} disabled={at === 0} aria-label="Previous slide" className="w-11 h-11 rounded-full bg-white/15 grid place-items-center disabled:opacity-30"><Icon name="back" /></button>
           <span className="text-small text-white/55">Swipe for the next slide</span>
-          <button onClick={(e) => { keep(e); go(1); }} disabled={at === pages.length - 1} aria-label="Next slide" className="w-11 h-11 rounded-full bg-white/15 disabled:opacity-30">›</button>
+          <button onClick={(e) => { keep(e); go(1); }} disabled={at === pages.length - 1} aria-label="Next slide" className="w-11 h-11 rounded-full bg-white/15 grid place-items-center disabled:opacity-30"><Icon name="next" /></button>
         </div>
         <div className="flex flex-wrap justify-center gap-2">
           {files.map((d) => <DownloadButton key={d.id} d={d} dark />)}

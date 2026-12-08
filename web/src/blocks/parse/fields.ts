@@ -1,7 +1,7 @@
 // Small readers every block parser shares: each takes one field as the model wrote it and returns something safe to
 // draw, or undefined/null when the field is missing or unusable. Plus Trail, which records what was dropped and why.
 import { plainMath } from "../../plainMath";
-import { ICON_NAMES, type IconName } from "../../components/Tile";
+import { ICON_NAMES, type IconName } from "../../icons";
 
 /** A finite number, or null. 42 → 42; "42" → null; NaN → null. */
 export function num(v: unknown): number | null {

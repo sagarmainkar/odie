@@ -1,6 +1,6 @@
 import { useContext, useState, type ReactNode } from "react";
 import { ChartBlock } from "../components/ChartBlock";
-import { Icon } from "../components/Tile";
+import { Icon } from "../components/Icon";
 import { Badge, Bar, Button, Callout, Divider, Heading, LinkLine, Picture, Text } from "./Atoms";
 import { Calculator } from "./Calculator";
 import { ChatActions } from "./ChatActions";
@@ -23,7 +23,7 @@ function Actions({ items }: { items: { label: string; run: string }[] }) {
     <div className="flex flex-wrap gap-2 my-2">
       {items.map((a) => (
         <button key={a.label} type="button" disabled={busy} onClick={() => send(a.run)} className="pill pill-solid h-10 text-ui shadow-none disabled:opacity-40">
-          <Icon name="spark" size={15} /> {a.label}
+          <Icon name="spark" size={16} /> {a.label}
         </button>
       ))}
     </div>
@@ -102,7 +102,7 @@ function CouldNotDraw({ source }: { source?: string }) {
     <div className="blocks">
       <div className="my-2 rounded-control bg-well px-3.5 py-2.5 text-ui text-muted">
         <div className="flex items-center gap-2">
-          <Icon name="alert" size={15} stroke={2.2} />
+          <Icon name="alert" size={16} />
           <span className="flex-1">Couldn’t draw this</span>
           {source && (
             <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="hit font-semibold text-ink-2">
