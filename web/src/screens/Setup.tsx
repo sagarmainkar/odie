@@ -292,7 +292,7 @@ export function StepPanel({ panel, onChoose, onCheck, busy }: { panel: Panel; on
           {panel.choices.map((c) => (
             <div key={c.id} className="flex flex-col gap-2">
               <label className={`flex items-start gap-3 px-3.5 py-2.5 rounded-control border cursor-pointer ${pick === c.id ? "border-ember bg-well" : "border-line"}`}>
-                <input type="radio" name={`choice-${panel.step}`} checked={pick === c.id} onChange={() => { setPick(c.id); setError(""); }} className="mt-1 accent-[var(--t-action)]" />
+                <input type="radio" name={`choice-${panel.step}`} checked={pick === c.id} onChange={() => { setPick(c.id); setError(""); }} className="mt-1 accent-[var(--t-accent)]" />
                 <span className="flex flex-col min-w-0">
                   <span className="text-body font-medium">{c.label}{c.recommended && <span className="ml-2 text-caption font-semibold text-moss-text">Recommended</span>}</span>
                   {c.note && <span className="text-small leading-[18px] text-muted break-words">{c.note}</span>}

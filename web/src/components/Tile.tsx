@@ -1,7 +1,9 @@
-// The glossy "tile" spheres that mark where a thing comes from (mail, money, calendar…), with a line icon inside.
+// The "tile": a line icon in a soft-tinted circle that marks where a thing comes from (mail, money, calendar…). Every
+// colour now draws in the one calm tone (styles.css); the names stay so callers still say what the thing is.
 import { Icon, type IconName } from "./Icon";
 
-export type TileColor = "blue" | "orange" | "violet" | "yellow" | "green" | "pink" | "ink";
+// "warn" is the one that looks different: a warning keeps a warm tint. The rest all draw in the calm brand tone.
+export type TileColor = "blue" | "orange" | "violet" | "yellow" | "green" | "pink" | "ink" | "warn";
 
 export function Tile({ icon, color, small = false }: { icon: IconName; color: TileColor; small?: boolean }) {
   return <span className={`tile tile-${color} ${small ? "tile-sm" : ""}`}><Icon name={icon} size={small ? 16 : 20} /></span>;

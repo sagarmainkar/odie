@@ -45,8 +45,8 @@ export function LocationAsk() {
       <div className="flex-1 min-w-0">
         <div className="text-small leading-[18px] text-muted">{askText(persona.name)}</div>
         <div className="flex gap-3 mt-1.5">
-          <button type="button" disabled={busy} onClick={() => void allow()} className="h-8 px-1 text-small font-semibold text-ember-text disabled:opacity-50">Allow</button>
-          <button type="button" disabled={busy} onClick={() => void notNow()} className="h-8 px-1 text-small font-medium text-muted disabled:opacity-50">Not now</button>
+          <button type="button" disabled={busy} onClick={() => void allow()} className="h-9 px-2 text-small font-semibold text-ember-text disabled:opacity-50">Allow</button>
+          <button type="button" disabled={busy} onClick={() => void notNow()} className="h-9 px-2 text-small font-medium text-muted disabled:opacity-50">Not now</button>
         </div>
       </div>
     </div>

@@ -44,7 +44,7 @@ export function ServerSettings({ server, parts, save, hear, playing }: Props) {
       {parts.tone && (
         <section className="flex flex-col gap-2">
           <div className="section-label text-small leading-5 font-bold text-muted px-1.5">Tone</div>
-          <div className="glass rounded-card p-3 flex flex-col gap-3">
+          <div className="surface rounded-card p-3 flex flex-col gap-3">
             <div className="text-small leading-[18px] text-muted px-1">
               Odie picks a tone for each reply and laughs or sighs where it fits; you never see the marks, you only hear
               them. This tone is used when a reply doesn't pick one. Tap a tone to hear it.
@@ -66,7 +66,7 @@ export function ServerSettings({ server, parts, save, hear, playing }: Props) {
       {parts.tone && speeds.length > 0 && (
         <section className="flex flex-col gap-2">
           <div className="section-label text-small leading-5 font-bold text-muted px-1.5">Speed</div>
-          <div className="glass rounded-card p-3 flex flex-col gap-3">
+          <div className="surface rounded-card p-3 flex flex-col gap-3">
             <div className="text-small leading-[18px] text-muted px-1">
               It reads like a storyteller. A little quicker sounds more like talking.
             </div>
@@ -87,7 +87,7 @@ export function ServerSettings({ server, parts, save, hear, playing }: Props) {
       {parts.hearing && (
         <section className="flex flex-col gap-2">
           <div className="section-label text-small leading-5 font-bold text-muted px-1.5">Dictation</div>
-          <div className="glass rounded-card p-3 flex flex-col gap-3">
+          <div className="surface rounded-card p-3 flex flex-col gap-3">
             <div className="text-small leading-[18px] text-muted px-1">
               Which model on your voice server writes down what you say into the mic.
             </div>
@@ -108,7 +108,7 @@ export function ServerSettings({ server, parts, save, hear, playing }: Props) {
       {parts.address && (
         <section className="flex flex-col gap-2">
           <div className="section-label text-small leading-5 font-bold text-muted px-1.5">Voice server</div>
-          <div className="glass rounded-card p-3 flex flex-col gap-2">
+          <div className="surface rounded-card p-3 flex flex-col gap-2">
             <div className="text-small leading-[18px] text-muted px-1">
               {server.answering ? "Answering. Models load when used and unload when idle."
                 : "Not answering here: start it with voiced start, or fix the address."}

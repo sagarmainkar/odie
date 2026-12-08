@@ -233,7 +233,7 @@ export function Today() {
   const needsYou = (
     <>
     <div className="mb-2.5 empty:mb-0"><DigestCard key={pick} onChanged={() => void loadTasks()} /></div>
-    {failed && <div role="alert" className="glass rounded-tile px-3.5 py-3 mb-2.5 text-ui text-warn-ink bg-warn-tint">{failed}</div>}
+    {failed && <div role="alert" className="surface rounded-tile px-3.5 py-3 mb-2.5 text-ui text-warn-ink bg-warn-tint">{failed}</div>}
     <NeedsYou items={needs} footer={checked} closed={watchClosed} notes={notes} loopsDone={loopsDone} jobsDone={jobsDone}
       onAct={(n, a) => act(n, a)} onReopen={(id) => void reopen(id)} onReopenLoop={(id) => void reopenLoop(id)} onSplit={splitLoop} onMenu={menu}
       empty={pick && !proactive?.on ? "Nothing waiting. Its own reminders and cards show here." : undefined} />
@@ -258,14 +258,14 @@ export function Today() {
             <div className="rise" style={delay(0.05)}>
               <h1 className="text-[34px] leading-[1.12] font-bold tracking-[-0.025em]">{picked.name}'s <span className="serif text-[40px] text-ink-2">Pulse</span></h1>
               <div className="mt-2.5 flex gap-2 flex-wrap">
-                {(needs?.length ?? 0) > 0 && <span className="chip chip-warn">{needs?.length} need you</span>}
+                {(needs?.length ?? 0) > 0 && <span className="chip chip-soft"><i className="w-1.5 h-1.5 rounded-full bg-gold" aria-hidden="true" />{needs?.length} need you</span>}
                 {onIt.length > 0 && <span className="chip chip-soft">{picked.name} is on {onIt.length}</span>}
               </div>
             </div>
           </>
         )}
         {asksToTurnOn(proactive) && (
-          <a href="#settings" className="glass rounded-tile px-3.5 py-3 flex items-center gap-3 text-ui rise" style={delay(0.06)}>
+          <a href="#settings" className="surface rounded-tile px-3.5 py-3 flex items-center gap-3 text-ui rise" style={delay(0.06)}>
             <Tile icon="spark" color="violet" small />
             <span className="flex-1 min-w-0">Turn on <b>Proactive intelligence</b> in Settings and {picked.name} checks {proactive?.apps.join(", ")} every 30 minutes.</span>
             <span className="text-dim flex"><Icon name="next" size={16} /></span>
@@ -280,7 +280,7 @@ export function Today() {
             <div className="rise" style={delay(0.11)}>{nowList}</div>
             <div className="rise empty:hidden" style={delay(0.115)}><QuietList key={pick} reload={quietRead} /></div>
             {itsEvents.length > 0 && (
-              <section className="glass rounded-card px-4 py-3 rise" style={delay(0.12)} aria-label="Coming up">
+              <section className="surface rounded-card px-4 py-3 rise" style={delay(0.12)} aria-label="Coming up">
                 <div className="text-ui font-bold text-ink-2 mb-1">Coming up</div>
                 {itsEvents.slice(0, 6).map((e) => (
                   <div key={e.id} className="flex gap-3 py-1.5 text-ui"><span className="w-24 shrink-0 text-muted tabular-nums">{e.start.slice(5, 16).replace("T", " ")}</span><span className="flex-1 min-w-0 text-ink-2">{e.title}</span></div>
@@ -321,7 +321,7 @@ export function Today() {
             <h1 className="text-[34px] leading-[1.12] font-bold tracking-[-0.025em]">{g.lead} <span className="serif text-[40px] text-ink-2">{g.accent}</span>{you ? <>,<br />{you}</> : null}</h1>
             <div className="mt-2.5 flex gap-2 flex-wrap">
               {comingUp > 0 && <span className="chip chip-soft">{comingUp} coming up this week</span>}
-              {(needs?.length ?? 0) > 0 && <span className="chip chip-warn">{needs?.length} need you</span>}
+              {(needs?.length ?? 0) > 0 && <span className="chip chip-soft"><i className="w-1.5 h-1.5 rounded-full bg-gold" aria-hidden="true" />{needs?.length} need you</span>}
               {/* The other personalities, as a count only; a tap opens that one's Pulse. */}
               {others.map((o) => (
                 <button key={o.id} type="button" onClick={() => setPick(o.id)} className="chip chip-soft">{otherLine(o)}</button>
@@ -343,7 +343,7 @@ export function Today() {
               <motion.a href="#chat" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2, ease: EASE }}
                 className="flex items-center gap-3 px-3.5 py-3 rounded-tile bg-warn-tint text-warn-ink font-semibold text-ui border border-[rgba(255,178,63,.25)]">
                 {/* Approvals live in Chat, next to what asked for them; Today only points there. */}
-                <Tile icon="bell" color="yellow" small />
+                <Tile icon="bell" color="warn" small />
                 <span className="flex-1">{approvals.length === 1 ? "1 thing waits" : `${approvals.length} things wait`} for your tap</span>
                 <span className="flex"><Icon name="next" size={16} /></span>
               </motion.a>
@@ -362,12 +362,12 @@ export function Today() {
 
         </div>
         <div className="contents lg:flex lg:flex-col lg:gap-[18px]">
-          <section className="glass rounded-card px-2 pt-3.5 pb-3 grid grid-cols-7 text-center rise" style={delay(0.15)}>
+          <section className="surface rounded-card px-2 pt-3.5 pb-3 grid grid-cols-7 text-center rise" style={delay(0.15)}>
             {weekDays().map((d) => {
               const dot = d.offset >= 0 && busy.has(isoDay(d.offset));
               return (
                 <button key={d.key} onClick={() => ask(d.offset === 0 ? "What's on today?" : `What's on ${d.long}?`)}
-                  className={`flex flex-col items-center gap-1.5 py-2 rounded-tile text-caption font-semibold ${d.offset === 0 ? "bg-solid text-on-solid shadow-[0_12px_24px_-12px_rgba(0,0,0,.45)]" : "text-muted"}`}>
+                  className={`flex flex-col items-center gap-1.5 py-2 rounded-tile text-caption font-semibold ${d.offset === 0 ? "bg-solid text-on-solid" : "text-muted"}`}>
                   {d.short}
                   <b className={`text-title font-semibold ${d.offset === 0 ? "" : d.offset < 0 ? "text-dim" : "text-ink-2"}`}>{d.day}</b>
                   <i className={`w-[5px] h-[5px] rounded-full ${dot ? (d.offset === 0 ? "bg-[#ffd36b]" : "bg-brand") : ""}`} />
@@ -377,11 +377,11 @@ export function Today() {
           </section>
 
           {cal !== undefined && has(caps, "calendar") && (
-            <section className="glass rounded-card p-1.5 rise" style={delay(0.2)}>
+            <section className="surface rounded-card p-1.5 rise" style={delay(0.2)}>
               {cal === null || !bands ? <div className="px-4 py-3.5 text-ui text-muted">Calendar not connected</div> : (
                 <>
                   {cal.today.length === 0 ? (
-                    <div className="band band-a rounded-tile px-3.5 py-3.5 mb-1.5 bg-[linear-gradient(160deg,rgba(186,214,255,.6),rgba(186,214,255,.18))] flex items-center justify-between">
+                    <div className="band rounded-tile px-3.5 py-3.5 mb-1.5 bg-well flex items-center justify-between">
                       <span><b className="text-ui text-ink-2">Today</b><span className="block text-small text-muted">Nothing on the calendar. The day is yours.</span></span>
                       <span className="opacity-55"><Icon name="sun" size={20} /></span>
                     </div>
@@ -413,11 +413,8 @@ export function Today() {
   );
 }
 
-const BAND_BG = {
-  m: "bg-[linear-gradient(160deg,rgba(178,232,200,.55),rgba(178,232,200,.18))]",
-  a: "bg-[linear-gradient(160deg,rgba(186,214,255,.6),rgba(186,214,255,.18))]",
-  e: "bg-[linear-gradient(160deg,rgba(214,200,255,.6),rgba(214,200,255,.18))]",
-} as const;
+// The three parts of the day sit in the same quiet well; the name and its icon (sunrise, sun, moon) tell them apart.
+const BAND_BG = { m: "bg-well", a: "bg-well", e: "bg-well" } as const;
 
 function Band({ name, icon, tone, events, nowHM }: { name: string; icon: IconName; tone: keyof typeof BAND_BG; events: Ev[]; nowHM: string }) {
   return (
@@ -428,7 +425,7 @@ function Band({ name, icon, tone, events, nowHM }: { name: string; icon: IconNam
         return (
           <button key={i} onClick={() => ask(`Tell me about ${e.title}`)} className="mt-2.5 flex gap-3 w-full text-left">
             <span className="w-11 shrink-0 text-small font-semibold text-muted pt-3 tabular-nums">{e.time}</span>
-            <span className={`flex-1 min-w-0 glass-solid rounded-2xl px-3.5 py-3 shadow-[0_8px_18px_-14px_rgba(60,40,20,.35)] text-body font-semibold break-words ${isNow ? "outline-2 outline -outline-offset-2 outline-brand" : ""}`}>{e.title}</span>
+            <span className={`flex-1 min-w-0 surface rounded-control px-3.5 py-3 text-body font-semibold break-words ${isNow ? "outline-2 outline -outline-offset-2 outline-brand" : ""}`}>{e.title}</span>
           </button>
         );
       })}
