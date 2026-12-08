@@ -9,7 +9,12 @@ evals/blocks/README.md is redrawn from every results file there.
 
     scripts/blocks_eval.sh ollama/glm-5.3-flash:cloud
     scripts/blocks_eval.sh anthropic/claude-sonnet-5-5
-    scripts/blocks_eval.sh --rescore     (score the saved replies again, after a parser change; no model calls)"""
+    scripts/blocks_eval.sh --rescore     (score the saved replies again, after a parser change; no model calls)
+
+Each run records which block guide the model had (odie.blocks.GUIDE): "menu", the default (a short menu in the prompt
+and the block_guide tool), or "full" (the whole catalogue in the prompt), so the two can be compared side by side:
+    ODIE_BLOCK_GUIDE=full scripts/blocks_eval.sh ollama/glm-5.3-flash:cloud
+A menu run's files end in "-menu"; a run saved before the menu existed had the full catalogue."""
 from __future__ import annotations
 
 import asyncio
@@ -255,7 +260,8 @@ async def run_questions(provider: str, model: str, questions: list[Question]) ->
         await runner.close()
         from odie.browser import close_shared
         await close_shared()
-    return {"provider": provider, "model": model, "visuals_in_prompt": True, "questions": answers}  # the catalogue, always
+    from odie.blocks import GUIDE
+    return {"provider": provider, "model": model, "visuals_in_prompt": True, "guide": GUIDE, "questions": answers}
 
 
 def merged_run(saved: dict, fresh: dict) -> dict:
@@ -289,8 +295,27 @@ def cell_for(score: dict | None) -> str:
     return f"{mark} {reason}".strip()
 
 
+def guide_of(run: dict) -> str:
+    """Which block guide a run had: its "guide", or "full" for a run saved before the menu existed (8 Dec 2026), when
+    the whole catalogue was always in the prompt. {"guide": "menu"} -> "menu";  {} -> "full"."""
+    return run.get("guide", "full")
+
+
 def run_label(run: dict) -> str:
-    return f"{run['provider']}/{run['model']}"
+    """A run's name in the grid and its summary: the model and the block guide it had.
+    {"provider": "ollama", "model": "glm-5.3-flash:cloud", "guide": "menu"} -> "ollama/glm-5.3-flash:cloud · menu" """
+    return f"{run['provider']}/{run['model']} · {guide_of(run)}"
+
+
+def run_stem(date: str, provider: str, model: str, guide: str) -> str:
+    """The results file's name for a run with this block guide: a menu run's ends in "-menu", a full run's keeps the
+    name runs had before the menu, so the two never overwrite each other.
+      ("2026-12-08", "ollama", "glm-5.3-flash:cloud", "menu") -> "2026-12-08-ollama-glm-5-3-flash-cloud-menu"
+      (the same, "full")                                       -> "2026-12-08-ollama-glm-5-3-flash-cloud" """
+    stem = file_stem(date, provider, model)
+    if guide == "menu":
+        return stem + "-menu"
+    return stem
 
 
 def latest_runs(results_dir: Path) -> list[dict]:
@@ -404,14 +429,15 @@ def main(argv: list[str]) -> int:
         return 1
 
     # Step 2: the questions, through the real runner.
-    print(f"Blocks eval: {provider}/{model}, {len(questions)} questions, throwaway home {root}")
+    from odie.blocks import GUIDE
+    print(f"Blocks eval: {provider}/{model}, {GUIDE} block guide, {len(questions)} questions, throwaway home {root}")
     run = asyncio.run(run_questions(provider, model, questions))
     date = datetime.now().strftime("%Y-%m-%d")
     run = {"date": date, "odie_commit": commit_of_repo(), **run}
 
     # Step 3: save, score with the app's parser, summarise.
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    stem = file_stem(date, provider, model)
+    stem = run_stem(date, provider, model, run["guide"])
     path = RESULTS_DIR / f"{stem}.json"
     if len(questions) < len(QUESTIONS) and path.exists():
         run = merged_run(json.loads(path.read_text()), run)

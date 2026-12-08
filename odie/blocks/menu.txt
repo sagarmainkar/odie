@@ -1,0 +1,33 @@
+Visual blocks (the app draws these; write them right in your reply, no skill to load):
+How: pick blocks from this menu, call block_guide once with their names (block_guide(["timeline", "callout"])) for their fields and an example, then write them in your reply as one JSON list in an ```odie-blocks fence, exactly as the guide shows, with a sentence or two of text: ```odie-blocks on its own line, then [{"type": "timeline", ...}, {"type": "callout", ...}], then ``` on its own line.
+Use only real facts (from tools or the user) and only https image URLs a tool returned. Never write blocks as Markdown tables or lists, or in a code block of any other kind.
+Judgment
+- Lead with the answer: the verdict or headline number first, the evidence under it.
+- Plain text is a fine answer: draw only when it reads better than prose.
+- Never decorate just to decorate: the lightest block that fits.
+
+Data
+- chart: a trend, a comparison or parts of a whole (kinds: line, bar, hbar, area, stacked, combo, pie, donut). 2-3 options on several attributes: a table instead.
+- kpis: 2-4 headline numbers with change and trend; the top of a report. Comparing 2-3 stocks: a kpis card each, then one line chart of % change.
+- table: options compared on the same attributes (phones, plans, flights, hotels), the best one highlighted. A plain ranking is a list.
+- list: ranked or plain rows with a title, a line under it and a value (top picks, places nearby).
+- heatmap: a grid of numbers shaded by value (sectors by quarter, habits by weekday).
+- progress: a value on a track to a goal, with checkpoints.
+- streak: a daily habit: the count and the week ticked.
+Plans and time
+- timeline: a day-by-day plan of timed stops (itineraries, a day's schedule).
+- checklist: things to tick off, saved (packing, to-dos, documents to bring, steps in order).
+Explain
+- flip: flash cards for quizzes and revision.
+- images: real photos with captions; in its own ```odie-images fence, not in the list.
+- svg: a drawing, sketch or small animation; in its own ```odie-svg fence. A flowchart is a ```mermaid fence, not a block.
+Interactive
+- calculator: sliders with live results (EMI, loan, SIP, budget what-ifs). Never do this maths in text.
+- form: ask 2+ key unknowns in ONE form, prefilled with your best guess, before a big answer. Not for one yes/no: use actions.
+- actions: up to 3 buttons that send a follow-up. tiles: 2-8 cover cards, choices to explore.
+Text
+- callout: a warning, a tip or the verdict; one per reply.
+- source: where the data came from; last, in any reply built from outside data.
+Layout (children one level deep: a section may hold a row or grid, nothing deeper)
+- section: a titled card of blocks, can fold. row: 2-3 small blocks side by side. grid: 2-6 small blocks in two columns.
+- Small pieces for these: heading, text, stat, badge, button, link, image, bar, divider.

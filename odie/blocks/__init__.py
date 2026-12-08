@@ -1,13 +1,31 @@
 """The block catalogue: every visual block the app can draw, what it's for, its fields and an example. The system
-prompt carries it (visuals_prompt) and the skill builder reads it to know which visuals a skill can use. The app's
-#sample screen shows the blocks in use, in one recorded conversation (evals/sample)."""
+prompt carries a short menu of it (visuals_prompt), and the block_guide tool hands the model the fields and example of
+the blocks it is about to draw (spec); the skill builder reads the whole catalogue to know which visuals a skill can
+use. The app's #sample screen shows the blocks in use, in one recorded conversation (evals/sample)."""
 from __future__ import annotations
 
 import json
+import os
 from functools import cache
 from pathlib import Path
 
 CATALOG = Path(__file__).with_name("catalog.json")
+# The short menu: how to draw, then one line per block on what it is for. Every catalogue kind is named in it.
+MENU = Path(__file__).with_name("menu.txt")
+
+
+def guide_from_env() -> str:
+    """Which block guide the model gets, from ODIE_BLOCK_GUIDE in the environment (read once, at start):
+    "menu" (the default) puts the short menu in the system prompt and offers block_guide for a block's fields;
+    "full" puts the whole catalogue in the system prompt, as before 8 Dec 2026, and offers no block_guide.
+      ODIE_BLOCK_GUIDE=full -> "full";  unset, "", "menu" or anything else -> "menu"."""
+    asked = os.environ.get("ODIE_BLOCK_GUIDE", "").strip().lower()
+    if asked == "full":
+        return "full"
+    return "menu"
+
+
+GUIDE = guide_from_env()
 
 # The chart block's kinds (CHART_KINDS in web/src/components/chartData.ts). An ```odie-chart fence names its kind as
 # "type", so these are allowed there though they aren't blocks. A chart's more_examples (one per kind) document the
@@ -64,11 +82,79 @@ def catalog_text() -> str:
 VISUALS_HEADING = "Visual blocks (the app draws these; write them right in your reply, no skill to load):"
 
 
+def menu() -> str:
+    """The menu as the system prompt carries it in the menu guide: menu.txt (the heading, how to draw, three judgment
+    lines, one line per block), then the inline syntax and the icon names, which plain reply text uses with no
+    block_guide call. About 830 tokens (8 Dec 2026); tests/test_block_guide.py holds it to 1,200."""
+    c = load_catalog()
+    lines = [MENU.read_text(encoding="utf-8").strip(), "Inline: " + c["inline"], "Icon names: " + ", ".join(c["icons"])]
+    return "\n".join(lines)
+
+
+def _entry(kind: str) -> dict | None:
+    """The catalogue's entry for a kind: "timeline" -> its entry; "radar" -> None."""
+    for b in load_catalog()["blocks"]:
+        if b["kind"] == kind:
+            return b
+    return None
+
+
+def _example(b: dict) -> str:
+    return json.dumps(b["example"], ensure_ascii=False)
+
+
+def spec(kind: str) -> str | None:
+    """How to write one block, as block_guide hands it to the model: where it goes, when to use it, its fields and an
+    example. None for a kind the catalogue doesn't have.
+      spec("callout") -> 'callout: write {"type": "callout", ...} in the ```odie-blocks list.\nUse when: …
+                          \nFields: …\nExample: {"type": "callout", …}'
+      spec("images")  -> 'images: in its own ```odie-images fence, not in the ```odie-blocks list. …' (the example
+                          inside that fence)
+      spec("calculator") -> as callout, then how its input ids work in the other blocks' text
+      spec("radar")   -> None"""
+    b = _entry(kind)
+    if b is None:
+        return None
+    c = load_catalog()
+    fence = b.get("fence", "odie-blocks")
+    if fence == "odie-blocks":
+        head = f'{kind}: write {{"type": "{kind}", ...}} in the ```odie-blocks list.'
+        example = "Example: " + _example(b)
+    else:
+        head = f"{kind}: in its own ```{fence} fence, not in the ```odie-blocks list. {b['for']}"
+        body = b["example"] if isinstance(b["example"], str) else _example(b)
+        example = f"Example:\n```{fence}\n{body}\n```"
+    lines = [head, f"Use when: {b['use_when']}", f"Fields: {b['fields']}", example]
+    if _group(b) == "container":
+        lines.append(c["containers"])
+    if kind == "calculator":
+        lines.append(c["shared_values"])
+    return "\n".join(lines)
+
+
+def icons_line() -> str:
+    """The icon names, for block_guide when a block it hands over takes an icon:
+    "Icon names (only these): mail, rupee, …"."""
+    return "Icon names (only these): " + ", ".join(load_catalog()["icons"]) + "."
+
+
+def takes_an_icon(kind: str) -> bool:
+    """Whether a block has an icon field, so block_guide lists the icon names with it:
+      "timeline" (its stops have an icon) -> True;  "tiles", "list" -> True;  "table", "badge", "radar" -> False."""
+    b = _entry(kind)
+    if b is None:
+        return False
+    return "icon" in b["fields"]
+
+
 def visuals_prompt() -> str:
-    """The catalogue as it sits in the system prompt, on every request (2026-10-12): a heading, one line on when to
-    draw, then catalog_text(). It used to be the visuals skill, loaded mid-turn (by the model, or preloaded for
-    questions that looked drawable), which changed what the model had already read and broke every provider's prompt
-    cache; in the system prompt it's read once and then comes from the cache. About 4,000 tokens (26 Oct
-    2026, with the form); tests/test_blocks_catalog.py holds it to that."""
+    """The visual blocks as they sit in the system prompt, the same on every request (read once, then from the
+    provider's cache). In the menu guide (GUIDE, the default since 8 Dec 2026) it is the short menu: the model picks
+    blocks there and asks block_guide for their fields, which cut this part of the prompt from about 4,050 tokens to
+    about 830 (the same change on a sister project made small local models draw more reliably). In the full guide (ODIE_BLOCK_GUIDE=full) it is a heading, one line on when to draw, then catalog_text(),
+    about 4,050 tokens. It used to be the visuals skill, loaded mid-turn, which changed what the model had already
+    read and broke every provider's prompt cache (2026-10-12)."""
+    if GUIDE == "menu":
+        return menu()
     return (f"{VISUALS_HEADING}\nUse a block only when it reads better than prose, with a sentence or two of text. Write "
             "the JSON exactly as shown. Use only real facts (from tools or the user).\n\n" + catalog_text())
