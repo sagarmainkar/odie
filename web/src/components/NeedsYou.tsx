@@ -2,7 +2,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useRef, useState } from "react";
 import { badgeTone, busyWord, buttonsOf, knowsAction, menuItems, splitReady, tileColour, type Need, type NeedAction, type WatchNote } from "../needs";
 import { mediaUrl } from "../media";
-import { Orb } from "./Orb";
 import { Tile } from "./Tile";
 import { Icon } from "./Icon";
 import { Tooltip } from "./Tooltip";
@@ -120,16 +119,16 @@ export function NeedsYou({ items, footer, closed, notes = [], loopsDone = [], jo
         {footer && <div className="text-caption text-dim truncate max-w-[65%]">{footer}</div>}
       </div>
       {items !== null && items.length === 0 && (
-        <div className="glass rounded-card flex flex-col items-center text-center pt-6 pb-5">
-          <Orb size={56} halo />
-          <span className="serif text-display-sm mt-2">All clear.</span>
-          <div className="text-ui text-muted">{empty ?? "I check your mail every 30 minutes and tell you when something needs you."}</div>
+        // Nothing waiting: one small row, not a big box (the screen's face is at its top right).
+        <div className="surface rounded-tile px-3.5 py-3 flex items-center gap-3">
+          <span className="w-8 h-8 shrink-0 rounded-full grid place-items-center bg-good-tint text-good" aria-hidden="true"><Icon name="check" size={16} /></span>
+          <span className="flex-1 min-w-0 text-small leading-[18px] text-muted"><b className="font-semibold text-ink">All clear.</b> {empty ?? "I check your mail every 30 minutes and tell you when something needs you."}</span>
         </div>
       )}
       <AnimatePresence initial={false}>
         {(items ?? []).map((n) => (
           <motion.div key={n.ref} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97 }}
-            transition={{ duration: 0.2 }} aria-busy={!!busy[n.ref]} className="glass glass-solid rounded-card px-4 py-3.5 flex flex-col gap-3">
+            transition={{ duration: 0.2 }} aria-busy={!!busy[n.ref]} className="surface rounded-card px-4 py-3.5 flex flex-col gap-3">
             <button type="button" onClick={() => ask(n.ask)} className="flex items-start gap-3 text-left">
               <Tile icon={n.icon} color={tileColour(n.icon)} />
               <span className="flex-1 min-w-0">
@@ -167,14 +166,14 @@ export function NeedsYou({ items, footer, closed, notes = [], loopsDone = [], jo
               </ul>
             )}
             {(!!n.evidence?.length || !!n.more?.length) && (
-              <div className="flex items-center gap-4 min-[430px]:ml-12">
+              <div className="flex items-center gap-3 -my-1.5 min-[430px]:ml-12">
                 {!!n.evidence?.length && (
                   <button type="button" onClick={() => toggle(n.ref, "why")} aria-expanded={unfolded[n.ref] === "why"}
-                    className="text-small font-semibold text-ember-text underline underline-offset-2">Why?</button>
+                    className="min-h-9 min-w-9 text-small font-semibold text-accent">Why?</button>
                 )}
                 {!!n.more?.length && (
                   <button type="button" onClick={() => toggle(n.ref, "menu")} aria-expanded={unfolded[n.ref] === "menu"}
-                    aria-label="More" className="text-small font-semibold text-muted px-1">⋯</button>
+                    aria-label="More" className="min-w-9 min-h-9 rounded-full grid place-items-center text-body font-semibold text-muted active:bg-well">⋯</button>
                 )}
               </div>
             )}
@@ -187,7 +186,7 @@ export function NeedsYou({ items, footer, closed, notes = [], loopsDone = [], jo
               <div className="min-[430px]:ml-12 flex flex-wrap gap-2" role="menu">
                 {menuItems(n.more, n.evidence?.length ?? 0).map((m) => (
                   <button key={m.action} type="button" role="menuitem" onClick={() => menuTap(n, m)} disabled={!!busy[n.ref]}
-                    className="pill h-8 px-3 text-small disabled:opacity-60">{m.action === "less_like_this" ? m.label : `${m.label}…`}</button>
+                    className="pill h-9 px-3 text-small disabled:opacity-60">{m.action === "less_like_this" ? m.label : `${m.label}…`}</button>
                 ))}
                 {menuItems(n.more, n.evidence?.length ?? 0).length === 0 && <span className="text-small text-muted">Nothing to split: it has one line of evidence.</span>}
               </div>
@@ -197,8 +196,8 @@ export function NeedsYou({ items, footer, closed, notes = [], loopsDone = [], jo
                 <div className="text-small text-muted">Forget this card and everything Odie kept about it? It can't be brought back.</div>
                 <div className="flex gap-2">
                   <button type="button" disabled={!!busy[n.ref]} onClick={() => void menuRun(n, n.more?.find((m) => m.action === "forget"))}
-                    className="pill pill-solid h-8 px-3 text-small shadow-none disabled:opacity-60">{busy[n.ref] === "forget" ? "Forgetting…" : "Forget it"}</button>
-                  <button type="button" onClick={() => toggle(n.ref, "forget")} className="pill h-8 px-3 text-small">Cancel</button>
+                    className="pill pill-solid h-9 px-3 text-small shadow-none disabled:opacity-60">{busy[n.ref] === "forget" ? "Forgetting…" : "Forget it"}</button>
+                  <button type="button" onClick={() => toggle(n.ref, "forget")} className="pill h-9 px-3 text-small">Cancel</button>
                 </div>
               </div>
             )}
@@ -219,8 +218,8 @@ export function NeedsYou({ items, footer, closed, notes = [], loopsDone = [], jo
                 <div className="flex gap-2">
                   <button type="button" disabled={!!busy[n.ref] || !splitReady((picked[n.ref] ?? []).length, n.evidence?.length ?? 0)}
                     onClick={() => void split(n, Number(n.more?.find((m) => m.action === "split")?.value))}
-                    className="pill pill-solid h-8 px-3 text-small shadow-none disabled:opacity-60">{busy[n.ref] === "split" ? "Splitting…" : "Make it a separate card"}</button>
-                  <button type="button" onClick={() => toggle(n.ref, "split")} className="pill h-8 px-3 text-small">Cancel</button>
+                    className="pill pill-solid h-9 px-3 text-small shadow-none disabled:opacity-60">{busy[n.ref] === "split" ? "Splitting…" : "Make it a separate card"}</button>
+                  <button type="button" onClick={() => toggle(n.ref, "split")} className="pill h-9 px-3 text-small">Cancel</button>
                 </div>
               </div>
             )}
@@ -250,7 +249,7 @@ export function NeedsYou({ items, footer, closed, notes = [], loopsDone = [], jo
         ))}
       </AnimatePresence>
       {doneCount > 0 && (
-        <div className="glass rounded-tile px-3 py-1">
+        <div className="surface rounded-tile px-3 py-1">
           <button type="button" onClick={() => setShowClosed(!showClosed)} aria-expanded={showClosed}
             className="w-full flex items-center gap-2 py-2 text-left text-ui text-good font-semibold">
             <span className="flex-1">✓ {doneCount} done today</span>
@@ -258,13 +257,13 @@ export function NeedsYou({ items, footer, closed, notes = [], loopsDone = [], jo
           </button>
           {showClosed && notes.map((n) => (
             <div key={n.at + n.message} className="flex items-start gap-3 py-2.5 px-1 border-t border-line">
-              <span className="w-9 h-9 shrink-0 rounded-full grid place-items-center bg-good text-white" aria-hidden="true">
-                <Icon name="check" size={20} />
+              <span className="w-9 h-9 shrink-0 rounded-full grid place-items-center bg-good-tint text-good" aria-hidden="true">
+                <Icon name="check" size={16} />
               </span>
               <div className="flex-1 min-w-0">
                 <div className="text-ui leading-[1.35] text-ink-2 break-words">{n.message}</div>
                 {n.media.map((m) => (
-                  <a key={m.id} href={mediaUrl(m)} download={m.filename} className="pill h-8 px-3 text-small mt-1.5 inline-flex">{m.filename || m.title}</a>
+                  <a key={m.id} href={mediaUrl(m)} download={m.filename} className="pill h-9 px-3 text-small mt-1.5 inline-flex">{m.filename || m.title}</a>
                 ))}
               </div>
             </div>

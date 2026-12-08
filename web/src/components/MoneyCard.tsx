@@ -10,7 +10,7 @@ export function MoneyCard() {
   if (!o?.available || !o.summary || o.accounts.length === 0) return null;
   const banks = [...new Map(o.accounts.map((a) => [bankStyle(a.institution).mono, bankStyle(a.institution)])).values()].slice(0, 4);
   return (
-    <a href="#money" className="glass rounded-card px-4 py-3.5 flex items-center gap-3 active:scale-[.99] transition-transform">
+    <a href="#money" className="surface rounded-card px-4 py-3.5 flex items-center gap-3 active:scale-[.99] transition-transform">
       <div className="flex -space-x-2 shrink-0">
         {banks.map((b) => (
           <span key={b.mono} className="w-9 h-9 rounded-full grid place-items-center text-white text-[9px] font-extrabold tracking-[.04em] border-2 border-surface-2"

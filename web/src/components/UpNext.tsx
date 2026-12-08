@@ -43,7 +43,7 @@ function Hero({ it }: { it: UpItem }) {
   const isDone = it.done ? " is-done" : "";
   return (
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: [0.2, 0.8, 0.2, 1] }}
-      className={`kind-card relative rounded-card p-4 overflow-hidden border shadow-[0_18px_40px_-24px_rgba(40,30,70,.45)]${withPhoto}${isDone}`}
+      className={`kind-card relative rounded-card p-4 overflow-hidden border${withPhoto}${isDone}`}
       style={kindVars(it.kind) as React.CSSProperties}>
       {photo.shown && it.photo && <CardPhoto src={it.photo} onError={photo.broke} />}
       <div className="flex items-start gap-2">
@@ -56,7 +56,7 @@ function Hero({ it }: { it: UpItem }) {
           <div className="mt-2.5 text-display leading-[1.08] font-extrabold italic tracking-[-0.02em] text-ink line-clamp-3">{it.title}</div>
           {line && <div className="mt-1.5 text-ui text-ink-2 truncate">{line}</div>}
         </div>
-        <div className="shrink-0 -mr-1 -mt-1 drop-shadow-[0_10px_14px_rgba(40,30,70,.18)]"><EventArt kind={it.kind} size={112} /></div>
+        <div className="shrink-0 -mr-1 -mt-1"><EventArt kind={it.kind} size={112} /></div>
       </div>
       <div className="kind-inner mt-3 rounded-tile backdrop-blur-md border px-4 pt-3 pb-3.5">
         <div className="flex items-center justify-between text-ui font-semibold text-ink-2">
@@ -103,11 +103,11 @@ function Mini({ it }: { it: UpItem }) {
 
 /** Today: what's coming up in the next two weeks, from the calendar, SMS, mail and tasks. */
 export function UpNext({ items, loading }: { items: UpItem[] | null; loading: boolean }) {
-  if (loading && !items) return <div className="h-[300px] rounded-card glass animate-pulse" aria-label="Loading" />;
+  if (loading && !items) return <div className="h-[300px] rounded-card surface animate-pulse" aria-label="Loading" />;
   if (!items) return null;
   if (items.length === 0) {
     return (
-      <div className="rounded-card p-4 flex items-center gap-3 glass">
+      <div className="rounded-card p-4 flex items-center gap-3 surface">
         <EventArt kind="general" size={64} />
         <div><b className="text-body">Nothing coming up</b><div className="text-small text-muted">Nothing in the next two weeks. Reminders, and events from a connected calendar, show here.</div></div>
       </div>

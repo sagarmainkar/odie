@@ -26,7 +26,7 @@ export function OnIt({ items, who, onStop }: { items: OnItItem[]; who: string; o
   return (
     <section className="flex flex-col gap-2.5" aria-label={`${who} is on it`}>
       <div className="section-head text-heading font-bold tracking-[-0.015em] px-1">{who} is on it <span className="text-dim font-semibold">({items.length})</span></div>
-      <div className="glass rounded-card px-3 py-1">
+      <div className="surface rounded-card px-3 py-1">
         {items.map((it, i) => (
           <div key={it.id} className={`flex items-center gap-3 py-2.5 px-1 ${i ? "border-t border-line" : ""}`}>
             <span className="w-9 h-9 shrink-0 rounded-full grid place-items-center bg-well text-ink-2" aria-hidden="true"><Icon name="clock" size={16} /></span>
@@ -36,7 +36,7 @@ export function OnIt({ items, who, onStop }: { items: OnItItem[]; who: string; o
             </div>
             {it.stop && onStop && (
               <button type="button" onClick={() => void stop(it.stop as string)} disabled={!!stopping[it.stop]}
-                className="pill h-8 px-3 text-small shrink-0 disabled:opacity-60">{stopping[it.stop] ? "Stopping…" : "Stop"}</button>
+                className="pill h-9 px-3 text-small shrink-0 disabled:opacity-60">{stopping[it.stop] ? "Stopping…" : "Stop"}</button>
             )}
           </div>
         ))}

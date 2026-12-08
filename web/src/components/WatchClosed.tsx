@@ -28,7 +28,7 @@ export function WatchClosed<T extends string | number = number>({ items, onReope
             <div className="text-body leading-[1.35] font-semibold break-words text-ink-2">{t.title}</div>
             <div className="text-small leading-[17px] text-good mt-0.5">{whyLine(t.why)}</div>
           </div>
-          {onReopen && <button type="button" onClick={() => onReopen(t.id)} className="pill h-8 px-3 text-small shrink-0">Reopen</button>}
+          {onReopen && <button type="button" onClick={() => onReopen(t.id)} className="pill h-9 px-3 text-small shrink-0">Reopen</button>}
         </div>
       ))}
     </div>
