@@ -27,7 +27,7 @@ export function ShareWords({ text, title, bubbleId, sheet = canShareHere() }: { 
     <>
       <Tooltip label={failed ? "Couldn't share" : "Share"}>
         <button type="button" aria-label={failed ? "Couldn't share" : "Share"} disabled={drawing}
-          className="hit w-7 h-7 rounded-full flex items-center justify-center text-muted active:text-ink" onClick={() => void toSheet()}>
+          className="w-9 h-9 rounded-full flex items-center justify-center text-muted active:text-ink" onClick={() => void toSheet()}>
           {failed ? <span className="text-ember-text"><Icon name="x" size={16} /></span> : drawing ? <span className="spinner" /> : <Icon name="share" size={16} />}
         </button>
       </Tooltip>

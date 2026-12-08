@@ -2,13 +2,15 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { mediaUrl, type Media } from "../media";
 import { site } from "../screenshots";
+import { countLine, foldsUp } from "../folds";
+import { FoldedRun } from "./FoldedRun";
 import { Icon } from "./Icon";
 
 /** The page the browser is on, large, while the reply is being written (like watching it work). `onWatch` (the chat
  * knows the browser tab, and signed-in browsing is on): a Watch button that opens the page live (LiveView, watch). */
 export function LiveBrowser({ shot, count, onWatch }: { shot: Media; count: number; onWatch?: () => void }) {
   return (
-    <div className="glass rounded-tile overflow-hidden w-full max-w-[460px]" data-media="browser-live">
+    <div className="surface rounded-tile overflow-hidden w-full max-w-[460px]" data-media="browser-live">
       <div className="flex items-center gap-2 px-3.5 py-2.5 text-small font-semibold text-muted">
         <span className="relative flex w-2 h-2"><span className="absolute inline-flex h-full w-full rounded-full bg-ember opacity-60 animate-ping" /><span className="relative inline-flex w-2 h-2 rounded-full bg-ember" /></span>
         <span className="truncate">Browsing {site(shot.url ?? "")}</span>
@@ -24,24 +26,35 @@ export function LiveBrowser({ shot, count, onWatch }: { shot: Media; count: numb
   );
 }
 
-/** Afterwards: the pages as a row of thumbnails; a tap opens them full screen. `onOpenLive`: a line above them that
+/** Afterwards: the pages as a row of thumbnails (three or more fold into one line, "8 screenshots", that opens to
+ * show the row: folds.ts); a tap on one opens them full screen. `fold` false: never folds (it is already
+ * inside a folded line). `onOpenLive`: a line above them that
  * opens the chat's browser tab live, as it is now. */
-export function ScreenshotStrip({ shots, onOpenLive }: { shots: Media[]; onOpenLive?: () => void }) {
+export function ScreenshotStrip({ shots, onOpenLive, fold = true }: { shots: Media[]; onOpenLive?: () => void; fold?: boolean }) {
   const [open, setOpen] = useState<number | null>(null);
+  const strip = (
+    <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5" data-media="browser-strip">
+      {shots.map((s, i) => (
+        <button key={s.id} onClick={() => setOpen(i)} aria-label={`Open screenshot: ${s.title}`} className="shrink-0 w-[132px] text-left">
+          <img src={mediaUrl(s)} alt="" loading="lazy" className="w-[132px] h-[92px] rounded-control object-cover object-top bg-well border border-line" />
+          <div className="mt-1 text-caption leading-[15px] text-muted truncate">{site(s.url ?? "")}</div>
+        </button>
+      ))}
+    </div>
+  );
   return (
     <>
-      {onOpenLive && <button onClick={onOpenLive} className="self-start -mb-1 text-small font-semibold text-ember-text">Open the page live ›</button>}
-      <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5" data-media="browser-strip">
-        {shots.map((s, i) => (
-          <button key={s.id} onClick={() => setOpen(i)} aria-label={`Open screenshot: ${s.title}`} className="shrink-0 w-[132px] text-left">
-            <img src={mediaUrl(s)} alt="" loading="lazy" className="w-[132px] h-[92px] rounded-control object-cover object-top bg-well border border-line" />
-            <div className="mt-1 text-caption leading-[15px] text-muted truncate">{site(s.url ?? "")}</div>
-          </button>
-        ))}
-      </div>
+      {onOpenLive && <OpenLive onOpen={onOpenLive} />}
+      {fold && foldsUp(shots.length) ? <FoldedRun label={countLine("screenshot", shots.length)}>{strip}</FoldedRun> : strip}
       <AnimatePresence>{open !== null && <Viewer shots={shots} at={open} setAt={setOpen} />}</AnimatePresence>
     </>
   );
+}
+
+/** The line that opens the chat's browser tab live, as it is now (above the strip, or alone when the strip sits in the
+ *  steps line). */
+export function OpenLive({ onOpen }: { onOpen: () => void }) {
+  return <button onClick={onOpen} className="self-start -mb-1 min-h-9 text-small font-semibold text-ember-text">Open the page live ›</button>;
 }
 
 function Viewer({ shots, at, setAt }: { shots: Media[]; at: number; setAt: (i: number | null) => void }) {

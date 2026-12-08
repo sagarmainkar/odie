@@ -16,7 +16,7 @@ export function TrackerSignInCard({ m }: { m: Media }) {
     setAnswer(allow ? "allowed" : "not_now");
   }
   return (
-    <div className="glass rounded-tile p-3.5 flex flex-col gap-2.5">
+    <div className="surface rounded-tile p-3.5 flex flex-col gap-2.5">
       <div className="flex items-center gap-3">
         <Tile icon="bell" color={answer === "allowed" ? "green" : "yellow"} />
         <div className="flex-1 min-w-0">

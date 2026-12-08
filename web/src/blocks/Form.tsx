@@ -37,7 +37,7 @@ export function Form(written: FormBlock) {
 /** The form as drawn for these values: live, or grey and still once sent. */
 export function FormView({ form, values, sent, ready, onChange, onSend }: ViewProps) {
   const inCard = useContext(InCard);
-  const frame = inCard ? "my-2" : "glass glass-solid rounded-tile px-4 py-3 my-2";
+  const frame = inCard ? "my-2" : "surface rounded-tile px-4 py-3 my-2";
   const answered = sent !== null;
   return (
     <form className={`${frame} ${answered ? "opacity-60" : ""}`} aria-disabled={answered}

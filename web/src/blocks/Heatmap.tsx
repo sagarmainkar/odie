@@ -14,7 +14,7 @@ export function Heatmap({ title, rows, cols, values, unit, scale }: {
   const numbersInCells = cols.length <= SHOW_NUMBERS_UP_TO;
   const cell = "h-8 rounded-inner grid place-items-center text-caption leading-none font-semibold tabular-nums text-ink";
   return (
-    <div className="glass glass-solid rounded-card px-4 py-3.5 my-2">
+    <div className="surface rounded-card px-4 py-3.5 my-2">
       {title && <b className="block text-title font-bold tracking-[-0.01em] mb-2">{title}</b>}
       <div className="grid gap-1" style={{ gridTemplateColumns: `minmax(0, max-content) repeat(${cols.length}, minmax(0, 1fr))` }} role="table" aria-label={title ?? "Heat map"}>
         <span />

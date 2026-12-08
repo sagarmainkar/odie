@@ -107,7 +107,7 @@ function Tiles({ tiles }: { tiles: MorningTile[] }) {
         let span = "";
         if (lastOfOdd) span = "col-span-2";
         return (
-        <div key={i} className={`glass rounded-tile px-3 py-2.5 min-w-0 ${span}`}>
+        <div key={i} className={`surface rounded-tile px-3 py-2.5 min-w-0 ${span}`}>
           <div className="text-tiny font-bold uppercase tracking-[.07em] text-muted truncate">{t.label}</div>
           <div className="text-body leading-tight font-bold mt-1 break-words">{t.value}</div>
           {t.note && <div className="text-caption leading-[1.35] text-muted mt-0.5 line-clamp-2">{t.note}</div>}
@@ -120,7 +120,7 @@ function Tiles({ tiles }: { tiles: MorningTile[] }) {
 
 function Rows({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="glass rounded-tile px-3.5 pt-3 pb-1">
+    <div className="surface rounded-tile px-3.5 pt-3 pb-1">
       <h3 className="text-tiny font-bold uppercase tracking-[.08em] text-muted mb-0.5">{title}</h3>
       <div className="flex flex-col [&>*+*]:border-t [&>*+*]:border-line">{children}</div>
     </div>

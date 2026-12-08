@@ -119,3 +119,14 @@ export function madeAtTime(madeAt: string): string {
   if (Number.isNaN(when.getTime())) return "";
   return when.toLocaleTimeString(userLocale(), { hour: "numeric", minute: "2-digit" });
 }
+
+/**
+ * Whether the empty chat is greeting with its big face (everyday Odie's face, or a personality's picture): no messages
+ * yet, and the morning hello isn't standing in for the greeting.
+ *   (0 messages, no hello card ready) -> true (the big face greets)
+ *   (0 messages, hello card ready)    -> false (the hello is shown instead)
+ *   (3 messages, …)                   -> false
+ */
+export function bigFaceShowing(messages: number, helloReady: boolean): boolean {
+  return messages === 0 && !helloReady;
+}
