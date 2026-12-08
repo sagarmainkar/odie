@@ -1,5 +1,6 @@
 import { useContext, type ComponentProps } from "react";
-import { ICON_NAMES, Icon, type IconName } from "../components/Tile";
+import { Icon } from "../components/Icon";
+import { ICON_NAMES, type IconName } from "../icons";
 import { FenceValues, fillValues } from "./fenceValues";
 import { badgeClass, splitInline, type Piece } from "./inlineSyntax";
 
@@ -18,7 +19,7 @@ function InlinePiece({ piece }: { piece: Piece }) {
     case "badge":
       return <span className={`chip chip-inline ${badgeClass(piece.tone)}`}>{piece.text}</span>;
     case "icon":
-      return <span className="inline-icon"><Icon name={piece.name} size={15} stroke={2.2} /></span>;
+      return <span className="inline-icon"><Icon name={piece.name} size={16} /></span>;
     case "bold":
       return <b className="font-bold">{piece.text}</b>;
     case "link":
@@ -30,7 +31,7 @@ function InlinePiece({ piece }: { piece: Piece }) {
 export function MarkdownSpan({ node: _node, children, ...rest }: ComponentProps<"span"> & { node?: unknown }) {
   const name = (rest as Record<string, unknown>)["data-icon"];
   if (typeof name === "string" && (ICON_NAMES as string[]).includes(name)) {
-    return <span className="inline-icon"><Icon name={name as IconName} size={16} stroke={2.2} /></span>;
+    return <span className="inline-icon"><Icon name={name as IconName} size={16} /></span>;
   }
   return <span {...rest}>{children}</span>;
 }

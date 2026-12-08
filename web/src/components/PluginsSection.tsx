@@ -7,7 +7,9 @@ import { appsUrl, canUseLabel, canUseUrl, connectNote, connectUrl, showsCanUse, 
 import { checkSummary, formFromServer, linkCarriesToken, serverTitle, specFromForm, ownSkills, statusLabel, toolLabel, type Check, type Preset, type ServerForm, type ServerRow, type SkillRow } from "../plugins";
 import { Collapse } from "./Collapse";
 import { Switch } from "./Switch";
-import { Icon, Tile } from "./Tile";
+import { Tile } from "./Tile";
+import { Icon } from "./Icon";
+import { Tooltip } from "./Tooltip";
 
 function Chip({ status }: { status: string }) {
   const s = statusLabel(status);
@@ -261,9 +263,11 @@ export function PluginsSection() {
             <button key={p.id} onClick={() => openPreset(p)} className="pill pill-flat h-10 text-ui">{p.title}</button>
           ))}
           {!adding && !preset && <button onClick={() => { setForm(EMPTY); setEditing(null); setAdding(true); }} className="pill pill-flat h-10 text-ui">Another app</button>}
-          <button disabled={busy} onClick={() => act(() => postJSON("/api/plugins/reload", {}))} aria-label="Reload skills and apps" title="Reload skills and apps" className="pill pill-flat w-10 h-10 px-0 ml-auto">
-            <span className={`flex ${busy ? "animate-spin" : ""}`}><Icon name="refresh" size={15} /></span>
-          </button>
+          <Tooltip label="Reload skills and apps">
+            <button disabled={busy} onClick={() => act(() => postJSON("/api/plugins/reload", {}))} aria-label="Reload skills and apps" className="pill pill-flat w-10 h-10 px-0 ml-auto">
+              <span className={`flex ${busy ? "animate-spin" : ""}`}><Icon name="refresh" size={16} /></span>
+            </button>
+          </Tooltip>
         </div>
       </Group>
     </>

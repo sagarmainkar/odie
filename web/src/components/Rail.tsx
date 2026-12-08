@@ -2,7 +2,7 @@ import type { Tab } from "../App";
 import type { Caps } from "../capabilities";
 import { railItems, railTabFor } from "../layout";
 import { Orb, type OrbState } from "./Orb";
-import { Icon } from "./Tile";
+import { Icon } from "./Icon";
 
 /** The desktop's tabs: a slim rail down the left edge (hidden below 1024px, where Pulse is home and its links lead on).
  *  Tapping the tab already open tells that screen (Chat jumps to the latest message). */

@@ -1,5 +1,5 @@
 import { useContext } from "react";
-import { Icon } from "../components/Tile";
+import { Icon } from "../components/Icon";
 import { PrivateReply } from "../privateReply";
 import { ChatActions } from "./ChatActions";
 import type { Day, Step, Stop, TileItem } from "./parse";
@@ -27,7 +27,7 @@ export function Tiles({ items }: { items: TileItem[] }) {
             <span className="absolute inset-0" style={{ background: "linear-gradient(180deg,rgba(0,0,0,0) 35%,rgba(20,10,30,.62) 100%)" }} />
             {t.icon && (
               <span className="absolute top-3 left-3 w-10 h-10 rounded-control grid place-items-center bg-white/25 backdrop-blur-md border border-white/35">
-                <Icon name={t.icon} size={19} stroke={2.2} />
+                <Icon name={t.icon} size={20} />
               </span>
             )}
             <span className="absolute left-3.5 right-3 bottom-3">
@@ -57,10 +57,10 @@ export function Progress({ title, value, goal, unit, steps }: { title: string; v
   return (
     <div className="rounded-card px-4 py-3.5 my-2 border border-white/60" style={{ background: "color-mix(in srgb, var(--t-good) 14%, var(--t-surface-2))" }}>
       <div className="flex items-center gap-2">
-        <span className="text-good"><Icon name="trophy" size={19} stroke={2.2} /></span>
+        <span className="text-good"><Icon name="trophy" size={20} /></span>
         <b className="text-title font-bold tracking-[-0.01em]">{title}</b>
         <span className="ml-auto flex items-center gap-1 text-ui font-semibold tabular-nums text-ink-2">
-          <span className="text-good"><Icon name="flame" size={15} stroke={2.2} /></span>{value.toLocaleString()}/{goal.toLocaleString()}{u}
+          <span className="text-good"><Icon name="flame" size={16} /></span>{value.toLocaleString()}/{goal.toLocaleString()}{u}
         </span>
       </div>
       {nodes.length === 0 ? (
@@ -81,7 +81,7 @@ export function Progress({ title, value, goal, unit, steps }: { title: string; v
               return (
                 <span key={k} className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2" style={{ left: `${((k + 0.5) / nodes.length) * 100}%` }}>
                   <span className={`grid place-items-center w-8 h-6 rounded-full border-2 ${done ? "bg-good border-good text-white" : "bg-surface-2 border-good/30 text-good/70"}`}>
-                    <Icon name={done ? "check" : "lock"} size={12} stroke={2.6} />
+                    <Icon name={done ? "check" : "lock"} size={12} />
                   </span>
                 </span>
               );
@@ -110,7 +110,7 @@ export function Streak({ count, label, unit, days }: { count: number; label: str
         </div>
         <span className="ml-auto w-14 h-14 rounded-full grid place-items-center text-white shadow-[0_8px_20px_-8px_rgba(240,150,40,.7)]"
           style={{ background: "radial-gradient(circle at 35% 30%,#FFE08A,#F6A623 55%,#E07B14)" }}>
-          <Icon name="star" size={24} stroke={2.4} />
+          <Icon name="star" size={24} />
         </span>
       </div>
       {days.length > 0 && (
@@ -119,7 +119,7 @@ export function Streak({ count, label, unit, days }: { count: number; label: str
             <div key={k} className="flex flex-col items-center gap-1.5">
               <span className={`text-small ${d.today ? "font-bold text-ink" : "text-muted"}`}>{d.label}</span>
               {d.done ? (
-                <span className="w-8 h-8 rounded-full grid place-items-center bg-ember-tint text-ember-text"><Icon name="check" size={15} stroke={2.6} /></span>
+                <span className="w-8 h-8 rounded-full grid place-items-center bg-ember-tint text-ember-text"><Icon name="check" size={16} /></span>
               ) : (
                 <span className={`w-8 h-8 grid place-items-center text-title tabular-nums ${d.today ? "font-bold text-ink" : "text-dim"}`}>{d.date ?? "·"}</span>
               )}
@@ -145,13 +145,13 @@ export function Timeline({ title, groups }: { title?: string; groups: { label: s
               <span className="text-small font-semibold tabular-nums text-muted pt-[3px] text-right">{s.time ?? ""}</span>
               <span className="flex flex-col items-center">
                 <span className="w-[22px] h-[22px] rounded-full grid place-items-center bg-ember-tint text-ember-text shrink-0">
-                  {s.icon ? <Icon name={s.icon} size={12} stroke={2.4} /> : <span className="w-1.5 h-1.5 rounded-full bg-brand" />}
+                  {s.icon ? <Icon name={s.icon} size={12} /> : <span className="w-1.5 h-1.5 rounded-full bg-brand" />}
                 </span>
                 {k < g.items.length - 1 && <span className="w-px flex-1 bg-line-2 my-1" />}
               </span>
               <div className={`min-w-0 ${k < g.items.length - 1 ? "pb-3" : ""}`}>
                 <div className="text-body leading-[21px] font-semibold">{s.title}</div>
-                {s.place && <div className="flex items-center gap-1 text-small text-muted mt-0.5"><Icon name="pin" size={12} stroke={2.2} />{s.place}</div>}
+                {s.place && <div className="flex items-center gap-1 text-small text-muted mt-0.5"><Icon name="pin" size={12} />{s.place}</div>}
                 {s.note && <div className="text-small leading-[18px] text-ink-2 mt-1">{s.note}</div>}
               </div>
             </div>

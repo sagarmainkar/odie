@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
+import { Icon } from "../components/Icon";
 import { getJSON, postJSON } from "../api";
 import { badge, brainState, partLine, said, tone, type BrainReport } from "../brain";
 import { Collapse } from "../components/Collapse";
@@ -81,7 +82,7 @@ function SameAsOdie({ on, busy, odie, onChoose }: { on: boolean; busy: boolean; 
           <span className={`block text-body leading-5 ${on ? "font-medium" : ""}`}>{SAME_AS_ODIE}</span>
           {odie && <span className="block text-small leading-[18px] text-muted truncate">{odie.model.split("/").pop()}</span>}
         </span>
-        {on && <svg className="text-ember-text shrink-0" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M5 13l4 4L19 7" /></svg>}
+        {on && <Icon name="check" size={20} className="text-ember-text shrink-0" />}
       </button>
     </div>
   );
@@ -141,7 +142,7 @@ export function Brain() {
     <div className="h-full overflow-y-auto no-scrollbar px-[18px] safe-top flex flex-col gap-6 pb-6">
       <div className="flex items-center gap-3">
         <a href="#settings" aria-label="Back" className="pill w-11 px-0">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 6l-6 6 6 6" /></svg>
+          <Icon name="back" />
         </a>
         <div className="text-heading font-bold tracking-[-0.015em]">Brain</div>
       </div>
@@ -220,7 +221,7 @@ export function Brain() {
                     </span>
                   )}
                   {isBusy ? <span className="spinner shrink-0" /> : on ? (
-                    <svg className="text-ember-text shrink-0" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M5 13l4 4L19 7" /></svg>
+                    <Icon name="check" size={20} className="text-ember-text shrink-0" />
                   ) : null}
                 </button>
               );

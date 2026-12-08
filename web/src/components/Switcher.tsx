@@ -5,7 +5,7 @@ import { createPersonality, odieLine, rowLine, useElsewhere, usePersonalities } 
 import { lightOf } from "../light";
 import { setPick, usePick } from "../pick";
 import { Avatar } from "./Avatar";
-import { Icon } from "./Tile";
+import { Icon } from "./Icon";
 import { ToBody } from "./ToBody";
 
 function Row({ who, light, line, picked, waiting, onPick }: { who: Persona; light: number; line: string; picked: boolean; waiting: boolean; onPick: () => void }) {
@@ -17,7 +17,7 @@ function Row({ who, light, line, picked, waiting, onPick }: { who: Persona; ligh
         <b className="block text-body font-semibold truncate">{who.name}</b>
         <span className={`block text-small truncate ${waiting ? "text-ember-text font-semibold" : "text-muted"}`}>{line}</span>
       </span>
-      {picked && <span className="text-ember-text shrink-0" aria-hidden="true"><Icon name="check" size={18} /></span>}
+      {picked && <span className="text-ember-text shrink-0" aria-hidden="true"><Icon name="check" size={20} /></span>}
     </button>
   );
 }
@@ -80,7 +80,7 @@ export function Switcher({ open, onClose }: { open: boolean; onClose: () => void
               <div className="px-4 pt-2 pb-2 border-t border-line">
                 {!naming ? (
                   <button onClick={() => setNaming(true)} className="w-full flex items-center gap-3 px-1 py-2.5 text-left text-body font-semibold">
-                    <span className="w-11 h-11 rounded-full grid place-items-center bg-well text-ink-2"><Icon name="plus" size={18} /></span>
+                    <span className="w-11 h-11 rounded-full grid place-items-center bg-well text-ink-2"><Icon name="plus" size={20} /></span>
                     New personality
                   </button>
                 ) : (

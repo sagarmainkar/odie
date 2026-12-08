@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { getJSON, postJSON } from "../api";
 import { ago, askAbout, type NewsBatch } from "../news";
 import { SafeImage } from "./ImageStrip";
-import { Icon } from "./Tile";
+import { Icon } from "./Icon";
 import { usePersona } from "../persona";
 
 const DOT = ["#3b66ff", "#ff7430", "#20b679", "#8455ff", "#ff5490", "#ffaa1c"];
@@ -32,7 +32,7 @@ export function NewsSection() {
           <div className="text-small text-muted">{batch.fetched_at ? `Updated ${ago(batch.fetched_at)}` : "Not fetched yet"}</div>
         </div>
         <button onClick={refresh} disabled={busy} aria-label="Refresh news" className="pill w-11 px-0">
-          <span className={`flex ${busy ? "animate-spin" : ""}`}><Icon name="refresh" size={17} /></span>
+          <span className={`flex ${busy ? "animate-spin" : ""}`}><Icon name="refresh" size={16} /></span>
         </button>
       </div>
       {topics.length > 0 && (
@@ -62,7 +62,7 @@ export function NewsSection() {
                 <div className="mx-2 text-body leading-[1.35] font-bold line-clamp-3 [overflow-wrap:anywhere]">{it.title}</div>
               </a>
               <button onClick={() => { location.hash = `chat?q=${encodeURIComponent(askAbout(it))}`; }} className="pill pill-flat h-9 text-small self-start mx-2 mt-3">
-                <Icon name="spark" size={14} /> Ask {name}
+                <Icon name="spark" size={16} /> Ask {name}
               </button>
             </article>
           ))}

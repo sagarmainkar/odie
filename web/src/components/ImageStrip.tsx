@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useContext, useState } from "react";
+import { Icon } from "./Icon";
 import { PrivateReply } from "../privateReply";
 import { heldLabel } from "../signin";
 import { uuidOf } from "../ownPhoto";
@@ -53,7 +54,7 @@ const SOURCE_COLORS = ["#3b66ff", "#ff7430", "#20b679", "#8455ff"];
 export function HeldImages({ urls, onShow }: { urls: string[]; onShow: () => void }) {
   return (
     <button type="button" onClick={onShow} className="my-2 flex items-center gap-2 rounded-control bg-well px-3.5 py-2.5 text-ui text-ink-2 text-left active:opacity-80">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="M21 16l-5-5-8 8" /></svg>
+      <Icon name="photo" size={16} />
       <span className="flex-1">{heldLabel(urls)}<span className="block text-caption text-muted">This chat read a signed-in page, so images wait for your tap.</span></span>
     </button>
   );

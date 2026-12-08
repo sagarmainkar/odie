@@ -4,7 +4,8 @@ import { mediaUrl, type Media } from "../media";
 import { opensInReader } from "../reader";
 import { ReportReader } from "./ReportReader";
 import { ShareFile } from "./ShareButton";
-import { Icon, Tile, type IconName, type TileColor } from "./Tile";
+import { Tile, type TileColor } from "./Tile";
+import { Icon, type IconName } from "./Icon";
 
 const LOOK: Record<FileKind, [IconName, TileColor]> = {
   slides: ["chart", "orange"], doc: ["note", "blue"], pdf: ["note", "pink"], sheet: ["chart", "green"], web: ["globe", "violet"], calendar: ["cal", "pink"],
@@ -44,7 +45,7 @@ export function FileCard({ m }: { m: Media }) {
           <b className="block text-ui font-semibold leading-5 truncate">{name}</b>
           <span className="block text-small text-muted">{typeLabel(kind)} · {size(m.size)}</span>
         </span>
-        <span className="shrink-0 w-9 h-9 rounded-full bg-well grid place-items-center text-ink-2 rotate-180"><Icon name="up" size={17} /></span>
+        <span className="shrink-0 w-9 h-9 rounded-full bg-well grid place-items-center text-ink-2 rotate-180"><Icon name="up" size={16} /></span>
       </a>
       <ShareFile file={m} />
     </div>

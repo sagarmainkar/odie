@@ -1,4 +1,5 @@
-import type { IconName, TileColor } from "./components/Tile";
+import type { TileColor } from "./components/Tile";
+import type { IconName } from "./components/Icon";
 import { shown, type Caps } from "./capabilities";
 
 export type Idea = { q: string; from: string; icon: IconName; color: TileColor; needs?: string };

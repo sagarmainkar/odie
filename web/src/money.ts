@@ -1,4 +1,4 @@
-import type { IconName } from "./components/Tile";
+import type { IconName } from "./components/Icon";
 import { userLocale } from "./locale";
 
 export type Account = {

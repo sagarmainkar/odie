@@ -6,6 +6,7 @@ import {
 import { Face } from "./Face";
 import { PlayPause, usePlayer } from "./VoiceMemo";
 import { ShareFile } from "./ShareButton";
+import { Tooltip } from "./Tooltip";
 
 type Player = ReturnType<typeof usePlayer>;
 
@@ -31,12 +32,14 @@ function PodcastCard({ m }: { m: Media }) {
       <div className="flex items-center gap-3">
         <div className="flex -space-x-2 shrink-0">
           {hosts.map((h, i) => (
-            <span key={h.name} title={h.name} aria-label={`${h.name}${who === i ? ", speaking" : ""}`}
-              className="w-11 h-11 rounded-full grid place-items-center text-body font-bold text-white transition-transform duration-200"
-              style={{ background: toneAt(m, i), zIndex: who === i ? 2 : 1, transform: who === i ? "scale(1.08)" : "none",
-                boxShadow: who === i ? `0 0 0 3px var(--t-surface), 0 0 0 5px ${toneAt(m, i)}` : "0 0 0 2px var(--t-surface)" }}>
-              {hostInitial(h.name)}
-            </span>
+            <Tooltip key={h.name} label={h.name}>
+              <span aria-label={`${h.name}${who === i ? ", speaking" : ""}`}
+                className="w-11 h-11 rounded-full grid place-items-center text-body font-bold text-white transition-transform duration-200"
+                style={{ background: toneAt(m, i), zIndex: who === i ? 2 : 1, transform: who === i ? "scale(1.08)" : "none",
+                  boxShadow: who === i ? `0 0 0 3px var(--t-surface), 0 0 0 5px ${toneAt(m, i)}` : "0 0 0 2px var(--t-surface)" }}>
+                {hostInitial(h.name)}
+              </span>
+            </Tooltip>
           ))}
         </div>
         <div className="flex-1 min-w-0">
@@ -180,11 +183,13 @@ function FaceAvatar({ m, host, i, size, speaking = false, onStage = false }:
   let speakingMark: string | undefined;  // only faces on the stage say whether they're speaking
   if (onStage) speakingMark = speaking ? "1" : "0";
   return (
-    <span role="img" aria-label={label} title={host.name} data-speaking={speakingMark}
-      className="shrink-0 rounded-full overflow-hidden relative transition-[transform,box-shadow] duration-300 ease-out motion-reduce:transition-none"
-      style={{ width: size, height: size, transform: `scale(${scale})`, zIndex: speaking ? 2 : 1, boxShadow: speaking ? litRing : idleRing }}>
-      <Face name={host.name} group={host.group} tone={tone} />
-    </span>
+    <Tooltip label={host.name}>
+      <span role="img" aria-label={label} data-speaking={speakingMark}
+        className="shrink-0 rounded-full overflow-hidden relative transition-[transform,box-shadow] duration-300 ease-out motion-reduce:transition-none"
+        style={{ width: size, height: size, transform: `scale(${scale})`, zIndex: speaking ? 2 : 1, boxShadow: speaking ? litRing : idleRing }}>
+        <Face name={host.name} group={host.group} tone={tone} />
+      </span>
+    </Tooltip>
   );
 }
 

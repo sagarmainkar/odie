@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { getJSON, todayISO } from "../api";
-import { Icon } from "../components/Tile";
+import { Icon } from "../components/Icon";
 import { bankStyle, byDay, categoryIcon, money, typeLabel, vsLastMonth, type Account, type Detail, type Overview } from "../money";
 import { userLocale } from "../locale";
 
@@ -55,7 +55,7 @@ function DetailPanel({ d }: { d: Detail }) {
           <div className="text-small font-bold text-muted">Where it went this month</div>
           {d.by_category.map((c) => (
             <div key={c.category} className="flex items-center gap-2.5">
-              <span className="w-7 h-7 rounded-inner grid place-items-center bg-ember-tint text-ember-text shrink-0"><Icon name={categoryIcon(c.category)} size={14} stroke={2.2} /></span>
+              <span className="w-7 h-7 rounded-inner grid place-items-center bg-ember-tint text-ember-text shrink-0"><Icon name={categoryIcon(c.category)} size={16} /></span>
               <div className="flex-1 min-w-0">
                 <div className="flex justify-between text-ui"><span className="capitalize">{c.category}</span><span className="tabular-nums font-semibold">{money(c.amount)}</span></div>
                 <div className="h-1.5 mt-1 rounded-full bg-well overflow-hidden"><div className="h-full rounded-full bg-brand chart-draw" style={{ width: `${(c.amount / max) * 100}%` }} /></div>
@@ -83,7 +83,7 @@ function DetailPanel({ d }: { d: Detail }) {
             {g.items.map((t, i) => (
               <div key={i} className="flex items-center gap-3 px-4 py-2.5 border-b border-line last:border-b-0">
                 <span className={`w-9 h-9 rounded-control grid place-items-center shrink-0 ${t.direction === "credit" ? "bg-good-tint text-good" : "bg-well text-ink-2"}`}>
-                  <Icon name={t.direction === "credit" ? "up" : categoryIcon(t.category)} size={16} stroke={2.2} />
+                  <Icon name={t.direction === "credit" ? "up" : categoryIcon(t.category)} size={16} />
                 </span>
                 <div className="flex-1 min-w-0">
                   <div className="text-ui font-medium truncate">{t.counterparty ?? (t.direction === "credit" ? "Credit" : "Debit")}</div>
@@ -97,7 +97,7 @@ function DetailPanel({ d }: { d: Detail }) {
       </div>
 
       <button type="button" onClick={() => { location.hash = `#chat?q=${encodeURIComponent(ask)}`; }} className="pill pill-solid h-11 self-start text-ui shadow-none">
-        <Icon name="spark" size={15} /> Analyze with Odie
+        <Icon name="spark" size={16} /> Analyze with Odie
       </button>
       <div className="text-caption text-muted -mt-1">The view above is worked out on this computer. Analyze sends this account's transactions to your chat model.</div>
     </motion.div>
@@ -120,7 +120,7 @@ export function Money() {
       <div className="flex items-center gap-3 px-[18px]">
         {/* A desktop has the rail for going back to Today (hidden! with "!": .pill sets its own display, which would win). */}
         <a href="#today" aria-label="Back" className="pill w-11 px-0 lg:hidden!">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 6l-6 6 6 6" /></svg>
+          <Icon name="back" />
         </a>
         <div className="text-heading font-bold tracking-[-0.015em]">Money</div>
       </div>

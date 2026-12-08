@@ -43,6 +43,16 @@ describe("a button from a newer server", () => {
     expect(knowsAction("job_pause")).toBe(false);
   });
 
+  it("each button's whole words show as its tooltip, for a move cut short with …", async () => {
+    const host = await draw([newer], vi.fn());
+    const pause = button(host, "Pause it");
+    await act(async () => {
+      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
+      pause.focus();
+    });
+    expect(document.querySelector('[role="tooltip"]')?.textContent).toBe("Pause it");
+  });
+
   it("an unknown action shows the reload hint on its card and calls nothing", async () => {
     vi.useFakeTimers();
     const onAct = vi.fn();

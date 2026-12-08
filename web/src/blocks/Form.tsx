@@ -1,4 +1,5 @@
 import { useContext, useState } from "react";
+import { Icon } from "../components/Icon";
 import { ChatActions } from "./ChatActions";
 import { formatWithUnit } from "./fenceValues";
 import { answerMessage, canSend, sentTime, startingValues, type Answered, type FormValue, type FormValues } from "./formAnswer";
@@ -176,7 +177,7 @@ function PreviewButton({ url, label }: { url: string; label: string }) {
   }
   return (
     <button type="button" onClick={toggle} aria-label={on ? `Stop ${label}` : `Hear ${label}`} className="w-10 h-10 shrink-0 rounded-full grid place-items-center text-muted">
-      {on ? <span className="w-3 h-3 rounded-[2px] bg-current" /> : <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>}
+      {on ? <span className="w-3 h-3 rounded-[2px] bg-current" /> : <Icon name="play" size={16} filled />}
     </button>
   );
 }

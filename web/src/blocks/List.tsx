@@ -1,5 +1,5 @@
 import { useContext } from "react";
-import { Icon } from "../components/Tile";
+import { Icon } from "../components/Icon";
 import { PrivateReply } from "../privateReply";
 import { ChatActions } from "./ChatActions";
 import { InCard } from "./InCard";
@@ -35,7 +35,7 @@ function ListRow({ item, rank, flush }: { item: ListItem; rank: number | null; f
       )}
       {lead === "image" && <img src={item.image} alt="" loading="lazy" referrerPolicy="no-referrer" className="w-11 h-11 shrink-0 rounded-control object-cover bg-well" />}
       {lead === "icon" && item.icon && (
-        <span className="w-9 h-9 shrink-0 rounded-control grid place-items-center bg-ember-tint text-ember-text"><Icon name={item.icon} size={17} stroke={2.2} /></span>
+        <span className="w-9 h-9 shrink-0 rounded-control grid place-items-center bg-ember-tint text-ember-text"><Icon name={item.icon} size={16} /></span>
       )}
       {lead === "initial" && (
         <span className="w-9 h-9 shrink-0 rounded-full grid place-items-center text-white text-body font-bold" style={{ background: avatarColour(item.title) }} aria-hidden="true">
@@ -62,9 +62,5 @@ function ListRow({ item, rank, flush }: { item: ListItem; rank: number | null; f
 }
 
 function Chevron() {
-  return (
-    <svg className="shrink-0 text-dim" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M9 6l6 6-6 6" />
-    </svg>
-  );
+  return <Icon name="next" size={16} className="shrink-0 text-dim" />;
 }

@@ -8,7 +8,9 @@ import { readerError, readerFormat } from "../reader";
 import { CodeBlock } from "./CodeBlock";
 import { SafeImage } from "./ImageStrip";
 import { ShareFile } from "./ShareButton";
-import { Icon } from "./Tile";
+import { Icon } from "./Icon";
+import { IconButton } from "./IconButton";
+import { Tooltip } from "./Tooltip";
 import { ToBody } from "./ToBody";
 
 // A report is drawn the way the chat draws a reply (react-markdown, GitHub tables, the .md styles), without the
@@ -67,14 +69,14 @@ export function ReportReader({ m, onClose }: { m: Media; onClose: () => void }) 
         role="dialog" aria-modal="true" aria-label={name} data-reader
         className="fixed inset-0 z-50 bg-ground flex flex-col safe-top safe-bottom">
         <div className="flex items-center gap-2 px-3 sm:px-5 py-2 border-b border-line">
-          <button type="button" onClick={onClose} aria-label="Close" className="shrink-0 w-9 h-9 rounded-full bg-well text-ink grid place-items-center">
-            <Icon name="x" size={17} />
-          </button>
+          <IconButton icon="x" label="Close" size={16} onClick={onClose} className="shrink-0 w-9 h-9 rounded-full bg-well text-ink grid place-items-center" />
           <b className="flex-1 min-w-0 truncate text-ui font-semibold">{name}</b>
-          <a href={mediaUrl(m)} download={name} aria-label={`Download ${name}`} title="Download"
-            className="shrink-0 w-9 h-9 rounded-full bg-well text-ink-2 grid place-items-center rotate-180 active:bg-line">
-            <Icon name="up" size={17} />
-          </a>
+          <Tooltip label="Download">
+            <a href={mediaUrl(m)} download={name} aria-label={`Download ${name}`}
+              className="shrink-0 w-9 h-9 rounded-full bg-well text-ink-2 grid place-items-center rotate-180 active:bg-line">
+              <Icon name="up" size={16} />
+            </a>
+          </Tooltip>
           <ShareFile file={m} />
         </div>
         <div className="flex-1 overflow-y-auto overscroll-contain [touch-action:pan-x_pan-y_pinch-zoom]">

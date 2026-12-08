@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import catalog from "../../../odie/blocks/catalog.json";
-import { ICON_NAMES } from "../components/Tile";
+import { ICON_NAMES } from "../icons";
 import { parseImages } from "../components/ImageStrip";
 import { cleanSvg } from "../svgBlock";
 import { readBlocks } from "./parse";

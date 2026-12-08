@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { getJSON, postJSON } from "../api";
 import { macAppLine, onAMac, type MacApps, type MacAppRow, type MacCalendar } from "../mac";
-import { Icon, Tile, type IconName, type TileColor } from "./Tile";
+import { Tile, type TileColor } from "./Tile";
+import { Icon, type IconName } from "./Icon";
 
 const LOOK: Record<string, [IconName, TileColor]> = { mail: ["mail", "blue"], calendar: ["cal", "orange"], reminders: ["bell", "pink"], contacts: ["chat", "violet"] };
 
@@ -47,7 +48,7 @@ export function MacAppsBlock({ data, onChange, mac = onAMac() }: { data: MacApps
                 {busy === a.id ? "Asking…" : "Allow"}
               </button>
             )}
-            {a.status === "granted" && <span className="text-moss-text"><Icon name="check" size={18} stroke={2.6} /></span>}
+            {a.status === "granted" && <span className="text-moss-text"><Icon name="check" size={20} /></span>}
           </div>
         );
       })}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Icon } from "../components/Icon";
 import { loadSample, type ChatTurn, type SavedChat } from "../blocks/eval/chats";
 import { Steps } from "../components/Steps";
 import { ChatActions } from "../blocks/ChatActions";
@@ -16,7 +17,7 @@ export function SampleChat() {
     <div className="h-full overflow-y-auto no-scrollbar px-[18px] safe-top flex flex-col gap-5 pb-10">
       <div className="flex items-center gap-3">
         <a href="#settings" aria-label="Back" className="pill w-11 px-0">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 6l-6 6 6 6" /></svg>
+          <Icon name="back" />
         </a>
         <div className="text-heading font-bold tracking-[-0.015em]">Sample chat</div>
       </div>

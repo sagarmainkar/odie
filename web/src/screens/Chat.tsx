@@ -21,7 +21,10 @@ import { Avatar } from "../components/Avatar";
 import { Orb } from "../components/Orb";
 import { LocalTalk } from "../components/LocalTalk";
 import { openTalkAudio } from "../talk/hearing";
-import { Icon as Glyph, Tile } from "../components/Tile";
+import { Tile } from "../components/Tile";
+import { Icon } from "../components/Icon";
+import { IconButton } from "../components/IconButton";
+import { Tooltip } from "../components/Tooltip";
 import { greetingParts } from "../greeting";
 import { MorningHello } from "../components/MorningCard";
 import { useMorning } from "../useMorning";
@@ -50,7 +53,7 @@ import type { OrbState } from "../components/Orb";
 import { streamChat, type ChatEvent, type SentVia } from "../sse";
 import { ConnectCard } from "../components/ConnectCard";
 import { splitConnect } from "../google";
-import { Star, ThreadsPill, ThreadsSheet, ThreadsSidebar } from "../components/ThreadsSheet";
+import { ThreadsPill, ThreadsSheet, ThreadsSidebar } from "../components/ThreadsSheet";
 import { useThreadsSidebar } from "../threadsSidebar";
 import { useWide } from "../layout";
 import { belongsHere, type Thread } from "../threads";
@@ -95,10 +98,6 @@ export function afterLastNewChat<T extends { role: string; text: string }>(items
   let i = -1;
   items.forEach((m, k) => { if (m.role === "odie" && m.text === NEW_CHAT) i = k; });
   return i < 0 ? { items, cut: false } : { items: items.slice(i + 1), cut: true };
-}
-
-function Icon({ d, size = 16, children }: { d?: string; size?: number; children?: ReactNode }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{d ? <path d={d} /> : children}</svg>;
 }
 
 const mdComponents: Components = {
@@ -719,7 +718,7 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
           {/* On a desktop the rail has Today; an empty span holds the back button's place in the header grid. */}
           {wide ? <span /> : (
             <a href="#today" aria-label={`Back to Pulse${needYou ? `, ${needYou} need you` : ""}`} className="pill w-11 px-0 relative">
-              <Glyph name="back" />
+              <Icon name="back" />
               {badge(needYou) && <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-ember text-on-ember text-tiny font-bold grid place-items-center">{badge(needYou)}</span>}
             </a>
           )}
@@ -732,7 +731,7 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
               {someoneElseWaits && <i className="absolute -left-0.5 -top-0.5 w-3 h-3 rounded-full border-2 border-[var(--t-ground)] bg-ember" aria-hidden="true" />}
             </span>
             <div className="flex flex-col items-start leading-tight min-w-0">
-            <b className="text-title font-bold truncate max-w-full inline-flex items-center gap-1">{name}<span className="text-muted text-caption" aria-hidden="true">▾</span></b>
+            <b className="text-title font-bold truncate max-w-full inline-flex items-center gap-1">{name}<span className="text-muted flex"><Icon name="expand" size={12} /></span></b>
             <AnimatePresence mode="wait" initial={false}>
               <motion.span key={status} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}
                 className="text-small text-muted inline-flex items-center gap-1.5 whitespace-nowrap max-w-full truncate">
@@ -744,21 +743,28 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
           <div className="flex items-center gap-1.5">
             <ThreadsPill wide={wide} sidebarOpen={sidebar.open} onPress={pressThreadsPill} pillRef={threadsPillRef} />
             {ctx && ctxKnown && !thread && ctxWorthShowing(ctx.used, ctx.limit) && (
-              <button onClick={() => { setCtxNote(true); setTimeout(() => setCtxNote(false), 4000); }} aria-label={`Conversation ${ctxText}`} title={ctxText}
-                className="pill h-11 px-2.5 text-caption font-bold"><ContextRing used={ctx.used} limit={ctx.limit} /></button>
+              <Tooltip label={ctxText}>
+                <button onClick={() => { setCtxNote(true); setTimeout(() => setCtxNote(false), 4000); }} aria-label={`Conversation ${ctxText}`}
+                  className="pill h-11 px-2.5 text-caption font-bold"><ContextRing used={ctx.used} limit={ctx.limit} /></button>
+              </Tooltip>
             )}
-            <button onClick={refreshApp} aria-label="Refresh" title="Refresh" className="pill w-11 px-0">
-              <span className={`flex ${refreshing ? "animate-spin" : ""}`}><Glyph name="refresh" size={17} /></span>
-            </button>
+            <Tooltip label="Refresh">
+              <button onClick={refreshApp} aria-label="Refresh" className="pill w-11 px-0">
+                <span className={`flex ${refreshing ? "animate-spin" : ""}`}><Icon name="refresh" size={20} /></span>
+              </button>
+            </Tooltip>
           </div>
         </header>
         {thread && (
           <div className="chat-col-edge mx-[18px] -mt-2 mb-1 flex items-center gap-2 px-3 py-2 rounded-tile glass">
             <button onClick={() => setThread(null)} className="text-small font-semibold text-ember-text shrink-0">{pick ? "‹ Current chat" : "‹ Today"}</button>
-            <button onClick={() => { const t = prompt("Name this thread", thread.title); if (t !== null) void postJSON(`/api/threads/${thread.id}/rename`, { title: t }).then(() => setThread({ ...thread, title: t.trim() || thread.title })); }}
-              className="flex-1 min-w-0 text-left text-ui font-semibold truncate" title="Rename">{thread.title}</button>
-            <button aria-label={thread.pinned ? "Unpin" : "Pin"} onClick={() => { const p = !thread.pinned; setThread({ ...thread, pinned: p }); void postJSON(`/api/threads/${thread.id}/pin`, { pinned: p }); }}
-              className={`w-8 h-8 grid place-items-center shrink-0 ${thread.pinned ? "text-gold" : "text-dim"}`}><Star on={thread.pinned} /></button>
+            <Tooltip label="Rename">
+              <button onClick={() => { const t = prompt("Name this thread", thread.title); if (t !== null) void postJSON(`/api/threads/${thread.id}/rename`, { title: t }).then(() => setThread({ ...thread, title: t.trim() || thread.title })); }}
+                className="flex-1 min-w-0 text-left text-ui font-semibold truncate">{thread.title}</button>
+            </Tooltip>
+            <IconButton icon="star" filled={thread.pinned} label={thread.pinned ? "Unpin" : "Pin"} size={20}
+              onClick={() => { const p = !thread.pinned; setThread({ ...thread, pinned: p }); void postJSON(`/api/threads/${thread.id}/pin`, { pinned: p }); }}
+              className={`w-8 h-8 grid place-items-center shrink-0 ${thread.pinned ? "text-gold" : "text-dim"}`} />
           </div>
         )}
         {!wide && <ThreadsSheet open={threadsOpen} current={thread?.id ?? null} pickThread={pickThread} onClose={() => setThreadsOpen(false)}
@@ -847,16 +853,18 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
                         {m.text && splitConnect(m.text).connect && <ConnectCard since={m.ts} />}
                         {m.error && (
                           <div className="flex items-center gap-3 bg-warn-tint rounded-tile px-3.5 py-2.5 text-small leading-[18px] text-ink-2">
-                            <span className="text-warn-ink"><Glyph name="x" size={16} /></span>
+                            <span className="text-warn-ink"><Icon name="x" size={16} /></span>
                             <span className="flex-1">{/network|fetch|connection|load failed/i.test(m.error) ? "Lost the connection." : `That didn't work: ${m.error}`}</span>
                             {m.asked && <button onClick={() => retry(m)} className="text-ember-text font-semibold min-h-8 px-1">Retry</button>}
                           </div>
                         )}
                         {m.text && !streaming && (
                           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.24 }} className="flex items-center gap-1 ml-1 text-muted">
-                            <button onClick={() => say(m)} aria-label={speakingId === m.id ? "Stop speaking" : "Read aloud"} className="hit w-[34px] h-[34px] rounded-full grid place-items-center active:bg-well">
-                              {speakingId === m.id ? <SpeakingBars /> : preparingId === m.id ? <span className="spinner" /> : <Glyph name="speaker" size={17} />}
-                            </button>
+                            <Tooltip label={speakingId === m.id ? "Stop speaking" : "Read aloud"}>
+                              <button onClick={() => say(m)} aria-label={speakingId === m.id ? "Stop speaking" : "Read aloud"} className="hit w-[34px] h-[34px] rounded-full grid place-items-center active:bg-well">
+                                {speakingId === m.id ? <SpeakingBars /> : preparingId === m.id ? <span className="spinner" /> : <Icon name="speaker" size={16} />}
+                              </button>
+                            </Tooltip>
                             <CopyButton text={m.text} />
                             <ShareWords text={m.text} title={name} bubbleId={String(m.id)} />
                             {m.usage && <span className="ml-1 text-caption text-dim">{replyLine(m.usage)}</span>}
@@ -877,7 +885,7 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
               <motion.button initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.8, opacity: 0 }} transition={{ duration: 0.16 }}
                 onClick={jumpToLatest} aria-label="Jump to latest"
                 className="pill absolute right-5 bottom-3 w-10 h-10 px-0">
-                <Icon d="M12 5v14M6 13l6 6 6-6" size={18} />
+                <Icon name="down" size={20} />
                 {unseen && <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-brand" />}
               </motion.button>
             )}
@@ -893,7 +901,7 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
                 <div key={p.id} className="relative">
                   <img src={p.url} alt="" className="w-14 h-14 object-cover rounded-control" />
                   <button type="button" onClick={() => setPending((x) => x.filter((y) => y.id !== p.id))} aria-label="Remove photo"
-                    className="hit absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-solid text-on-solid text-caption leading-none flex items-center justify-center">×</button>
+                    className="hit absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-solid text-on-solid text-caption leading-none flex items-center justify-center"><Icon name="x" size={12} /></button>
                 </div>
               ))}
               {uploading && <div className="w-14 h-14 rounded-control bg-well flex items-center justify-center"><span className="spinner" /></div>}
@@ -910,21 +918,24 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
               className={`flex-1 min-w-0 resize-none bg-transparent outline-none text-body leading-[22px] py-1.5 max-h-[114px] ${listening || transcribing || connecting ? "placeholder:text-ember-text" : "placeholder:text-muted"}`}
               autoComplete="off" />
             {input && !listening && !transcribing && !connecting && (
-              <button type="button" onClick={() => { setInput(""); field.current?.focus(); }} aria-label="Clear" className="shrink-0 w-9 h-9 rounded-full grid place-items-center text-muted active:bg-well">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-              </button>
+              <IconButton icon="x" label="Clear" size={16} onClick={() => { setInput(""); field.current?.focus(); }}
+                className="shrink-0 w-9 h-9 rounded-full grid place-items-center text-muted active:bg-well" />
             )}
-            <button type="button" onClick={() => void toggleMic()} disabled={transcribing || connecting} aria-label={listening ? "Finish dictation" : "Dictate"}
-              className={`shrink-0 w-9 h-9 rounded-full grid place-items-center ${listening ? "bg-solid text-on-solid" : "text-muted"}`}>
-              {transcribing || connecting ? <span className="spinner" /> : listening ? <span className="w-3.5 h-3.5 rounded-[3px] bg-current" /> : <Glyph name="mic" size={19} />}
-            </button>
+            <Tooltip label={listening ? "Finish dictation" : "Dictate"}>
+              <button type="button" onClick={() => void toggleMic()} disabled={transcribing || connecting} aria-label={listening ? "Finish dictation" : "Dictate"}
+                className={`shrink-0 w-9 h-9 rounded-full grid place-items-center ${listening ? "bg-solid text-on-solid" : "text-muted"}`}>
+                {transcribing || connecting ? <span className="spinner" /> : listening ? <span className="w-3.5 h-3.5 rounded-[3px] bg-current" /> : <Icon name="mic" size={20} />}
+              </button>
+            </Tooltip>
           </div>
           {micNote && <div role="status" className="text-small leading-[17px] text-warn mt-1">{micNote}</div>}
           <div className="flex items-center gap-2 mt-2">
             <div className="relative">
-              <button type="button" onClick={() => setPlusOpen((v) => !v)} aria-label="More options" aria-expanded={plusOpen} className="pill pill-flat w-[42px] h-[42px] px-0">
-                <motion.span animate={{ rotate: plusOpen ? 45 : 0 }} transition={{ duration: 0.16 }} className="flex"><Glyph name="plus" /></motion.span>
-              </button>
+              <Tooltip label="More options">
+                <button type="button" onClick={() => setPlusOpen((v) => !v)} aria-label="More options" aria-expanded={plusOpen} className="pill pill-flat w-[42px] h-[42px] px-0">
+                  <motion.span animate={{ rotate: plusOpen ? 45 : 0 }} transition={{ duration: 0.16 }} className="flex"><Icon name="plus" /></motion.span>
+                </button>
+              </Tooltip>
               <AnimatePresence>
                 {plusOpen && (
                   <>
@@ -949,23 +960,27 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
             <span className="flex-1" />
             {/* Talk (a live voice conversation) is held back for now: the server never grants "talk", so this stays hidden. */}
             {showsTalkHere(caps) && (  /* Talk on this Mac, with whoever is picked */
-              <button type="button" onClick={() => { stopSpeaking(); setTalkAudio(openTalkAudio()); }} aria-label={`Talk with ${name}`} className="pill pill-flat h-[42px]"><Glyph name="wave" size={18} /> Talk</button>
+              <button type="button" onClick={() => { stopSpeaking(); setTalkAudio(openTalkAudio()); }} aria-label={`Talk with ${name}`} className="pill pill-flat h-[42px]"><Icon name="wave" size={20} /> Talk</button>
             )}
             {has(caps, "talk") && pick === "" && (  /* Talk is everyday Odie's in this build */
-              <button type="button" onClick={() => { stopSpeaking(); setTalking(true); }} aria-label={`Talk with ${name}`} className="pill pill-flat h-[42px]"><Glyph name="wave" size={18} /> Speak</button>
+              <button type="button" onClick={() => { stopSpeaking(); setTalking(true); }} aria-label={`Talk with ${name}`} className="pill pill-flat h-[42px]"><Icon name="wave" size={20} /> Speak</button>
             )}
             {busy ? (
               // While Odie works, the send button is Stop: the turn ends at its next safe step.
-              <button type="button" onClick={() => { setStopping(true); void postJSON("/api/chat/stop", thread ? { session_id: thread.id } : {}).catch(() => {}); }}
-                disabled={stopping} aria-label="Stop"
-                className="shrink-0 w-[42px] h-[42px] rounded-full grid place-items-center bg-solid text-on-solid disabled:opacity-50 transition-opacity">
-                <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor" /></svg>
-              </button>
+              <Tooltip label="Stop">
+                <button type="button" onClick={() => { setStopping(true); void postJSON("/api/chat/stop", thread ? { session_id: thread.id } : {}).catch(() => {}); }}
+                  disabled={stopping} aria-label="Stop"
+                  className="shrink-0 w-[42px] h-[42px] rounded-full grid place-items-center bg-solid text-on-solid disabled:opacity-50 transition-opacity">
+                  <Icon name="stop" size={12} filled />
+                </button>
+              </Tooltip>
             ) : (
-              <button type="submit" disabled={!hasDraft} aria-label="Send"
-                className="shrink-0 w-[42px] h-[42px] rounded-full grid place-items-center text-white bg-iris shadow-[0_10px_20px_-8px_#8a7dff] disabled:opacity-35 disabled:shadow-none transition-opacity">
-                <Glyph name="up" size={20} stroke={2.4} />
-              </button>
+              <Tooltip label="Send">
+                <button type="submit" disabled={!hasDraft} aria-label="Send"
+                  className="shrink-0 w-[42px] h-[42px] rounded-full grid place-items-center text-white bg-iris shadow-[0_10px_20px_-8px_#8a7dff] disabled:opacity-35 disabled:shadow-none transition-opacity">
+                  <Icon name="up" size={20} />
+                </button>
+              </Tooltip>
             )}
           </div>
         </form>
