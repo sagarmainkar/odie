@@ -6,7 +6,7 @@ import { Tile } from "./Tile";
 
 // The card sits where the composer sits: mx-3 at phone width, and on a desktop the composer's centred column
 // (styles.css gives .chat-aside the same margins as .chat-composer), so it never spans wider than the composer.
-export const ASK_CARD_CLASS = "chat-aside glass rounded-tile mx-3 mb-2 px-3.5 py-3 flex items-start gap-3 rise";
+export const ASK_CARD_CLASS = "chat-aside surface rounded-tile mx-3 mb-2 px-3.5 py-3 flex items-start gap-3 rise";
 
 
 /** Under the composer: the one ask for where the user is, shown until answered; afterwards a silent refresh on each open. */

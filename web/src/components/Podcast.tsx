@@ -28,7 +28,7 @@ function PodcastCard({ m }: { m: Media }) {
   const who = live ? speakingAt(m, p.time) : -1;
   const words = playerWords(m);
   return (
-    <div className="glass rounded-card p-4 w-full max-w-[420px] flex flex-col gap-3" data-media={m.kind} data-ready={p.ready ? "1" : "0"}>
+    <div className="surface rounded-card p-4 w-full max-w-[420px] flex flex-col gap-3" data-media={m.kind} data-ready={p.ready ? "1" : "0"}>
       <div className="flex items-center gap-3">
         <div className="flex -space-x-2 shrink-0">
           {hosts.map((h, i) => (
@@ -65,7 +65,7 @@ function StoryCard({ m }: { m: Media }) {
   const live = p.playing || p.time > 0;
   const words = playerWords(m);
   return (
-    <div className="glass rounded-card p-4 w-full max-w-[420px] flex flex-col gap-3" data-media={m.kind} data-ready={p.ready ? "1" : "0"}>
+    <div className="surface rounded-card p-4 w-full max-w-[420px] flex flex-col gap-3" data-media={m.kind} data-ready={p.ready ? "1" : "0"}>
       <div className="flex items-start gap-3">
         <div className="flex-1 min-w-0">
           <div className="text-tiny uppercase tracking-[0.08em] font-bold text-muted">{words.label}</div>

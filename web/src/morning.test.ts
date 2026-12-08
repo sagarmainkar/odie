@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accentParts, isDayStartChat, isTodaysHello, keepAsking, MORNING_ASK_FOR_MS, shouldShowJumpButton, shouldShowMorning, weatherTitle, type ChatOnScreen } from "./morning";
+import { accentParts, bigFaceShowing, isDayStartChat, isTodaysHello, keepAsking, MORNING_ASK_FOR_MS, shouldShowJumpButton, shouldShowMorning, weatherTitle, type ChatOnScreen } from "./morning";
 
 describe("the greeting's accent word", () => {
   it("splits the greeting around the word, for the serif italic", () => {
@@ -82,5 +82,13 @@ describe("the jump-to-latest button over the morning card", () => {
   it("stays hidden whenever the user is already at the latest", () => {
     expect(shouldShowJumpButton(true, false, 5)).toBe(false);
     expect(shouldShowJumpButton(true, true, 3)).toBe(false);
+  });
+});
+
+describe("the empty chat's big face", () => {
+  it("greets an empty chat, unless the morning hello stands in; never once there are messages", () => {
+    expect(bigFaceShowing(0, false)).toBe(true);
+    expect(bigFaceShowing(0, true)).toBe(false);
+    expect(bigFaceShowing(3, false)).toBe(false);
   });
 });

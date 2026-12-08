@@ -3,6 +3,7 @@ import { Icon } from "../components/Icon";
 import { PrivateReply } from "../privateReply";
 import { ChatActions } from "./ChatActions";
 import type { Day, Step, Stop, TileItem } from "./parse";
+import { dayChip, hasTimeColumn } from "./timelineLook";
 import { wideColumns } from "./wideColumns";
 
 // Washes for tiles without a photo: the evening sky, tile by tile.
@@ -102,7 +103,7 @@ export function Progress({ title, value, goal, unit, steps }: { title: string; v
 export function Streak({ count, label, unit, days }: { count: number; label: string; unit: string; days: Day[] }) {
   const one = count === 1 && unit.endsWith("s") ? unit.slice(0, -1) : unit;
   return (
-    <div className="glass glass-solid rounded-card my-2 overflow-hidden">
+    <div className="surface rounded-card my-2 overflow-hidden">
       <div className="flex items-center px-4 pt-3.5 pb-3">
         <div>
           <div className="text-caption font-semibold tracking-[.06em] uppercase text-ember-text">{label}</div>
@@ -132,32 +133,47 @@ export function Streak({ count, label, unit, days }: { count: number; label: str
   );
 }
 
-/** A plan, day by day: times down the side, each stop with its place and a note. */
+/** A plan, day by day, on a soft surface: each day a dark chip with its words beside it; under it the stops, with the
+ * time on the left in even digits, the stop's icon in a tinted circle on a thin rail that links one stop to the next,
+ * then its title, its place under a pin and its note on a line of its own. */
 export function Timeline({ title, groups }: { title?: string; groups: { label: string; items: Stop[] }[] }) {
+  const timed = hasTimeColumn(groups);
+  const columns = timed ? "grid-cols-[44px_28px_minmax(0,1fr)]" : "grid-cols-[28px_minmax(0,1fr)]";
   return (
-    <div className="glass glass-solid rounded-card px-4 py-3.5 my-2 flex flex-col gap-3">
-      {title && <b className="text-title font-bold tracking-[-0.01em]">{title}</b>}
-      {groups.map((g, gi) => (
-        <div key={gi} className="flex flex-col">
-          {g.label && <span className="chip chip-soft self-start mb-2">{g.label}</span>}
-          {g.items.map((s, k) => (
-            <div key={k} className="grid grid-cols-[46px_22px_1fr] gap-x-1.5">
-              <span className="text-small font-semibold tabular-nums text-muted pt-[3px] text-right">{s.time ?? ""}</span>
-              <span className="flex flex-col items-center">
-                <span className="w-[22px] h-[22px] rounded-full grid place-items-center bg-ember-tint text-ember-text shrink-0">
-                  {s.icon ? <Icon name={s.icon} size={12} /> : <span className="w-1.5 h-1.5 rounded-full bg-brand" />}
-                </span>
-                {k < g.items.length - 1 && <span className="w-px flex-1 bg-line-2 my-1" />}
-              </span>
-              <div className={`min-w-0 ${k < g.items.length - 1 ? "pb-3" : ""}`}>
-                <div className="text-body leading-[21px] font-semibold">{s.title}</div>
-                {s.place && <div className="flex items-center gap-1 text-small text-muted mt-0.5"><Icon name="pin" size={12} />{s.place}</div>}
-                {s.note && <div className="text-small leading-[18px] text-ink-2 mt-1">{s.note}</div>}
+    <div className="surface rounded-card px-4 pt-4 pb-1 my-2 flex flex-col gap-1" data-block="timeline">
+      {title && <b className="text-title leading-[23px] font-bold tracking-[-0.01em] mb-2">{title}</b>}
+      {groups.map((g, gi) => {
+        const day = dayChip(g.label);
+        return (
+          <div key={gi} className="flex flex-col" data-day>
+            {(day.chip || day.beside) && (
+              <div className="flex items-center gap-2.5 mt-1 mb-3 min-w-0">
+                {day.chip && <span className="shrink-0 rounded-inner bg-solid text-on-solid px-2.5 py-[3px] text-small leading-[18px] font-semibold">{day.chip}</span>}
+                {day.beside && <span className="min-w-0 text-small leading-[18px] text-muted">{day.beside}</span>}
               </div>
-            </div>
-          ))}
-        </div>
-      ))}
+            )}
+            {g.items.map((s, k) => {
+              const last = k === g.items.length - 1;
+              return (
+                <div key={k} className={`grid ${columns} gap-x-2.5`} data-stop>
+                  {timed && <span className="text-small leading-[18px] font-semibold tabular-nums text-muted pt-[5px]">{s.time ?? ""}</span>}
+                  <span className="flex flex-col items-center" aria-hidden="true">
+                    <span className="size-7 shrink-0 rounded-full grid place-items-center bg-ember-tint text-ember-text">
+                      {s.icon ? <Icon name={s.icon} size={16} /> : <span className="size-1.5 rounded-full bg-current" />}
+                    </span>
+                    {!last && <span className="w-px flex-1 mt-1 bg-line-2" data-rail />}
+                  </span>
+                  <div className="min-w-0 pt-[3px] pb-4">
+                    <div className="text-body leading-[21px] font-bold">{s.title}</div>
+                    {s.place && <div className="flex items-center gap-1 text-small leading-[18px] text-muted mt-0.5"><Icon name="pin" size={12} />{s.place}</div>}
+                    {s.note && <div className="text-ui leading-[20px] text-ink-2 mt-0.5">{s.note}</div>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
     </div>
   );
 }

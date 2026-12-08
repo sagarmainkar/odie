@@ -24,7 +24,7 @@ export function Table({ columns, rows, highlight, caption }: Props) {
   const change = columns.map((_, c) => isChangeColumn(rows, c));
   const largest = columns.map((_, c) => largestChange(rows, c));
   const withBars = rows.length >= MINI_BARS_FROM;
-  const frame = inCard ? "my-2" : "glass glass-solid rounded-tile my-2 overflow-hidden";
+  const frame = inCard ? "my-2" : "surface rounded-tile my-2 overflow-hidden";
 
   return (
     <div className={frame}>

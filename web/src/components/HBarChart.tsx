@@ -66,7 +66,7 @@ export function HBarChart({ spec }: { spec: ChartSpec }) {
   const rowEvents = (i: number) => ({ onPointerEnter: () => pick(i), onPointerDown: () => pick(i) });
   const trackHeight = single ? "h-3.5" : "h-3";
   return (
-    <figure className="chart glass glass-solid rounded-card px-4 pt-4 pb-3 my-2">
+    <figure className="chart surface rounded-card px-4 pt-4 pb-3 my-2">
       <figcaption className="text-small font-semibold text-muted truncate">{spec.title ?? spec.series[0].name ?? "Chart"}</figcaption>
       {!single && <ChartLegend series={spec.series} />}
       <div ref={box} className="relative mt-2.5 mb-1">

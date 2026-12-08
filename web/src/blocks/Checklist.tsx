@@ -14,7 +14,7 @@ export function Checklist({ title, numbered, items, ticked, path }: Props) {
   const [ticks, tap] = useSavedTicks(path, ticked, items.length);
   const done = ticks.length;
   const allDone = done === items.length;
-  const frame = inCard ? "my-2" : "glass glass-solid rounded-tile px-4 py-3 my-2";
+  const frame = inCard ? "my-2" : "surface rounded-tile px-4 py-3 my-2";
 
   return (
     <div className={frame}>
