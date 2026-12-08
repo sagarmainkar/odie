@@ -5,7 +5,7 @@ import { usePersona } from "../persona";
 import { setTalking } from "../playing";
 import { Gatherer } from "../talk/gather";
 import { Hearing } from "../talk/hearing";
-import { TalkSentences, toneOf } from "../talk/sentences";
+import { TalkSentences } from "../talk/sentences";
 import { canInterrupt, faceFor, type TalkPhase } from "../talk/phase";
 import { TalkSpeaker } from "../talk/speaker";
 import { Avatar } from "./Avatar";
@@ -123,9 +123,8 @@ export function LocalTalk({ audio, onClose, send, replyId, replyText, busy }: Pr
     const now = turn.current;
     if (!now || now.hushed || now.done) return;
     if (replyId === null || replyId === now.after) return;  // still the reply before this question
-    const tone = toneOf(replyText);
     const fresh = busy ? now.sentences.feed(replyText) : now.sentences.finish(replyText);
-    for (const sentence of fresh) speaker.current?.say(sentence, tone);
+    for (const line of fresh) speaker.current?.say(line);  // each with the tone and pace in force where it is written
     if (busy) return;
     now.done = true;
     void speaker.current?.whenQuiet().then(() => {

@@ -1738,7 +1738,8 @@ class VoiceIn(BaseModel):
 
 class TtsIn(BaseModel):
     text: str
-    tone: str | None = Field(None, max_length=40)  # the reply's tone, sent with each sentence of it (the Mac's Talk)
+    tone: str | None = Field(None, max_length=40)  # the tone in force at this sentence of a reply (Talk sends it)
+    pace: str | None = Field(None, max_length=20)  # the pace in force there: slow, normal or fast (Talk sends it)
 
 
 class AskIn(BaseModel):
@@ -1983,7 +1984,7 @@ async def tts_route(body: TtsIn, request: Request):
     if not voice.voice_libra.hidden(text):
         raise HTTPException(400, "nothing to say")
     try:
-        audio, media = await voice.speak(request.app.state.store, text, tone=body.tone)
+        audio, media = await voice.speak(request.app.state.store, text, tone=body.tone, pace=body.pace)
     except voice.VoiceUnavailable as e:
         raise HTTPException(503, str(e))
     except httpx.HTTPError as e:
