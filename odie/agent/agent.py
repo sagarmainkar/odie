@@ -56,6 +56,18 @@ def signin_tools(store: Store) -> list:
     return tools
 
 
+def block_tools() -> list:
+    """block_guide, in the menu guide only (odie.blocks.GUIDE): there the system prompt carries the blocks' menu and
+    the model asks block_guide for the fields of the ones it draws. In the full guide the whole catalogue is in the
+    prompt, so there is nothing to ask and the tool isn't offered.
+      GUIDE "menu" (the default) -> [block_guide];  GUIDE "full" (ODIE_BLOCK_GUIDE=full) -> []"""
+    from odie import blocks
+    from odie.agent.tools.blocks import make_block_tools
+    if blocks.GUIDE != "menu":
+        return []
+    return make_block_tools()
+
+
 def memory_file() -> MemoryFile:
     s = config.settings
     return MemoryFile(s.memory_file, s.data_dir / "memory.lock", "odie")
@@ -104,7 +116,7 @@ def build_agent(store: Store, instruction: str | Callable | None = None,
     core = [*make_memory_tools(memory, on_memory_change, memory_for), make_recall_tool(store, memory, memory_for), make_shell_tool(store=store),
             *make_web_tools(store=store, browser_for=shared if browser else None),
             *make_local_tools(store, config.settings.timezone, source_done=source_done), *make_watch_item_tools(store),
-            *make_media_tools(store), *make_file_tools(),
+            *make_media_tools(store), *make_file_tools(), *block_tools(),
             *(make_browser_tools(store) if browser else []), *make_worker_tools(store)]
     from odie import addons
     taken = {t.name for t in core} | CORE_NAMES

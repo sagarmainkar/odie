@@ -18,6 +18,7 @@ const TOOL_LABEL: Record<string, [string, string]> = {
   speak: ["Recording", "Recorded"], browser_open: ["Opening the page", "Opened a page"], browser_click: ["Clicking", "Clicked"],
   browser_type: ["Typing", "Typed"], browser_scroll: ["Scrolling", "Scrolled"], browser_sign_in: ["Asking you to sign in", "Asked you to sign in"], find_images: ["Finding photos", "Found photos"], find_clips: ["Finding clips", "Found clips"],
   make_file: ["Making the file", "Made a file"], attach_file: ["Attaching", "Attached a file"],
+  block_guide: ["Checking how to draw", "Checked how to draw"],
   make_slides: ["Making the slides", "Made the slides"], make_document: ["Writing the document", "Wrote the document"],
   load_skill: ["Loading a skill", "Loaded a skill"], unload_skill: ["Putting a skill away", "Put a skill away"],
   odie_features: ["Checking what I can do", "Checked what I can do"], related_notes: ["Finding related notes", "Found related notes"],

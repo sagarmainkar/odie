@@ -57,12 +57,16 @@ def test_images_rule_puts_the_fence_on_lines_of_its_own():
         assert "block: {" not in line
 
 
-def test_money_what_ifs_go_to_the_calculator():
+def test_money_what_ifs_go_to_the_calculator(monkeypatch):
     """Gemma did a home-loan EMI sum itself, got it wrong, and never loaded the visuals skill (11 Oct 2026). The
-    calculator is now in the system prompt itself (odie.blocks.visuals_prompt)."""
+    calculator is now in the system prompt itself (odie.blocks.visuals_prompt): in the menu, with block_guide for its
+    fields (the default since 8 Dec 2026), or in full (ODIE_BLOCK_GUIDE=full)."""
+    from odie import blocks
     text = rules_text(Who(), gated=True)
     assert "EMI, loan, SIP or budget what-ifs" in text
     assert "What-ifs go in the calculator: the phone works the numbers out exactly, so don't do the sums yourself." in text
+    assert "- calculator: sliders with live results (EMI, loan, SIP" in build_static_prompt(NOW, None, "", who=Who())
+    monkeypatch.setattr(blocks, "GUIDE", "full")
     assert "### calculator" in build_static_prompt(NOW, None, "", who=Who())
 
 

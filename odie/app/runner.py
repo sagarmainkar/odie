@@ -359,8 +359,21 @@ def claimed_but_not_done(text: str, called: set[str]) -> str | None:
     return None
 _ANNOUNCE = re.compile(r"^(here(?:'s| is| are| it is)|below is|i've drawn|drawn below)\b[^:]*:?\s*$", re.I)
 _CONTENT = re.compile(r"^\s*([-*•]|\d+[.)]|\|)", re.M)
+# One text per block guide (odie.blocks.GUIDE), each fixed, like the visual nudge.
 PROMISE_TEXT = ("Your reply announces the answer but doesn't include it. Send it now: drawn with blocks "
-                "(an ```odie-blocks fence: a timeline, a table, tiles or a chart), with a line or two of text.")
+                "(block_guide for a timeline, a table, tiles or a chart, then an ```odie-blocks fence), with a line or "
+                "two of text.")
+PROMISE_TEXT_FULL = ("Your reply announces the answer but doesn't include it. Send it now: drawn with blocks "
+                     "(an ```odie-blocks fence: a timeline, a table, tiles or a chart), with a line or two of text.")
+
+
+def promise_text() -> str:
+    """The follow-up for a reply that only announced its answer, for the block guide in use: GUIDE "menu" ->
+    PROMISE_TEXT (block_guide, then the fence);  GUIDE "full" -> PROMISE_TEXT_FULL (the fence alone)."""
+    from odie import blocks
+    if blocks.GUIDE == "menu":
+        return PROMISE_TEXT
+    return PROMISE_TEXT_FULL
 
 
 def promised_but_empty(reply: str, called: set[str]) -> bool:
@@ -818,7 +831,7 @@ class OdieRunner:
         if not visual_nudge.looks_visual(text, previous):
             return ""
         self.store.audit("agent", "visual_nudge", result_summary=text[:200], session_id=session_id)
-        return "\n" + visual_nudge.NUDGE
+        return "\n" + visual_nudge.nudge_line()
 
     async def _last_reply(self, session_id: str) -> str:
         """Odie's whole reply to the user's last message in this session ("" when there's none yet)."""
@@ -1268,7 +1281,7 @@ class OdieRunner:
                 if not missing and attempt == 0 and promised_but_empty("".join(final[text_before:]), called):
                     # "Here's the full plan" and nothing after it: ask once, out of the user's sight, for the plan itself.
                     self.store.audit("agent", "announced_not_sent", session_id=session_id)
-                    message = types.Content(role="user", parts=[types.Part(text=CHECK_PREFIX + PROMISE_TEXT)])
+                    message = types.Content(role="user", parts=[types.Part(text=CHECK_PREFIX + promise_text())])
                     continue
                 if not missing:
                     break

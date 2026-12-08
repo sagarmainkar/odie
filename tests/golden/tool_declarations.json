@@ -22,6 +22,26 @@
     }
   },
   {
+    "description": "The fields and an example for each visual block you are about to draw. Pick the blocks from the menu in\nyour instructions and call this once with their names, e.g. [\"timeline\", \"callout\"]; then write the blocks in\nyour reply in an ```odie-blocks fence, exactly as the examples show.",
+    "name": "block_guide",
+    "parameters_json_schema": {
+      "properties": {
+        "blocks": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Blocks",
+          "type": "array"
+        }
+      },
+      "required": [
+        "blocks"
+      ],
+      "title": "block_guideParams",
+      "type": "object"
+    }
+  },
+  {
     "description": "Check quarterly results you read from a web page (any company outside the US) and get a ready-made\n```odie-blocks board to paste unchanged. Numbers exactly as the page shows them, in its unit.\nquarters: 5 labels oldest first, like \"Jun 2025\" (the latest 4 plus the one a year before the latest).\ncurrency: a symbol, e.g. ₹ or €. scale: the page's unit, \"Cr\", \"M\" or \"B\". Every list has one value per quarter.\nexpenses/interest/operating_profit: as the table names them (a bank's Financing Profit is operating_profit).\nsource_url: the page you read. filings_url: the exchange filings page if the page links one.\nIf a check fails it says which; re-read the table and call again.",
     "name": "build_report",
     "parameters_json_schema": {

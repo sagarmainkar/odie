@@ -24,15 +24,17 @@ def test_catalog_text_is_readable_for_a_model():
     assert "{round(emi(p, r, n)" in t  # shared values are explained
 
 
-def test_the_catalogue_stays_within_its_token_budget():
+def test_the_catalogue_stays_within_its_token_budget(monkeypatch):
     """The spec allowed the visuals skill about 3,200 tokens; ~4 chars a token. Raised to 3,300 with the calculator,
     and to 3,600 with flip and heatmap (13 Oct 2026), to 3,750 with the svg drawing (14 Oct 2026), and to 4,000 with the
     form (26 Oct 2026; the owner's call: the system prompt is cached by the providers, so the extra cost is small).
     To 4,060 with the design pass (3 Nov 2026): a kpis trend, a line's tone and figure, and how to lay out a comparison
     (hbar's own line went, as bars now lie down by themselves). Since 12 Oct 2026 it's in the system prompt on every
-    request (read once, then from the provider's cache)."""
-    from odie.blocks import visuals_prompt
-    assert len(visuals_prompt()) / 4 <= 4060
+    request (read once, then from the provider's cache); since 8 Dec 2026 only in the full guide
+    (ODIE_BLOCK_GUIDE=full); the menu guide's short menu is held to its own budget in tests/test_block_guide.py."""
+    from odie import blocks
+    monkeypatch.setattr(blocks, "GUIDE", "full")
+    assert len(blocks.visuals_prompt()) / 4 <= 4060
 
 
 def test_the_form_tells_the_model_when_to_use_it_and_how_answers_come_back():
@@ -62,20 +64,26 @@ async def test_catalog_route(client):
     assert r.status_code == 200 and "tiles" in {b["kind"] for b in r.json()["blocks"]}
 
 
-def test_the_catalogue_is_in_the_system_prompt_not_a_skill(isolated_settings, tmp_path):
+def test_the_catalogue_is_in_the_system_prompt_not_a_skill(isolated_settings, tmp_path, monkeypatch):
     """The blocks are in the system prompt, the same on every request, and there's no visuals skill to load mid-turn
-    (loading it changed what the model had already read, so every provider's prompt cache broke)."""
+    (loading it changed what the model had already read, so every provider's prompt cache broke). The menu guide (the
+    default) carries the menu there; the full guide, the whole catalogue."""
     from datetime import datetime
     from zoneinfo import ZoneInfo
 
+    from odie import blocks
     from odie.agent.prompt import Who, build_static_prompt
-    from odie.blocks import catalog_text
+    from odie.blocks import catalog_text, menu
     from odie.skills.registry import discover
     from odie.store.db import Store
     now = datetime(2026, 10, 12, 8, 0, tzinfo=ZoneInfo("Asia/Kolkata"))
     prompt = build_static_prompt(now, None, "", who=Who())
+    assert menu() in prompt
+    assert prompt.index(menu()) < prompt.index("Today is")  # the part that never changes comes first
+    monkeypatch.setattr(blocks, "GUIDE", "full")
+    prompt = build_static_prompt(now, None, "", who=Who())
     assert catalog_text() in prompt
-    assert prompt.index(catalog_text()) < prompt.index("Today is")  # the part that never changes comes first
+    assert prompt.index(catalog_text()) < prompt.index("Today is")
     store = Store(tmp_path / "a.db")
     store.init_schema()
     assert "visuals" not in {e.name for e in discover(store)}

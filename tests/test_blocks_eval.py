@@ -71,9 +71,22 @@ def _run(model: str, date: str, verdict: str = "pass") -> dict:
 def test_grid_markdown_has_a_column_per_model():
     grid = be.grid_markdown([_run("glm", "2026-10-11"), _run("kimi", "2026-10-11", "fail")])
     lines = grid.splitlines()
-    assert lines[0] == "| Question | `ollama/glm` | `ollama/kimi` |"
+    assert lines[0] == "| Question | `ollama/glm · full` | `ollama/kimi · full` |"  # saved before the menu: full
     assert lines[2] == "| 3 phones (table) | ✓ | ✗ no blocks fence |"
     assert "1 ✓ · 0 ~ · 0 ✗ of 1" in grid
+
+
+def test_a_run_says_which_block_guide_it_had_and_the_two_sit_side_by_side(tmp_path):
+    """A menu run and a full run of the same model on the same day keep their own files and their own columns."""
+    menu_run = {**_run("glm", "2026-12-08"), "guide": "menu"}
+    full_run = {**_run("glm", "2026-12-08", "fail"), "guide": "full"}
+    assert be.run_label(menu_run) == "ollama/glm · menu" and be.run_label(full_run) == "ollama/glm · full"
+    assert be.run_stem("2026-12-08", "ollama", "glm", "menu") == "2026-12-08-ollama-glm-menu"
+    assert be.run_stem("2026-12-08", "ollama", "glm", "full") == "2026-12-08-ollama-glm"
+    (tmp_path / "2026-12-08-ollama-glm.json").write_text(json.dumps(full_run))
+    (tmp_path / "2026-12-08-ollama-glm-menu.json").write_text(json.dumps(menu_run))
+    header = be.grid_markdown(be.latest_runs(tmp_path)).splitlines()[0]
+    assert "`ollama/glm · full`" in header and "`ollama/glm · menu`" in header
 
 
 def test_latest_runs_keeps_the_newest_file_per_model(tmp_path):

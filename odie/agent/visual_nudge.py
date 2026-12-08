@@ -1,10 +1,10 @@
 """A one-line reminder to draw, on messages that look like they read better drawn (2026-10-12).
 
-Why: the visual blocks catalogue sits in the system prompt (odie.blocks.visuals_prompt), thousands of tokens before the
+Why: the visual blocks sit in the system prompt (odie.blocks.visuals_prompt), hundreds to thousands of tokens before the
 question. Local Gemma, with that long a prompt, answered a three-phone comparison with a Markdown table and wrote a
 packing list in a fence and a tag of its own (chat of 12 Oct). A short line right after the question points it back.
 
-How: the runner adds NUDGE at the very end of the user's message, after the "[context: …]" note, on turns where
+How: the runner adds nudge_line() at the very end of the user's message, after the "[context: …]" note, on turns where
 looks_visual says yes. It's saved with the message and goes to the model as sent in later turns, like the note, so
 every request still starts with the one before. The chat's history hides it with the note (runner.strip_trailer).
 """
@@ -12,7 +12,21 @@ from __future__ import annotations
 
 import re
 
-NUDGE = "[If this reads better drawn, draw it with the Visual blocks: an ```odie-blocks fence, as in your instructions.]"
+# One line per block guide (odie.blocks.GUIDE), each a fixed text: the nudge is saved with the message and replayed
+# in later turns, so it must not change from one request to the next.
+NUDGE = ("[If this reads better drawn, draw it: pick Visual blocks from the menu, call block_guide with their names, "
+         "then write them in an ```odie-blocks fence.]")
+NUDGE_FULL = ("[If this reads better drawn, draw it with the Visual blocks: an ```odie-blocks fence, as in your "
+              "instructions.]")
+
+
+def nudge_line() -> str:
+    """The nudge for the block guide in use: the menu's points at block_guide, the full catalogue's at the
+    instructions. GUIDE "menu" -> NUDGE;  GUIDE "full" -> NUDGE_FULL."""
+    from odie import blocks
+    if blocks.GUIDE == "menu":
+        return NUDGE
+    return NUDGE_FULL
 
 # Questions that read better drawn, in the words people ask them: comparisons, top-N and best-X picks, plans and
 # itineraries, packing and to-do lists, steps and how-tos (renewing or applying for something), loan and money
