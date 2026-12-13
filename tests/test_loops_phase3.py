@@ -129,7 +129,7 @@ def test_every_ready_loop_is_one_card_with_why_and_the_three_buttons(store):
     card = got[0]
     assert card["why"] == "asks for the deck by Friday" and card["pile"] == "personal" and card["icon"] == "heart"
     assert card["main"] == {"label": "Show the draft", "action": "chat", "value": f"Show the draft for loop #{lid}"}
-    assert card["other"]["action"] == "loop_done" and card["later"] == {"label": "Later", "action": "later",
+    assert card["other"]["action"] == "loop_done" and card["later"] == {"label": "Tomorrow", "action": "later",
                                                                          "value": f"loop:{lid}"}
     assert card["evidence"][0]["fact"] == "Send the deck by Friday" and card["evidence"][0]["id"]
     assert card["more"][0] == {"label": "Split", "action": "split", "value": lid}  # then Less like this, Forget this
