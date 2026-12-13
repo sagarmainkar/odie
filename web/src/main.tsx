@@ -15,6 +15,8 @@ import "@fontsource-variable/newsreader/wght-italic.css";
 import "./styles.css";
 import "./face.css";
 import "./edge-glow.css";
+import "./sky.css";
+import "./marks.css";
 import { initLook, startLookClock } from "./theme";
 import { markHomeScreen } from "./install";
 import { PRIVATE_EVENT, watchPrivate } from "./devices";

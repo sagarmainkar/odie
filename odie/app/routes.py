@@ -1152,6 +1152,14 @@ async def location_get(request: Request) -> dict[str, Any]:
     return location.view(location.get(request.app.state.store))
 
 
+@router.get("/sky")
+async def sky_get(request: Request) -> dict[str, Any]:
+    """Pulse's sky (odie.sky): sunrise, sunset, the temperature and the sky in words at the saved location, or
+    {"known": false}. Never the coordinates."""
+    from odie import sky
+    return await sky.sky_now(request.app.state.store)
+
+
 @router.post("/location")
 async def location_post(body: LocationIn, request: Request) -> dict[str, Any]:
     """A device says where the user is. The place name is the device's own when it sent one, else looked up

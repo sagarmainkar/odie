@@ -1,0 +1,13 @@
+/* A quiet mark for every chat (Crisp only; marks.ts). In the chat lists a small grey tile holds the chat's line icon;
+   an open chat starts with a thin band in the same grey: its title, its mark, and hairlines fading toward the title. */
+.chat-mark { display: grid; place-items: center; flex: none; background: var(--t-well); color: var(--t-ink-2); }
+.chat-mark-sheet { width: 44px; height: 44px; border-radius: 13px; }
+.crisp-sidebar .side-tile.chat-mark { border-radius: 12px; background: var(--t-well); box-shadow: none; }
+
+.chat-band { position: relative; flex: none; height: 100px; margin: 4px 0 16px; border-radius: var(--radius-card); overflow: hidden;
+  background: var(--t-well); color: var(--t-ink-2); }
+.chat-band > svg { position: absolute; inset: 0; }
+.chat-band-lines { fill: none; stroke: currentColor; stroke-width: 1; opacity: .3; }
+.chat-band-mark { position: absolute; right: 30px; top: 30px; display: flex; }
+.chat-band-title { position: absolute; left: 18px; right: 100px; bottom: 14px; color: var(--t-ink); font-size: 20px; line-height: 24px;
+  font-weight: 600; letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -7,6 +7,8 @@ import { groupThreads, sameAsTopRow, whenText, type Thread } from "../threads";
 import { usePick } from "../pick";
 import { onApple, shortcutText, showsThreadsPill } from "../threadsSidebar";
 import { Icon } from "./Icon";
+import { chatMark } from "../marks";
+import { useStyle } from "../theme";
 import { IconButton } from "./IconButton";
 import { ToBody } from "./ToBody";
 
@@ -56,6 +58,7 @@ function ThreadsPanel({ threads, current, pickThread, onOpen, actions }: { threa
     listed = listed.filter((t) => t.id !== shownAbove);
   }
   const groups = groupThreads(listed, today);
+  const marked = useStyle() === "crisp";  // Crisp gives each chat its mark (marks.ts)
   return (
     <>
       <div className="px-4 pb-3 flex items-center gap-2">
@@ -90,9 +93,12 @@ function ThreadsPanel({ threads, current, pickThread, onOpen, actions }: { threa
             <div className="section-label px-3 pb-1 text-small leading-5 font-bold text-muted">{g.label}</div>
             {g.items.map((t) => (
               <div key={t.id} className={`flex items-center gap-1 rounded-control ${current === t.id ? "bg-well" : ""}`}>
-                <button onClick={() => onOpen(t)} className="flex-1 min-w-0 text-left px-3 py-2.5">
-                  <span className="block text-body font-medium truncate">{t.title}</span>
-                  <span className="block text-small text-muted truncate">{t.snippet ? hideVoiceMarkup(t.snippet) : `${whenText(t, today)} · ${t.messages} messages`}</span>
+                <button onClick={() => onOpen(t)} className="flex-1 min-w-0 flex items-center gap-3 text-left px-3 py-2.5">
+                  {marked && <span className="chat-mark chat-mark-sheet"><Icon name={chatMark(t.title)} size={20} /></span>}
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-body font-medium truncate">{t.title}</span>
+                    <span className="block text-small text-muted truncate">{t.snippet ? hideVoiceMarkup(t.snippet) : `${whenText(t, today)} · ${t.messages} messages`}</span>
+                  </span>
                 </button>
                 <IconButton icon="star" filled={t.pinned} label={t.pinned ? "Unpin" : "Pin"} onClick={() => void pin(t)}
                   className={`w-10 h-10 grid place-items-center shrink-0 ${t.pinned ? "text-gold" : "text-dim"}`} />
