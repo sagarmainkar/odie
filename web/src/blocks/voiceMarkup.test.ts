@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { copyText } from "../copy";
 import { drawnText } from "./drawnText";
 import { couldBeMarker, hideVoiceMarkup } from "./voiceMarkup";
-import { speechOf, toneOf } from "../talk/sentences";
+import { linesIn, speechOf, toneOf } from "../talk/sentences";
+import { PACES, TAGS, TONES } from "./voiceMarkup";
 
 describe("hideVoiceMarkup", () => {
   it("takes out the tone marker and sound tags with the spaces before them", () => {
@@ -14,7 +15,7 @@ describe("hideVoiceMarkup", () => {
   it("takes a marker written with a space after its bracket out whole (seen live 8 Dec: every Talk reply began with <)", () => {
     expect(hideVoiceMarkup("< tone:warm> Understood. < laugh> No more.")).toBe(" Understood. No more.");
     expect(toneOf("< tone:warm> Understood.")).toBe("warm");
-    expect(speechOf("< tone:warm> Understood.")).toBe(" Understood.");
+    expect(linesIn(speechOf("< tone:warm> Understood.")).map((l) => [l.text, l.tone])).toEqual([["Understood.", "warm"]]);
     expect(hideVoiceMarkup("if a < b, tone it down")).toBe("if a < b, tone it down");
   });
 
@@ -72,7 +73,7 @@ describe("markers written with Cyrillic lookalike letters", () => {
 
   it("give their tone and leave Talk's words", () => {
     expect(toneOf(`${cyrillic}Ha.`)).toBe("warm");
-    expect(speechOf(`${cyrillic}Ha.`)).toBe("Ha.");
+    expect(linesIn(speechOf(`${cyrillic}Ha.`)).map((l) => l.text)).toEqual(["Ha."]);
   });
 
   it("leave Russian words alone", () => {
@@ -91,5 +92,51 @@ describe("markers with a colon or no opening bracket", () => {
   it("leave words that merely contain tone alone", () => {
     expect(hideVoiceMarkup("The baritone:calm> stays")).toBe("The baritone:calm> stays");
     expect(hideVoiceMarkup("Set the tone: calm and clear.")).toBe("Set the tone: calm and clear.");
+  });
+});
+
+describe("pace markers and the fuller set of sounds (8 Dec)", () => {
+  it("hides a pace marker, keeping the words either side apart", () => {
+    expect(hideVoiceMarkup("<tone:tender><pace:slow><sigh> I'm sorry. <pace:normal>Tea?")).toBe(" I'm sorry. Tea?");
+    expect(hideVoiceMarkup("Okay. <pace:slow>Breathe.")).toBe("Okay. Breathe.");
+    expect(hideVoiceMarkup("Hi <tone:sad> there")).toBe("Hi there");
+    expect(hideVoiceMarkup("lucky. <pace:normal><tone:excited>Oh, and")).toBe("lucky. Oh, and");
+    expect(hideVoiceMarkup("Ha! <giggle> <tone:sad>But")).toBe("Ha! But");
+    expect(drawnText("<tone:warm>Ha! <giggle> <tone:sad>But Bruno.")).toBe("Ha! But Bruno.");
+  });
+
+  it("hides a pace marker written with a slip", () => {
+    expect(hideVoiceMarkup("< pace:slow>Easy.")).toBe("Easy.");
+    expect(hideVoiceMarkup("<PACE:Fast>Go.")).toBe("Go.");
+    expect(hideVoiceMarkup("<pacе:slow>Easy.")).toBe("Easy.");  // Cyrillic е
+    expect(hideVoiceMarkup(":pace:slow>Easy.")).toBe("Easy.");
+  });
+
+  it("leaves words about pace alone", () => {
+    const text = "Pace yourself: x < 5, <pace:crawl> and the space:slow> part";
+    expect(hideVoiceMarkup(text)).toBe(text);
+  });
+
+  it("holds back a pace marker still on its way", () => {
+    expect(hideVoiceMarkup("Okay. <pace:sl")).toBe("Okay. ");
+    expect(couldBeMarker("<pace:sl")).toBe(true);
+    expect(couldBeMarker("<pa")).toBe(true);
+  });
+
+  it("hides every sound Libra knows", () => {
+    for (const tag of TAGS) expect(hideVoiceMarkup(`Oh <${tag}>, well.`)).toBe("Oh, well.");
+  });
+
+  it("copying never carries a pace", async () => {
+    let copied = "";
+    const clipboard = { writeText: async (text: string) => { copied = text; } };
+    await copyText("<tone:tender><pace:slow>Sleep well. <yawn>", { clipboard });
+    expect(copied).toBe("Sleep well.");
+  });
+
+  it("knows the same markers as odie/voice_libra.py", () => {
+    expect(TONES).toContain("tender");
+    expect(PACES).toEqual(["slow", "normal", "fast"]);
+    expect(TAGS).toContain("giggle");
   });
 });

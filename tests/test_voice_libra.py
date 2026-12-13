@@ -178,7 +178,7 @@ async def test_read_aloud_falls_back_when_libra_is_off(tmp_path, monkeypatch):
     s = _store(tmp_path, engine="libra")
     heard = []
 
-    async def libra_off(store, text, engine, voice_id, tone=None, transport=None):
+    async def libra_off(store, text, engine, voice_id, tone=None, transport=None, pace=None):
         raise voice.VoiceUnavailable("The voice server isn't answering.")
 
     async def phonon(text, voice_id, transport=None):
@@ -314,3 +314,199 @@ def test_a_marker_written_with_a_space_after_its_bracket_goes_whole():
     assert voice_libra.tone_of(reply) == "warm"
     assert voice_libra.for_libra(reply) == "Understood. <laugh> No more lecturing."
     assert voice_libra.hidden("if a < b, tone it down") == "if a < b, tone it down"  # not a marker: left as it is
+
+
+# ── tone changing inside a reply, pace, and the fuller set of sounds (8 Dec) ──
+
+def test_a_pace_marker_is_hidden_like_the_others():
+    assert voice_libra.hidden("<tone:tender><pace:slow><sigh> I'm sorry. <pace:normal>Tea?") == "I'm sorry. Tea?"
+    assert voice_libra.hidden("Go! <pace:fast>Now.") == "Go! Now."
+
+
+def test_a_pace_marker_with_a_slip_is_hidden_too():
+    assert voice_libra.hidden("< pace:slow> Easy.") == "Easy."
+    assert voice_libra.hidden("<PACE:Fast>Go.") == "Go."
+    assert voice_libra.hidden("<pacе:slow>Easy.") == "Easy."  # Cyrillic е
+    assert voice_libra.hidden(":pace:slow>Easy.") == "Easy."
+    assert voice_libra.pace_of("< pacе:FAST>Go.") == "fast"
+
+
+def test_words_about_pace_are_left_alone():
+    text = "Pace yourself: a <b>bold</b> move, x < 5, <pace:crawl> and the pace: slow part"
+    assert voice_libra.hidden(text) == text
+    assert voice_libra.hidden("the space:slow> stays") == "the space:slow> stays"
+
+
+def test_every_sound_is_hidden_and_kept_for_libra():
+    for tag in voice_libra.TAGS:
+        assert voice_libra.hidden(f"Oh <{tag}> well.") == "Oh well.", tag
+        assert voice_libra.for_libra(f"Oh <{tag.upper()}> well.") == f"Oh <{tag}> well.", tag
+
+
+def test_markers_side_by_side_in_streamed_words_leave_one_space():
+    hider = voice_libra.StreamHider()
+    shown = [hider.feed(piece) for piece in ["You're lucky. <pace:nor", "mal><tone:excited>Oh, and", " <laugh>, yes."]]
+    assert "".join(shown) + hider.flush() == "You're lucky. Oh, and, yes."
+    hider = voice_libra.StreamHider()
+    shown = [hider.feed(piece) for piece in ["Okay. <pace:slow><to", "ne:sad>Breathe."]]
+    assert "".join(shown) + hider.flush() == "Okay. Breathe."
+
+
+def test_libra_never_hears_a_pace_marker_as_words():
+    assert voice_libra.for_libra("<tone:sad><pace:slow><sigh> I'm sorry.") == "<sigh> I'm sorry."
+
+
+def test_a_streamed_pace_marker_is_held_and_hidden():
+    hider = voice_libra.StreamHider()
+    assert hider.feed("Okay. <pa") == "Okay."
+    assert hider.feed("ce:slow>Breathe") == " Breathe"
+    assert voice_libra.could_be_marker("<pace:sl")
+
+
+def test_the_pace_libra_is_asked_for():
+    assert voice_libra.pace_to_use("slow", "") == "slow"
+    assert voice_libra.pace_to_use(None, "<pace:fast>Go!") == "fast"
+    assert voice_libra.pace_to_use("normal", "<pace:fast>Go!") is None
+    assert voice_libra.pace_to_use("crawl", "") is None
+    assert voice_libra.pace_to_use(None, "Plain.") is None
+
+
+def test_a_reply_is_said_in_stretches_each_in_the_tone_in_force():
+    reply = "<tone:warm>Ha! <laugh> <tone:sad>But Bruno… <pace:slow>I'm sorry. <pace:normal>Tea?"
+    said = [(p.text, p.tone, p.pace) for p in voice_libra.stretches(reply)]
+    assert said == [("Ha! <laugh>", "warm", None), ("But Bruno…", "sad", None), ("I'm sorry.", "sad", "slow"),
+                    ("Tea?", "sad", None)]
+
+
+def test_the_first_tone_opens_the_reply_and_plain_text_keeps_the_callers():
+    said = [(p.text, p.tone) for p in voice_libra.stretches("Okay. <tone:excited>Wow!")]
+    assert said == [("Okay.", "excited"), ("Wow!", "excited")] or said == [("Okay. Wow!", "excited")]
+    assert [(p.text, p.tone) for p in voice_libra.stretches("Plain.", tone="calm")] == [("Plain.", "calm")]
+    assert voice_libra.stretches("<tone:sad> <pace:slow>") == []
+
+
+async def test_read_aloud_of_a_whole_reply_changes_tone_where_it_is_written(tmp_path):
+    s = _store(tmp_path, engine="libra", server_speed="normal")
+    seen = []
+    one = _a_second_of_tone()
+    audio = await voice.server_tts(s, "<tone:cheerful>Got it! <giggle> <tone:tender><pace:slow>But I'm sorry.",
+                                   "libra-tts", "nina", transport=libra(seen, body=one))
+    assert [(x["input"], x.get("style"), x.get("pace")) for x in seen] == [
+        ("Got it! <giggle>", "cheerful", None), ("But I'm sorry.", "tender", "slow")]
+    assert _seconds(audio) == pytest.approx(2 + voice.STRETCH_GAP_MS / 1000, abs=0.01)  # both, one after the other
+
+
+async def test_a_talk_sentence_carries_the_tone_and_pace_in_force(tmp_path):
+    s = _store(tmp_path, engine="libra", server_speed="normal")
+    seen = []
+    await voice.server_tts(s, "I'm sorry. <sigh>", "libra-tts", "nina", tone="tender", pace="slow", transport=libra(seen))
+    assert (seen[0]["style"], seen[0]["pace"], seen[0]["input"]) == ("tender", "slow", "I'm sorry. <sigh>")
+    await voice.server_tts(s, "Back to it.", "libra-tts", "nina", tone="warm", pace="normal", transport=libra(seen))
+    assert "pace" not in seen[1]
+
+
+async def test_libra_is_never_sent_a_pace_without_a_style(tmp_path):
+    """Libra refuses a pace without a style (400 "pace needs a style"): with no tone anywhere, the pace is dropped."""
+    s = _store(tmp_path, engine="libra", server_speed="normal")
+    seen = []
+    await voice.server_tts(s, "<pace:fast>Quick one.", "libra-tts", "nina", transport=libra(seen))
+    assert "style" not in seen[0] and "pace" not in seen[0]
+
+
+async def test_other_engines_never_hear_any_markup(tmp_path):
+    s = _store(tmp_path, engine="kokoro")
+    seen = []
+    reply = "<tone:warm>Ha! <giggle> <tone:sad><pace:slow>< sigh> I'm sorry. <pacе:normal>Tea?"
+    await voice.speak_wav(s, reply, transport=libra(seen))
+    assert [x["input"] for x in seen] == ["Ha! I'm sorry. Tea?"]
+    assert "style" not in seen[0] and "pace" not in seen[0]
+
+
+async def test_read_aloud_by_another_voice_never_hears_a_pace(tmp_path, monkeypatch):
+    s = _store(tmp_path, engine="libra")
+    heard = []
+
+    async def libra_off(store, text, engine, voice_id, tone=None, transport=None, pace=None):
+        raise voice.VoiceUnavailable("The voice server isn't answering.")
+
+    async def phonon(text, voice_id, transport=None):
+        heard.append(text)
+        return b"wav"
+    monkeypatch.setattr(voice, "server_tts", libra_off)
+    monkeypatch.setattr(voice, "phonon_tts", phonon)
+    monkeypatch.setattr(voice, "phonon_here", lambda: True)
+    await voice.speak(s, "<tone:wry><pace:fast>Paid twice? <snicker> <pace:normal>No harm.", pace="fast")
+    assert heard == ["Paid twice? No harm."]
+
+
+def test_the_tts_route_takes_a_pace():
+    from odie.app.routes import TtsIn
+    assert TtsIn(text="Hi.", tone="sad", pace="slow").pace == "slow"
+    from odie.app.routes import _speakable
+    assert _speakable("**Sorry** <pace:slow> `x`") == "Sorry <pace:slow> x"
+
+
+def test_a_thread_snippet_never_carries_the_markup():
+    from odie.threads import _clean
+    assert _clean("<tone:warm>Ha! <giggle> <pace:slow>Okay.") == "Ha! Okay."
+
+
+def test_a_notification_never_carries_a_pace(tmp_path, monkeypatch):
+    from odie.push import send
+    s = _store(tmp_path)
+    s.add_subscription("https://push.example/1", "key", "auth", None)
+    sent = []
+    monkeypatch.setattr(send, "webpush", lambda subscription_info, data, **_: sent.append(json.loads(data)))
+    monkeypatch.setattr(send, "load_or_create_vapid", lambda path: {"subject": "mailto:x@example.com", "private": "k"})
+    monkeypatch.setattr(send, "_private_key_file", lambda vapid: "key.pem")
+    send.send_to_all(s, "Odie", "<tone:tender><pace:slow><sigh> All done. <yawn> Night.")
+    assert sent[0]["body"] == "All done. Night."
+
+
+def test_the_terminal_prints_no_pace_or_new_sounds():
+    import io
+    out, err = io.StringIO(), io.StringIO()
+    turn = Turn()
+    for piece in ["<tone:tender><pa", "ce:slow><si", "gh> Sorry. <gig", "gle> <tone:wry>Ok."]:
+        show_event({"type": "token", "text": piece}, turn, out, err)
+    show_event({"type": "text", "text": "<tone:tender><pace:slow><sigh> Sorry. <giggle> <tone:wry>Ok."}, turn, out, err)
+    assert out.getvalue() == "Sorry. Ok.\n"
+
+
+def test_the_model_is_offered_the_sounds_libra_performs():
+    assert set(voice_libra.CHAT_TAGS) <= set(voice_libra.TAGS)
+    for tag in ["giggle", "cry", "yawn", "laugh", "sigh"]:
+        assert f"<{tag}>" in prompt.LIBRA_RULE
+    assert "at most three" not in prompt.LIBRA_RULE
+    assert "<pace:slow>" in prompt.LIBRA_RULE and "<pace:normal>" in prompt.LIBRA_RULE
+
+
+def test_the_rules_examples_use_only_real_markers_and_hide_whole():
+    """Every <…> in the rule (bar the <tone:NAME> pattern) is a marker Libra knows, so the examples teach nothing that
+    would show in chat or be read out."""
+    import re
+    written = re.findall(r"<[^<>]+>", prompt.LIBRA_RULE.replace("<tone:NAME>", ""))
+    assert written
+    for marker in written:
+        assert voice_libra.hidden(f"a {marker} b") == "a b", marker
+
+
+def test_the_rule_stays_compact():
+    """It is in the system prompt of every request while Libra reads: 783 characters before 8 Dec."""
+    assert len(prompt.LIBRA_RULE) < 1300
+    assert "{" not in prompt.LIBRA_RULE  # the rules are .format()ed
+
+
+def _ts_list(source: str, name: str) -> list[str]:
+    import re
+    found = re.search(rf"export const {name} = \[(.*?)\];", source, re.S)
+    assert found, name
+    return re.findall(r'"([^"]+)"', found.group(1))
+
+
+def test_the_web_knows_the_same_markers():
+    from pathlib import Path
+    source = (Path(__file__).parent.parent / "web" / "src" / "blocks" / "voiceMarkup.ts").read_text()
+    assert _ts_list(source, "TONES") == voice_libra.TONES
+    assert _ts_list(source, "TAGS") == voice_libra.TAGS
+    assert _ts_list(source, "PACES") == voice_libra.PACES

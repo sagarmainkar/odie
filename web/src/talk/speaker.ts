@@ -1,13 +1,15 @@
-// Talk's voice: each sentence goes to Odie's /api/tts as soon as it is known (two requests at a time), with the reply's
-// tone, and the answers play back to back on one AudioContext, so one sentence runs into the next. `stop` cuts it all
-// at once (the Interrupt button): nothing asked for before it is heard after it.
+// Talk's voice: each sentence goes to Odie's /api/tts as soon as it is known (two requests at a time), with the tone
+// and pace in force at it, and the answers play back to back on one AudioContext, so one sentence runs into the next.
+// `stop` cuts it all at once (the Interrupt button): nothing asked for before it is heard after it.
+import type { TalkLine } from "./sentences";
 
-type Fetcher = (text: string, tone: string | null, signal: AbortSignal) => Promise<ArrayBuffer>;
+type Fetcher = (line: TalkLine, signal: AbortSignal) => Promise<ArrayBuffer>;
 
-/** Odie's own read-aloud route: the sentence and the reply's tone (Libra keeps it past the first sentence). */
-export async function fetchSpeech(text: string, tone: string | null, signal: AbortSignal): Promise<ArrayBuffer> {
-  const body: { text: string; tone?: string } = { text };
-  if (tone) body.tone = tone;
+/** Odie's own read-aloud route: the sentence with its tone and pace (the server adds the Settings speed on top). */
+export async function fetchSpeech(line: TalkLine, signal: AbortSignal): Promise<ArrayBuffer> {
+  const body: { text: string; tone?: string; pace?: string } = { text: line.text };
+  if (line.tone) body.tone = line.tone;
+  if (line.pace) body.pace = line.pace;
   const reply = await fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
   if (!reply.ok) throw new Error(`speech ${reply.status}`);
   return reply.arrayBuffer();
@@ -18,7 +20,7 @@ const IN_FLIGHT = 2;
 export class TalkSpeaker {
   private readonly context: AudioContext;
   private readonly fetcher: Fetcher;
-  private waiting: { text: string; tone: string | null }[] = [];
+  private waiting: TalkLine[] = [];
   private fetching: { text: string; sound: Promise<ArrayBuffer | null>; abort: AbortController }[] = [];
   private playing: AudioBufferSourceNode[] = [];
   private nextStart = 0;
@@ -37,8 +39,8 @@ export class TalkSpeaker {
   }
 
   /** Adds a sentence: its request starts when a slot is free, and it plays in its turn. */
-  say(text: string, tone: string | null): void {
-    this.waiting.push({ text, tone });
+  say(line: TalkLine): void {
+    this.waiting.push(line);
     this.startFetches();
     void this.drain();
   }
@@ -74,7 +76,7 @@ export class TalkSpeaker {
       const next = this.waiting.shift();
       if (!next) return;
       const abort = new AbortController();
-      const sound = this.fetcher(next.text, next.tone, abort.signal).catch(() => null);  // a failed sentence is skipped
+      const sound = this.fetcher(next, abort.signal).catch(() => null);  // a failed sentence is skipped
       this.fetching.push({ text: next.text, sound, abort });
     }
   }

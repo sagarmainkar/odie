@@ -1,10 +1,14 @@
 // What Talk says of a reply, sentence by sentence as it streams in (the Mac app's SentenceStream, kept small): only the
 // prose. Code, visual blocks and tables are drawn in the chat, never read out. Libra's sound tags stay in the words
-// (<laugh> is performed); the tone marker goes, and travels beside each sentence instead (toneOf).
-import { latin, TONE_SOURCE } from "../blocks/voiceMarkup";
+// (<laugh> is performed); tone and pace markers go, and travel beside each sentence instead: each sentence carries
+// the tone and pace in force where it is written (a marker holds until the next one of its kind).
+import { latin, SETTING_SOURCE, TONE_SOURCE } from "../blocks/voiceMarkup";
 
 const TONE_MARKER = new RegExp(TONE_SOURCE, "i");
-const TONE_MARKERS = new RegExp(`[ \\t]*${TONE_SOURCE}`, "gi");
+const SETTING_MARKERS = new RegExp(SETTING_SOURCE, "gi");
+
+/** One sentence as Talk sends it: its words (sound tags kept), and the tone and pace in force there (null: none). */
+export interface TalkLine { text: string; tone: string | null; pace: string | null }
 
 /** The tone a reply asks for: "<tone:wry>You paid twice?" → "wry"; "Plain." → null; "<tone:grumpy>Hi" → null. */
 export function toneOf(text: string): string | null {
@@ -15,15 +19,14 @@ export function toneOf(text: string): string | null {
 
 /**
  * A reply's prose as it would be said: fenced code and blocks dropped (an unfinished fence at the end too, since it is
- * still streaming), table rows dropped, the tone marker taken out, Markdown marks taken off.
- *   "<tone:calm>**Paid.** See:\n```odie-blocks\n[…]\n```\nDone." → "Paid. See:\n\nDone."
+ * still streaming), table rows dropped, Markdown marks taken off. Tone and pace markers stay: linesIn reads them.
+ *   "<tone:calm>**Paid.** See:\n```odie-blocks\n[…]\n```\nDone." → "<tone:calm>Paid. See:\n\nDone."
  */
 export function speechOf(markdown: string): string {
   let text = markdown.replace(/```[\s\S]*?```/g, "\n");
   const open = text.indexOf("```");
   if (open !== -1) text = text.slice(0, open);
   text = text.split("\n").filter((line) => !line.trim().startsWith("|")).join("\n");
-  text = text.replace(TONE_MARKERS, "");
   text = text.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
   text = text.replace(/^[ \t]*(?:#+|[-*•]|\d+\.)[ \t]+/gm, "");
   return text.replace(/[*_`#]+/g, "");
@@ -61,33 +64,73 @@ function mergeLoneSounds(pieces: { text: string; finished: boolean }[]): { text:
   return out;
 }
 
+/** A pace marker's word as the pace sent: "slow" → "slow"; "Fast" → "fast"; "normal" → null (Libra's own pace). */
+function paceOrNull(written: string): string | null {
+  const pace = latin(written).toLowerCase();
+  return pace === "normal" ? null : pace;
+}
+
+/**
+ * The sentences in a reply's prose, each with the tone and pace in force where it is written, and whether it is over.
+ * The prose is cut where a tone or pace marker is written (the sentence before a marker is over there); a marker holds
+ * until the next of its kind. Before the first tone marker the reply's first tone counts, as it opens the reply.
+ *   "<tone:warm>Ha! <tone:sad>But Bruno… <pace:slow>I'm sorry." →
+ *     [("Ha!", warm, null), ("But Bruno…", sad, null), ("I'm sorry.", sad, slow)]
+ */
+export function linesIn(prose: string): (TalkLine & { finished: boolean })[] {
+  const found: (TalkLine & { finished: boolean })[] = [];
+  let tone = toneOf(prose);
+  let pace: string | null = null;
+  let start = 0;
+  const add = (stretch: string, cutByMarker: boolean) => {
+    const sentences = sentencesIn(stretch);
+    sentences.forEach((sentence, at) => {
+      const last = at === sentences.length - 1;
+      const finished = sentence.finished || (last && cutByMarker);
+      found.push({ text: sentence.text, tone, pace, finished });
+    });
+  };
+  for (const marker of prose.matchAll(SETTING_MARKERS)) {
+    add(prose.slice(start, marker.index), true);
+    if (marker[1] !== undefined) tone = latin(marker[1]).toLowerCase();
+    else pace = paceOrNull(marker[2]);
+    start = marker.index + marker[0].length;
+  }
+  add(prose.slice(start), false);
+  return found;
+}
+
 /**
  * The sentences of one streaming reply: `feed` is given the whole reply so far and returns the sentences newly over,
- * once each; `finish` returns whatever the end leaves. Counts are compared, never words, so a rewritten reply never
- * repeats a sentence.
+ * once each, with the tone and pace in force there; `finish` returns whatever the end leaves. Counts are compared,
+ * never words, so a rewritten reply never repeats a sentence.
  *   feed("Paid. The bank") → ["Paid."];  feed("Paid. The bank sent it.") → ["The bank sent it."];  finish(…) → []
  */
 export class TalkSentences {
   private said = 0;
 
-  feed(reply: string): string[] {
+  feed(reply: string): TalkLine[] {
     const prose = speechOf(reply);
-    const pieces = sentencesIn(prose);
+    const pieces = linesIn(prose);
     let ready = pieces.filter((piece) => piece.finished).length;
     // mid-stream, an end mark at the very end may be a decimal point still arriving ("₹4,240." then "50"): the last
     // sentence counts as over only once something follows it
     if (ready === pieces.length && ready > 0 && !/\s$/.test(prose)) ready -= 1;
-    return this.take(pieces.slice(0, ready).map((piece) => piece.text));
+    return this.take(pieces.slice(0, ready).map(lineOnly));
   }
 
-  finish(reply: string): string[] {
-    const pieces = sentencesIn(speechOf(reply));
-    return this.take(pieces.map((piece) => piece.text));
+  finish(reply: string): TalkLine[] {
+    const pieces = linesIn(speechOf(reply));
+    return this.take(pieces.map(lineOnly));
   }
 
-  private take(sentences: string[]): string[] {
+  private take(sentences: TalkLine[]): TalkLine[] {
     const fresh = sentences.slice(this.said);
     this.said = Math.max(this.said, sentences.length);
     return fresh;
   }
+}
+
+function lineOnly(piece: TalkLine & { finished: boolean }): TalkLine {
+  return { text: piece.text, tone: piece.tone, pace: piece.pace };
 }

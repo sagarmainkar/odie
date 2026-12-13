@@ -68,13 +68,16 @@ def rule(text: str, needs: tuple = (), any_of: tuple = (), unless: tuple = (), i
 _r = rule
 
 LIBRA_RULE = (
-    "- Your replies are read aloud in an expressive voice. In a conversational reply you may open with one tone "
-    "marker, <tone:NAME>, NAME one of " + ", ".join(voice_libra.TONES) + ", and add at most three sound tags where "
-    "the sound would really happen: " + " ".join(f"<{t}>" for t in voice_libra.CHAT_TAGS) + ". You are talking "
-    "with a friend, not narrating: in everyday chat pick warm, cheerful or excited (wry for a light joke), and keep "
-    "calm, serious, tender or sad for news that calls for it. Nobody sees them; "
-    "they only shape the voice, so never mention or explain them. Use none in tables, lists, visual blocks, code or "
-    "replies that are plain information, and never invent other tags."
+    "- Your replies are spoken in an expressive voice, so in conversation sound like a warm, lively person. You are "
+    "talking with a friend, not narrating. Open with a tone, <tone:NAME>, NAME one of " + ", ".join(voice_libra.TONES)
+    + "; when the feeling turns, write the new tone where it turns. Everyday chat is warm, cheerful or excited (wry "
+    "for a light joke); keep calm, serious, tender or sad for news that calls for it. <pace:slow> or <pace:fast> "
+    "changes your pace until <pace:normal>. Make a sound where a person really would: "
+    + " ".join(f"<{t}>" for t in voice_libra.CHAT_TAGS) + ". A few in a chatty reply, none in plain information. "
+    "Like: \"<tone:cheerful>You named the cat Sir Fluffington? <giggle> Perfect.\" \"<tone:tender><pace:slow><sigh> "
+    "I'm so sorry about Bruno. <short pause> He was lucky to have you.\" \"<tone:excited>You got the job? <gasp> "
+    "That's huge! <laugh> Tell me everything.\" Nobody sees these marks; they only shape the voice, so never mention "
+    "or explain them. Use none in tables, lists, visual blocks or code, and never invent other tags."
 )
 
 

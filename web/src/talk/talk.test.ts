@@ -3,7 +3,7 @@ import { canInterrupt, faceFor } from "./phase";
 import { Gatherer } from "./gather";
 import { closedBecause, levelOf, listenUrl } from "./hearing";
 import { Resampler, toInt16 } from "./pcm";
-import { TalkSentences, sentencesIn, speechOf, toneOf } from "./sentences";
+import { linesIn, TalkSentences, sentencesIn, speechOf, toneOf } from "./sentences";
 import { TalkSpeaker } from "./speaker";
 
 describe("16 kHz for Odie's ears", () => {
@@ -44,7 +44,7 @@ describe("what Talk says of a reply", () => {
 
   it("says only the prose, with the sound tags but not the tone", () => {
     const reply = "<tone:calm>**Paid.** See:\n```odie-blocks\n[{\"type\":\"divider\"}]\n```\nDone. <chuckle>";
-    expect(sentencesIn(speechOf(reply)).map((s) => s.text)).toEqual(["Paid.", "See:", "Done. <chuckle>"]);
+    expect(linesIn(speechOf(reply)).map((s) => s.text)).toEqual(["Paid.", "See:", "Done. <chuckle>"]);
   });
 
   it("never reads a table or an unfinished fence", () => {
@@ -54,16 +54,37 @@ describe("what Talk says of a reply", () => {
 
   it("hands each finished sentence over once, as the reply streams", () => {
     const stream = new TalkSentences();
-    expect(stream.feed("<tone:wry>You paid the bill twice? <la")).toEqual(["You paid the bill twice?"]);
+    const wry = (text: string) => ({ text, tone: "wry", pace: null });
+    expect(stream.feed("<tone:wry>You paid the bill twice? <la")).toEqual([wry("You paid the bill twice?")]);
     expect(stream.feed("<tone:wry>You paid the bill twice? <laugh> No harm")).toEqual([]);
-    expect(stream.finish("<tone:wry>You paid the bill twice? <laugh> No harm done.")).toEqual(["<laugh> No harm done."]);
+    expect(stream.finish("<tone:wry>You paid the bill twice? <laugh> No harm done.")).toEqual([wry("<laugh> No harm done.")]);
     expect(stream.finish("<tone:wry>You paid the bill twice? <laugh> No harm done.")).toEqual([]);
   });
 
   it("waits for what follows a full stop at the very end of a streaming reply", () => {
     const stream = new TalkSentences();
     expect(stream.feed("Your bill was ₹4,240.")).toEqual([]);
-    expect(stream.feed("Your bill was ₹4,240.50 this month. Paid")).toEqual(["Your bill was ₹4,240.50 this month."]);
+    expect(stream.feed("Your bill was ₹4,240.50 this month. Paid").map((l) => l.text)).toEqual(["Your bill was ₹4,240.50 this month."]);
+  });
+
+  it("gives each sentence the tone and pace in force where it is written", () => {
+    const reply = "<tone:warm>Ha! <laugh> <tone:sad>But Bruno… <pace:slow>I'm so sorry. <pace:normal>Tea?";
+    expect(linesIn(speechOf(reply)).map((l) => [l.text, l.tone, l.pace])).toEqual([
+      ["Ha! <laugh>", "warm", null], ["But Bruno…", "sad", null], ["I'm so sorry.", "sad", "slow"], ["Tea?", "sad", null]]);
+  });
+
+  it("takes the slips in a pace marker, and lets the first tone open the reply", () => {
+    expect(linesIn("Okay. < pacе:FAST>Go!").map((l) => [l.text, l.pace])).toEqual([["Okay.", null], ["Go!", "fast"]]);
+    expect(linesIn("Sure. <tone:excited>Wow!").map((l) => l.tone)).toEqual(["excited", "excited"]);
+    expect(linesIn("<tone:sad>\n\n<pace:slow>").length).toBe(0);
+  });
+
+  it("changes tone mid-reply while it streams, never saying a half-written marker", () => {
+    const stream = new TalkSentences();
+    expect(stream.feed("<tone:cheerful>You got it! <tone:te")).toEqual([{ text: "You got it!", tone: "cheerful", pace: null }]);
+    expect(stream.feed("<tone:cheerful>You got it! <tone:tender>But I'm sorry")).toEqual([]);
+    expect(stream.finish("<tone:cheerful>You got it! <tone:tender>But I'm sorry <pace:slow>about Bruno.")).toEqual([
+      { text: "But I'm sorry", tone: "tender", pace: null }, { text: "about Bruno.", tone: "tender", pace: "slow" }]);
   });
 
   it("keeps amounts and decimals in one sentence", () => {
@@ -92,15 +113,15 @@ describe("the voice queue", () => {
 
   it("asks for each sentence with the reply's tone and plays them back to back", async () => {
     const { context, started, sources } = fakeContext();
-    const asked: [string, string | null][] = [];
-    const speaker = new TalkSpeaker(context, async (text, tone) => { asked.push([text, tone]); return new ArrayBuffer(10); });
+    const asked: [string, string | null, string | null][] = [];
+    const speaker = new TalkSpeaker(context, async (line) => { asked.push([line.text, line.tone, line.pace]); return new ArrayBuffer(10); });
     const heard: boolean[] = [];
     speaker.onSpeaking = (on) => heard.push(on);
-    speaker.say("One.", "wry");
-    speaker.say("Two.", "wry");
+    speaker.say({ text: "One.", tone: "wry", pace: null });
+    speaker.say({ text: "Two.", tone: "sad", pace: "slow" });
     await new Promise((resolve) => setTimeout(resolve, 0));
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(asked).toEqual([["One.", "wry"], ["Two.", "wry"]]);
+    expect(asked).toEqual([["One.", "wry", null], ["Two.", "sad", "slow"]]);
     expect(started.length).toBe(2);
     expect(started[1]).toBeCloseTo(started[0] + 1);  // the second starts as the first ends
     const quiet = speaker.whenQuiet();
@@ -112,11 +133,11 @@ describe("the voice queue", () => {
   it("stops at once and forgets what was asked before", async () => {
     const { context, started, sources } = fakeContext();
     let release: (bytes: ArrayBuffer) => void = () => {};
-    const speaker = new TalkSpeaker(context, (_text, _tone, signal) => new Promise((resolve, reject) => {
+    const speaker = new TalkSpeaker(context, (_line, signal) => new Promise((resolve, reject) => {
       release = resolve;
       signal.addEventListener("abort", () => reject(new Error("aborted")));
     }));
-    speaker.say("One.", null);
+    speaker.say({ text: "One.", tone: null, pace: null });
     speaker.stop();
     release(new ArrayBuffer(10));
     await new Promise((resolve) => setTimeout(resolve, 0));
