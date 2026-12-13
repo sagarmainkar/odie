@@ -13,9 +13,11 @@ import { WatchClosed, type WatchClosedItem } from "./WatchClosed";
 import type { JobDone, LoopDone } from "../pulse";
 import { fresh } from "../freshness";
 import { pulseTaps, useListChanged } from "../tapGuard";
+import { cardTapped } from "../morph";
 
-const ask = (q: string) => {
+const ask = (q: string, card: Element | null) => {
   if (!pulseTaps.ok()) return;  // the card under the finger may have just moved there
+  cardTapped(card);  // so the card grows into the chat (morph.ts)
   location.hash = `#chat?q=${encodeURIComponent(q)}`;
 };
 
@@ -115,6 +117,11 @@ export function NeedsYou({ items, footer, closed, notes = [], loopsDone = [], jo
       });
     }
   };
+  // A card's button pressed: a chat button also remembers its card, so the card grows into the chat (morph.ts).
+  const press = (n: Need, a: NeedAction, button: Element) => {
+    if (a.action === "chat") cardTapped(button.closest("[data-card]"));
+    void tap(n, a);
+  };
   // A card's swipe side from one of its buttons: the same word, and the same tap. A card without that button
   // has no side: no Later button -> no swipe left; a Done that keeps the card while it runs -> no swipe right.
   const swipeSide = (a: NeedAction | undefined, icon: IconName, n: Need): SwipeSide | undefined => {
@@ -139,11 +146,11 @@ export function NeedsYou({ items, footer, closed, notes = [], loopsDone = [], jo
       )}
       <AnimatePresence initial={false}>
         {(items ?? []).map((n) => (
-          <motion.div key={n.ref} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0, paddingTop: 0, paddingBottom: 0, marginBottom: -10 }}
+          <motion.div key={n.ref} data-card={n.ref} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0, paddingTop: 0, paddingBottom: 0, marginBottom: -10 }}
             transition={{ duration: 0.3, ease: [0.19, 1, 0.22, 1] }} style={{ overflow: "hidden" }} aria-busy={!!busy[n.ref]} className="rounded-card">
             <SwipeCard className="surface rounded-card px-4 py-3.5 flex flex-col gap-3" still={!!busy[n.ref]} ready={pulseTaps.ok}
               later={swipeSide(n.later, "clock", n)} done={swipeSide(n.other, "check", n)}>
-            <button type="button" onClick={() => ask(n.ask)} className="flex items-start gap-3 text-left">
+            <button type="button" onClick={(e) => ask(n.ask, e.currentTarget.closest("[data-card]"))} className="flex items-start gap-3 text-left">
               <Tile icon={n.icon} color={tileColour(n.icon)} />
               <span className="flex-1 min-w-0">
                 <span className="block text-body leading-[21px] font-semibold break-words">{n.title}</span>
@@ -254,7 +261,7 @@ export function NeedsYou({ items, footer, closed, notes = [], loopsDone = [], jo
                 const working = busy[n.ref] === a.action;  // this button's call is running: a spinner in its own width
                 return (
                   <Tooltip key={a.action + i} label={a.label}>
-                    <button type="button" onClick={() => void tap(n, a)} disabled={!!busy[n.ref]}
+                    <button type="button" onClick={(e) => press(n, a, e.currentTarget)} disabled={!!busy[n.ref]}
                       className={`${i === 0 ? "pill pill-solid h-9 px-3.5 text-ui shadow-none min-w-0 shrink max-w-[60%]" : "pill h-9 px-3 text-ui shrink-0"} disabled:opacity-60`}><BusyLabel label={a.label} busyWord={busyWord(a.action)} busy={working} /></button>
                   </Tooltip>
                 );
