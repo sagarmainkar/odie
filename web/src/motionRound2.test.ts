@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chartArrivalClass, flipFrom, foldsShut, tabComesFrom, wantsLessMotion } from "./motion";
 import { stepsLine, workedFor } from "./steps";
-import { drawsInInk } from "./components/chartData";
-import type { ChartSpec } from "./components/chartData";
 
 describe("a chart drawing itself", () => {
   it("draws itself only when it arrived while he watched", () => {
@@ -42,17 +40,6 @@ describe("how long the work took", () => {
   it("puts the time before the count only when it is known", () => {
     expect(stepsLine(3, 48)).toBe("Worked for 48s · 3 steps");
     expect(stepsLine(1, undefined)).toBe("1 step");
-  });
-});
-
-describe("a chart in ink", () => {
-  const spec = (type: ChartSpec["type"], series: number) =>
-    ({ type, x: ["a", "b"], series: Array.from({ length: series }, () => ({ data: [1, 2] })) }) as unknown as ChartSpec;
-  it("draws one series in ink and keeps the palette for more, and for kinds coloured by part", () => {
-    expect(drawsInInk(spec("line", 1))).toBe(true);
-    expect(drawsInInk(spec("bar", 2))).toBe(false);
-    expect(drawsInInk(spec("pie", 1))).toBe(false);
-    expect(drawsInInk(spec("treemap", 1))).toBe(false);
   });
 });
 

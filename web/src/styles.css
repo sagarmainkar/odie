@@ -1156,8 +1156,6 @@ figure.chart:not(.chart-wide) { max-width: 720px; }
 :root[data-style="crisp"] .det-panel .det-actions .pill:not(.pill-solid) { background: var(--t-well); box-shadow: none; }
 :root[data-style="crisp"] .det-peek .det-actions .pill:not(.pill-solid) { background: var(--t-surface); box-shadow: var(--t-ring); }
 
-/* A chart with one series draws it in ink (ChartBlock.tsx drawsInInk); two or more keep the calm palette. */
-:root[data-style="crisp"] .chart-ink { --t-chart-1: var(--t-ink); }
 
 /* ---------- Crisp: the composer's own pieces (components/CrispComposer.tsx) ----------
    Think harder, when on, is a small well chip on its own row above the field: 26px, the brain at 14px, 13px 500, one

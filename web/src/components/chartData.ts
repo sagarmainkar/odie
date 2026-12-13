@@ -173,19 +173,6 @@ export function scaleFor(values: number[], fromZero: boolean): { min: number; ma
   return { min: startsAtZero ? 0 : lo - pad, max: hi + pad };
 }
 
-// Kinds whose colours say something other than "this series": a pie's slices each take a place in the palette, and a
-// treemap shades one tone by size.
-const COLOURED_BY_PART: ChartKind[] = ["pie", "donut", "treemap"];
-
-/** Whether a chart draws its one series in ink (Crisp: styles.css .chart-ink) rather than the palette's first tone.
- *  Only one series counts; two or more keep the palette so they can be told apart, and kinds coloured by part keep it.
- *    a line with one series → true;  a bar chart of two series → false;  a pie (one series, many slices) → false;
- *    a treemap → false */
-export function drawsInInk(spec: ChartSpec): boolean {
-  if (COLOURED_BY_PART.includes(spec.type)) return false;
-  return spec.series.length === 1;
-}
-
 /** The colour of the kth series (or slice) in the new kinds: the chart palette in a fixed order, so a part keeps its
  *  colour whatever else is shown. A ninth would be a repeat; pies stop at 8 and the rest stop at 6. */
 export function partColour(k: number): string {

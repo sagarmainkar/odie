@@ -5,7 +5,7 @@
 import { useContext, useId, useMemo, useRef, useState, type PointerEvent } from "react";
 import { Arriving, chartArrivalClass } from "../motion";
 import {
-  binTotals, changePct, chartScales, drawsInInk, fmt, fmtSpan, isOnRightScale, kindToDraw, maxSeries, pieSlices, stackSeries, totalAt,
+  binTotals, changePct, chartScales, fmt, fmtSpan, isOnRightScale, kindToDraw, maxSeries, pieSlices, stackSeries, totalAt,
   type ChartKind, type ChartSeries, type ChartSpec,
 } from "./chartData";
 import { namesFitAtEnds, seriesEnds, xyLayout, xyTip, type XYLayout } from "./chartLayout";
@@ -87,10 +87,7 @@ const WIDE_FROM = 60;  // a line with this many points may be drawn wider than t
  *  as rows: see kindToDraw) have drawings of their own; the rest (line, bar, area, stacked, combo, histogram, range)
  *  go up and down. */
 export function ChartBlock({ spec }: { spec: ChartSpec }) {
-  const drawing = chartDrawing(spec);
-  if (!drawsInInk(spec)) return drawing;
-  // One series: in Crisp it is drawn in ink (the palette's first place is ink inside this wrapper, which draws no box).
-  return <div className="chart-ink contents">{drawing}</div>;
+  return chartDrawing(spec);
 }
 
 /** The drawing for the chart's kind. */
