@@ -26,6 +26,15 @@ def store(isolated_settings, tmp_path):
     return s
 
 
+@pytest.fixture
+def ordinary_day(monkeypatch):
+    """These tests are about a card on an ordinary day. On a Sunday a card that has waited over a week goes into the
+    "Still care?" batch instead (odie.loops.cards.waits_for_sunday, tested on its own), and the fixture's loop is
+    months old, so without this they failed every Sunday."""
+    from odie.loops import cards
+    monkeypatch.setattr(cards, "waits_for_sunday", lambda loop, now: False)
+
+
 async def test_card_done_and_seen(isolated_settings, store):
     from odie.app.main import create_app
     from tests.test_api import FakeRunner
@@ -70,7 +79,7 @@ async def test_a_loops_done_and_sundays_drop_go_through_watch_done(isolated_sett
     assert ledger.get(store, 1)["state"] == "closed" and ledger.get(store, 1)["closed_by"] == "you"
 
 
-async def test_needs_you_serves_the_cards_and_the_checks_footer(isolated_settings, store):
+async def test_needs_you_serves_the_cards_and_the_checks_footer(isolated_settings, store, ordinary_day):
     from odie.app.main import create_app
     from tests.test_api import FakeRunner
     store.add_task("Renew passport", "reminder", due_at="2026-10-30T09:00:00+05:30")
@@ -84,7 +93,7 @@ async def test_needs_you_serves_the_cards_and_the_checks_footer(isolated_setting
     assert sum(got["counts"].values()) == len(got["items"]) and set(got["counts"]) == set(report.PILES)
 
 
-async def test_later_hides_a_card_till_the_next_morning_and_done_takes_it_off(isolated_settings, store):
+async def test_later_hides_a_card_till_the_next_morning_and_done_takes_it_off(isolated_settings, store, ordinary_day):
     # The three buttons on every card: Later hides it (a watch item or a task) until 09:00 tomorrow; Done takes it off.
     from odie.app.main import create_app
     from tests.test_api import FakeRunner
