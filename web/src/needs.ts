@@ -52,6 +52,17 @@ export function busyWord(action: string): string {
   return "";
 }
 
+/** Whether a card's button can also be done by swiping the card away: only a move that closes the card at once.
+ *  A move that keeps the card while it runs, opens something, or asks first stays a tap.
+ *    Done ("dismiss", "done_task", "loop_done") -> true;  Later ("later", "snooze_task") -> true
+ *    "merge" (Merging…, the card waits) -> false;  "chat", "open", "show_output" -> false;  no button -> false */
+export function swipesAway(a: NeedAction | undefined): boolean {
+  if (!a) return false;
+  if (busyWord(a.action)) return false;
+  return SWIPE_AWAY.includes(a.action);
+}
+const SWIPE_AWAY: string[] = ["dismiss", "done_task", "loop_done", "later", "snooze_task", "job_clear"];
+
 /** One card in a Pulse's "Needs you": a watch item from mail, or one of the user's own reminders. Every card has the
  *  same three buttons: its one move (main), Done (other) and Later (later; an older server sends no Later). */
 export type Need = { ref: string; title: string; why: string; brief?: string; icon: IconName; badge: string; ask: string; main: NeedAction; other: NeedAction; later?: NeedAction;

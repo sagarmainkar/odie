@@ -1,6 +1,7 @@
 // Column charts' marks: bars (each series its own colour, values printed on top when few), stacked bars, a combo's
 // bars with its lines, a histogram's touching bins and a range's floating windows. Columns are rounded only at their far end and stand on a baseline; while one column
 // is picked the others fade.
+import type { CSSProperties } from "react";
 import type { Band, ChartSpec } from "./chartData";
 import { fmt, partColour } from "./chartData";
 import { barPath, linePath } from "./chartGeometry";
@@ -32,7 +33,7 @@ export function BarMarks({ spec, layout, hover }: Props) {
         const end = yAt(v);
         return (
           <g key={`${k}-${i}`} opacity={shade(hover, i)}>
-            <path d={barPath(x, width, zero, end)} fill={partColour(k)} className="chart-bar" />
+            <path d={barPath(x, width, zero, end)} fill={partColour(k)} className={v < 0 ? "chart-bar chart-bar-down" : "chart-bar"} style={barOrder(i)} />
             {layout.valueLabels && (
               <text x={x + width / 2} y={v < 0 ? end + 14 : end - 6} textAnchor="middle" className="chart-value">
                 {fmt(v, s.unit ?? spec.unit)}
@@ -68,7 +69,7 @@ export function ComboMarks({ spec, layout, hover }: Props) {
   return (
     <g>
       {spec.series[0].data.map((v, i) => v === null ? null : (
-        <path key={i} d={barPath(xAt(i) - bar / 2, bar, zero, yAt(v))} fill={partColour(0)} opacity={shade(hover, i)} className="chart-bar" />
+        <path key={i} d={barPath(xAt(i) - bar / 2, bar, zero, yAt(v))} fill={partColour(0)} opacity={shade(hover, i)} className="chart-bar" style={barOrder(i)} />
       ))}
       <Baseline layout={layout} />
       {spec.series.slice(1).map((s, j) => {
@@ -135,4 +136,9 @@ export function RangeMarks({ spec, layout, hover }: Props) {
       })}
     </g>
   );
+}
+
+/** A bar's place along the x axis, for the stagger it grows in with when the chart arrives (styles.css .chart-arrive). */
+function barOrder(i: number): CSSProperties {
+  return { "--i": i } as CSSProperties;
 }

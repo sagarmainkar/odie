@@ -49,7 +49,7 @@ export function Table({ columns, rows, highlight, caption, rowInfo }: Props) {
               ))}
             </tr>
           </thead>
-          <tbody className="[&>tr:last-child>td]:border-b-0">
+          <tbody className="stagger [&>tr:last-child>td]:border-b-0">
             {order.map((r) => (
               <TableRow key={r} cells={rows[r]} details={rowInfo?.[r]} best={r === bestRow} look={{ columns: columns.length, inCard, numeric, change, largest, withBars, bestColumn }} />
             ))}

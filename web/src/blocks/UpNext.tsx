@@ -34,7 +34,7 @@ export function UpNext({ title, items }: { title?: string; items: UpNextItem[] }
     <section className="my-2 flex flex-col gap-2" data-block="upnext">
       {title && <div className="text-small font-bold text-muted px-0.5"><InlineText text={title} /></div>}
       <StripPeeks has={has}>
-        <div className="flex gap-2.5 overflow-x-auto no-scrollbar snap-x pb-1">
+        <div className="stagger flex gap-2.5 overflow-x-auto no-scrollbar snap-x pb-1">
           {items.map((item, i) => <Card key={i} item={item} />)}
         </div>
       </StripPeeks>

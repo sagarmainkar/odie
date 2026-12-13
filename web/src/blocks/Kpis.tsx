@@ -44,7 +44,7 @@ export function Kpis({ items }: { items: KpiItem[] }) {
   const several = items.filter((k) => k.trend).length >= 2;
   return (
     <StripPeeks has={items.some((k) => k.info?.length)}>
-      <div className={`grid grid-cols-2 ${wideColumns(items.length)} ${ODD_LAST_SPANS} gap-2 my-2`}>
+      <div className={`stagger grid grid-cols-2 ${wideColumns(items.length)} ${ODD_LAST_SPANS} gap-2 my-2`}>
         {items.map((k, i) => <KpiCard key={k.label} item={k} trendColour={several ? partColour(i) : undefined} />)}
       </div>
     </StripPeeks>

@@ -356,9 +356,18 @@ input, button, textarea { font-family: inherit; }
 :root[data-tod="night"] .morning-nudge { background: linear-gradient(135deg, rgba(238,127,154,.2), rgba(255,181,74,.12)); }
 
 /* Chart card: the line draws itself, the last point breathes */
-.chart-draw { animation: chart-draw 1.2s cubic-bezier(.2,.8,.2,1) forwards; }
-@keyframes chart-draw { to { stroke-dashoffset: 0; } }
-@media (prefers-reduced-motion: reduce) { .chart-draw { animation: none; stroke-dashoffset: 0; } }
+/* A chart that arrives while he watches draws itself once (ChartBlock.tsx, motion.ts chartArrivalClass): the line
+   traced by its stroke over 900ms, its end point and label appearing as the line reaches them, bars growing from the
+   baseline 40ms apart. From history it is simply there. */
+.chart-draw { stroke-dashoffset: 0; }
+.chart-arrive .chart-draw { animation: chart-draw 900ms var(--ease-out) 150ms backwards; }
+@keyframes chart-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.chart-arrive .chart-end-dot, .chart-arrive .chart-end { animation: fade-only 250ms ease 700ms backwards; }
+.chart-arrive .chart-bar { transform-box: fill-box; transform-origin: 50% 100%; animation: bar-grow var(--dur-enter) var(--ease-out) backwards;
+  animation-delay: calc(min(var(--i, 0), 5) * 40ms + 60ms); }
+.chart-arrive .chart-bar-down { transform-origin: 50% 0; }
+@keyframes bar-grow { from { transform: scaleY(0); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .chart-arrive .chart-draw, .chart-arrive .chart-bar, .chart-arrive .chart-end-dot, .chart-arrive .chart-end { animation: none; } }
 
 /* Charts (ChartBlock.tsx and its marks): drawn at their real width, stopping at 720px; a long line (60+ points) may
    take the board's full width. */
@@ -443,14 +452,14 @@ figure.chart:not(.chart-wide) { max-width: 720px; }
 
 /* The inline peek (a narrow board): in reading order under the item, its notch pointing up at the ⓘ. */
 .det-peek { position: relative; margin: 10px 0 8px; border: 1px solid var(--t-line-2); border-radius: 14px; background: var(--t-surface-2);
-  color: var(--t-ink); --det-notch-x: 24px; animation: det-in 160ms ease-out; }
+  color: var(--t-ink); --det-notch-x: 24px; }
 .det-peek-notch { position: absolute; top: -7px; left: calc(var(--det-notch-x) - 6px); width: 12px; height: 12px; transform: rotate(45deg);
   background: var(--t-surface-2); border-left: 1px solid var(--t-line-2); border-top: 1px solid var(--t-line-2); }
 .det-peek-at { min-width: 0; }
 /* In a grid that wraps (tiles, photos), the open details take a full-width row right after the item's own row. */
 .tiles-grid, .photo-grid { grid-auto-flow: row dense; }
 .tiles-grid > .det-peek-at, .photo-grid > .det-peek-at { grid-column: 1 / -1; }
-.tiles-grid > .det-peek-at > .det-peek, .photo-grid > .det-peek-at > .det-peek { margin: 0; }
+.tiles-grid > .det-peek-at .det-peek, .photo-grid > .det-peek-at .det-peek { margin: 0; }
 /* A calendar card's open event takes a full row of the card. */
 .cal-card > .det-peeks { grid-column: 1 / -1; }
 .cal-card > .det-peeks:empty { display: none; }
@@ -459,7 +468,7 @@ figure.chart:not(.chart-wide) { max-width: 720px; }
 /* The anchored panel (a wide board): over the board beside its ⓘ, a notch on the side that faces it. */
 .det-panel { position: absolute; z-index: 10; max-height: min(560px, calc(100vh - 16px)); display: flex; flex-direction: column;
   border: 1px solid var(--t-line-2); border-radius: 16px; background: var(--t-surface-2); color: var(--t-ink);
-  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: 0 22px 48px -20px rgba(0,0,0,.4); animation: det-in 140ms ease-out; }
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: 0 22px 48px -20px rgba(0,0,0,.4); animation: panel-in 200ms var(--ease-out) backwards; transform-origin: 0 var(--det-notch, 50%); }
 /* The notch sits outside the edge, so the panel never clips; its body scrolls under the title instead. */
 .det-panel > .det-body { min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .det-panel-notch { position: absolute; width: 12px; height: 12px; transform: rotate(45deg); background: var(--t-surface-2); border: 0 solid var(--t-line-2); }
@@ -468,7 +477,18 @@ figure.chart:not(.chart-wide) { max-width: 720px; }
 .det-panel[data-side="below"] > .det-panel-notch { top: -7px; left: calc(var(--det-notch) - 6px); border-left-width: 1px; border-top-width: 1px; }
 .det-panel[data-side="above"] > .det-panel-notch { bottom: -7px; left: calc(var(--det-notch) - 6px); border-right-width: 1px; border-bottom-width: 1px; }
 @keyframes det-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .det-peek, .det-panel { animation: none; } }
+/* The panel grows from 0.98 at the corner nearest its ⓘ: the notch's side, at the notch. */
+.det-panel[data-side="left"] { transform-origin: 100% var(--det-notch, 50%); }
+.det-panel[data-side="below"] { transform-origin: var(--det-notch, 50%) 0; }
+.det-panel[data-side="above"] { transform-origin: var(--det-notch, 50%) 100%; }
+/* The inline peek unfolds with its height and opacity over --dur (grid rows 0fr to 1fr: nothing is measured) and folds
+   the same way when it closes. The inner box reaches 8px above, so the notch is never clipped. */
+.det-fold { display: grid; grid-template-rows: 1fr; animation: fold-open var(--dur) var(--ease-out) backwards; }
+.det-fold > div { min-height: 0; overflow: hidden; margin-top: -8px; padding-top: 8px; }
+.det-fold[data-closing] { animation: fold-shut var(--dur) var(--ease-out) forwards; pointer-events: none; }
+@keyframes fold-open { from { grid-template-rows: 0fr; opacity: 0; } to { grid-template-rows: 1fr; opacity: 1; } }
+@keyframes fold-shut { from { grid-template-rows: 1fr; opacity: 1; } to { grid-template-rows: 0fr; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .det-panel, .det-fold, .det-fold[data-closing] { animation-duration: 1ms; } }
 
 /* The collage: one large and two small in the panel, two side by side in the peek; "+N" over the last tile. */
 .collage { display: grid; gap: 4px; height: 156px; margin: 6px 0 10px; border-radius: 12px; overflow: hidden; }
@@ -962,12 +982,15 @@ figure.chart:not(.chart-wide) { max-width: 720px; }
 
 /* Arriving: a message (his bubble, Odie's) rises 8px into place; a drawn board or card also comes out of a 6px blur.
    Only what arrives while the chat is open gets these classes (motion.ts risesIn); history is simply there. */
-.rise, .msg-rise { animation: rise var(--dur-enter) var(--ease-out) both; }
-.build { animation: build var(--dur-enter) var(--ease-out) both; }
-@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
-@keyframes build { from { opacity: 0; filter: blur(6px); transform: translateY(8px); } }
+/* The fill is backwards only: the start holds through a delay, and once it ends nothing is kept on the element. A kept
+   end state (fill both) leaves Safari holding a filter or transform layer on something that stays, which it may draw
+   soft; every arriving keyframe also ends on none, never on blur(0) or translateY(0). */
+.rise, .msg-rise { animation: rise var(--dur-enter) var(--ease-out) backwards; }
+.build { animation: build var(--dur-enter) var(--ease-out) backwards; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes build { from { opacity: 0; filter: blur(6px); transform: translateY(8px); } to { opacity: 1; filter: none; transform: none; } }
 /* A board's direct pieces follow 40ms apart, at most six steps, the rest together (motion.ts staggerDelay). */
-.build :is([data-block]:not([data-block="timeline"]), .stagger) > * { animation: rise var(--dur-enter) var(--ease-out) both; animation-delay: 240ms; }
+.build :is([data-block]:not([data-block="timeline"]), .stagger) > * { animation: rise var(--dur-enter) var(--ease-out) backwards; animation-delay: 240ms; }
 .build :is([data-block]:not([data-block="timeline"]), .stagger) > :nth-child(1) { animation-delay: 40ms; }
 .build :is([data-block]:not([data-block="timeline"]), .stagger) > :nth-child(2) { animation-delay: 80ms; }
 .build :is([data-block]:not([data-block="timeline"]), .stagger) > :nth-child(3) { animation-delay: 120ms; }
@@ -1054,3 +1077,162 @@ figure.chart:not(.chart-wide) { max-width: 720px; }
 /* Tabs (for a tabs block): the underline slides to the chosen tab over --dur. */
 .tab-underline { transition: transform var(--dur) var(--ease-out), width var(--dur) var(--ease-out); }
 @media (prefers-reduced-motion: reduce) { .tab-underline { transition-duration: 100ms; } }
+
+/* ---------- Crisp: the blocks (blocks/*.tsx) ----------
+   Inside a board colour only says a status. Odie's tint becomes the well and its violet ink the second ink, so icon
+   tiles, a highlighted table row, a rank, a callout and a quote's rule are grey; links stay violet, and the green
+   "Best", the tick and the amber and red states keep their colours. Busy-day dots and progress fills are second ink. */
+:root[data-style="crisp"] .blocks { --color-ember-tint: var(--t-well); --t-brand-tint: var(--t-well); --color-brand: var(--t-ink-2); }
+:root[data-style="crisp"] .blocks .bg-ember-tint.text-ember-text, :root[data-style="crisp"] .blocks .bg-ember-tint > .text-ember-text { color: var(--t-ink-2); }
+:root[data-style="crisp"] .blocks .border-ember-text { border-color: var(--t-ink); }
+:root[data-style="crisp"] .blocks .bg-ember-tint.text-ember-text.border-ember-text { color: var(--t-ink); }
+/* A row's letter: a well-coloured rounded square with the letter in ink, not a coloured disc. */
+:root[data-style="crisp"] .row-initial { background: var(--t-well) !important; color: var(--t-ink); border-radius: 12px; font-weight: 600; }
+/* Words that only label (a streak's name, a saved event's time): second ink, not violet. */
+:root[data-style="crisp"] .blocks .uppercase.text-ember-text, :root[data-style="crisp"] [data-block="calendar_add"] .text-ember-text:not(a) { color: var(--t-ink-2); }
+
+/* Up next: each card takes its content's height, its lines 12px apart; the time still sits at the foot when a
+   neighbour is taller. */
+:root[data-style="crisp"] [data-block="upnext"] .kind-card { min-height: 0; gap: 12px; padding: 14px; }
+:root[data-style="crisp"] [data-block="upnext"] .kind-card > * { margin-top: 0; padding-top: 0; min-height: 0; }
+:root[data-style="crisp"] [data-block="upnext"] .kind-card > :last-child { margin-top: 0; }
+:root[data-style="crisp"] [data-block="upnext"] .stagger { align-items: flex-start; }
+:root[data-style="crisp"] [data-block="upnext"] .kind-card > :first-child > :last-child { width: 36px; height: 36px; border-radius: 12px; }
+
+/* Calendar: the weekday beside the next event is muted; "Ask about it" is a secondary pill on the well, on the
+   next event's line where the card has room and under it where it has not; the week's chosen day's dot is the
+   solid's own ink. */
+:root[data-style="crisp"] .cal-card .text-ember-text { color: var(--t-muted); font-weight: 500; }
+:root[data-style="crisp"] .cal-card .cal-title { flex-basis: 100%; }
+:root[data-style="crisp"] .cal-card .cal-ask { margin-left: 0; height: 32px; padding: 0 12px; font-size: 13px; background: var(--t-well); color: var(--t-ink); }
+@container (min-width: 28rem) { :root[data-style="crisp"] .cal-card .cal-ask { margin-left: auto; } }
+:root[data-style="crisp"] .cal-week .bg-solid i { background: var(--t-on-solid); }
+:root[data-style="crisp"] .cal-events > span { border-color: transparent; background: var(--t-well); }
+
+/* Suggestions: each change a card with the ring; Accept and Skip both secondary pills on the well. */
+:root[data-style="crisp"] [data-block="suggestions"] .rounded-control { border-color: transparent; background: var(--t-surface); box-shadow: var(--t-ring); border-radius: 14px; }
+:root[data-style="crisp"] [data-block="suggestions"] .pill-solid { background: var(--t-well); color: var(--t-ink); }
+
+/* A titled section: its first and last blocks sit on the card's own padding, not on a margin of their own too. */
+:root[data-style="crisp"] .section-card > .flex-col > :first-child { margin-top: 0; }
+:root[data-style="crisp"] .section-card > .flex-col > :last-child { margin-bottom: 0; }
+:root[data-style="crisp"] .section-card .list-block > :last-child [class*="py-3"] { padding-bottom: 4px; }
+:root[data-style="crisp"] .section-card .list-block > :first-child [class*="py-3"] { padding-top: 6px; }
+
+/* A quote: a fine grey rule, upright words. Person: a well disc with the letters in ink. */
+:root[data-style="crisp"] [data-block="quote"] { border-left-width: 2px; border-color: var(--t-line-2); }
+:root[data-style="crisp"] [data-block="quote"] blockquote { font-style: normal; }
+
+/* Details: the panel is a card with the ring (no blur, no soft drop), the inline peek is the well; both radius 14,
+   the notch in the same colour so it reads in both looks. The ⓘ while open is solid ink. */
+:root[data-style="crisp"] .det-panel { border: 0; border-radius: 14px; background: var(--t-surface); box-shadow: var(--t-ring), 0 12px 32px -16px rgba(0,0,0,.22);
+  -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-style="crisp"][data-tod="night"] .det-panel { box-shadow: var(--t-ring), 0 12px 32px -16px rgba(0,0,0,.6); }
+:root[data-style="crisp"] .det-panel-notch { background: var(--t-surface); border-color: transparent; border-radius: 2px;
+  box-shadow: -.5px .5px 0 rgba(0,0,0,.16); }
+:root[data-style="crisp"] .det-panel[data-side="left"] > .det-panel-notch { box-shadow: .5px -.5px 0 rgba(0,0,0,.16); }
+:root[data-style="crisp"] .det-panel[data-side="below"] > .det-panel-notch { box-shadow: -.5px -.5px 0 rgba(0,0,0,.16); }
+:root[data-style="crisp"] .det-panel[data-side="above"] > .det-panel-notch { box-shadow: .5px .5px 0 rgba(0,0,0,.16); }
+:root[data-style="crisp"][data-tod="night"] .det-panel-notch { box-shadow: -.5px .5px 0 rgba(255,255,255,.16); }
+:root[data-style="crisp"][data-tod="night"] .det-panel[data-side="left"] > .det-panel-notch { box-shadow: .5px -.5px 0 rgba(255,255,255,.16); }
+:root[data-style="crisp"][data-tod="night"] .det-panel[data-side="below"] > .det-panel-notch { box-shadow: -.5px -.5px 0 rgba(255,255,255,.16); }
+:root[data-style="crisp"][data-tod="night"] .det-panel[data-side="above"] > .det-panel-notch { box-shadow: .5px .5px 0 rgba(255,255,255,.16); }
+:root[data-style="crisp"] .det-peek { border: 0; border-radius: 14px; background: var(--t-well); }
+:root[data-style="crisp"] .det-peek-notch { background: var(--t-well); border: 0; border-radius: 2px; }
+:root[data-style="crisp"] .det-title { font-weight: 600; }
+:root[data-style="crisp"] .det-fact > dd { font-weight: 500; }
+:root[data-style="crisp"] .det-close:hover { background: var(--t-surface); }
+:root[data-style="crisp"] .det-peek .det-close:hover { background: var(--t-surface); }
+:root[data-style="crisp"] .det-peek .bg-well { background: var(--t-surface); }
+:root[data-style="crisp"] .det-peek .det-fact > dt, :root[data-style="crisp"] .det-peek .det-fact > dd { border-top-color: var(--t-line-2); }
+:root[data-style="crisp"] .collage { border-radius: 10px; }
+:root[data-style="crisp"] .collage-more { font-weight: 600; }
+:root[data-style="crisp"] .collage-fewer { border: 0; background: var(--t-surface); box-shadow: var(--t-ring); font-weight: 600; }
+:root[data-style="crisp"] .det-actions .pill { height: 32px; padding: 0 12px; font-size: 13px; }
+:root[data-style="crisp"] .det-panel .det-actions .pill:not(.pill-solid) { background: var(--t-well); box-shadow: none; }
+:root[data-style="crisp"] .det-peek .det-actions .pill:not(.pill-solid) { background: var(--t-surface); box-shadow: var(--t-ring); }
+
+/* A chart with one series draws it in ink (ChartBlock.tsx drawsInInk); two or more keep the calm palette. */
+:root[data-style="crisp"] .chart-ink { --t-chart-1: var(--t-ink); }
+
+/* ---------- Crisp: the composer's own pieces (components/CrispComposer.tsx) ----------
+   Think harder, when on, is a small well chip on its own row above the field: 26px, the brain at 14px, 13px 500, one
+   line. Its row folds open and shut with height and opacity over --dur. Talk is a round 44px disc beside Send. */
+.think-row { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows var(--dur) var(--ease-out), opacity var(--dur) var(--ease-out); }
+.think-row[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
+.think-row > div { min-height: 0; overflow: hidden; display: flow-root; }
+.think-chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; margin-left: 2px; padding: 0 10px; border-radius: 999px; background: var(--t-well); color: var(--t-ink);
+  font-size: 13px; line-height: 18px; font-weight: 500; white-space: nowrap; margin-bottom: 6px; }
+.think-chip svg { width: 14px; height: 14px; }
+.crisp-talk { width: 44px; height: 44px; flex: none; border-radius: 999px; display: grid; place-items: center; background: var(--t-well); color: var(--t-ink); }
+@media (prefers-reduced-motion: reduce) { .think-row { transition-duration: 1ms; } }
+
+/* The chat header's face holds still at rest in Crisp (motion answers events; nothing loops but working and waiting).
+   An endless scale animation makes Safari draw the face, and what shares its layer, from a cached picture that can
+   look soft beside the sharp buttons. It still moves while Odie listens, thinks, speaks or waits. */
+:root[data-style="crisp"] .chat-head .orb.breathe, :root[data-style="crisp"] .chat-head .av.breathe { animation: none; }
+/* A tab's panel comes in 14px from the side its tab lies on (blocks/Containers.tsx Tabs). */
+.tab-from-right { animation: from-right 350ms var(--ease-out) backwards; }
+.tab-from-left { animation: from-left 350ms var(--ease-out) backwards; }
+@keyframes from-right { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+@keyframes from-left { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tab-from-right, .tab-from-left { animation: fade-only 100ms linear backwards; } }
+/* A photo opened large fades in, the photo scaling up from 0.96 (blocks/PhotoLarge.tsx). */
+.photo-large { animation: fade-only 200ms var(--ease-std) backwards; }
+.photo-large > img { animation: photo-in var(--dur) var(--ease-out) backwards; }
+@keyframes photo-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .photo-large > img { animation: fade-only 100ms linear backwards; } }
+
+/* The chat's header in Crisp: round discs at the sides, the face, name and chevron centred between them, the status
+   line under the name in 12px muted. Both sides take equal room so the middle sits in the true centre. */
+:root[data-style="crisp"] .chat-head { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+:root[data-style="crisp"] .chat-head > :first-child { justify-self: start; }
+:root[data-style="crisp"] .chat-head > :last-child { justify-self: end; }
+:root[data-style="crisp"] .chat-head-status { font-size: 12px; line-height: 16px; }
+/* The placeholder stays on one line in a narrow field (320px), cut with an ellipsis, so the empty field never grows. */
+.crisp-field textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root[data-style="crisp"] [data-block="quote"] blockquote { border: 0; padding: 0; margin: 0; color: var(--t-ink); }
+:root[data-style="crisp"] [data-block="result"] ul { margin-bottom: 0; }
+:root[data-style="crisp"] [data-block="result"] > :last-child { margin-bottom: 0; }
+/* Scrolling: the chat's header and composer gain a hairline (the line token) only once content is under them, fading
+   in over --dur-fast (Chat.tsx data-edge, motion.ts edgeLines). */
+.chat-head, .chat-composer { transition: box-shadow var(--dur-fast) var(--ease-std); }
+:root[data-style="crisp"] .chat-head[data-edge="true"] { box-shadow: 0 1px 0 var(--t-line); }
+:root[data-style="crisp"] .chat-composer { position: relative; }
+:root[data-style="crisp"] .chat-composer::before { content: ""; position: absolute; left: -12px; right: -12px; top: 0; height: 1px; background: var(--t-line);
+  opacity: 0; transition: opacity var(--dur-fast) var(--ease-std); pointer-events: none; }
+:root[data-style="crisp"] .chat-composer[data-edge="true"]::before { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .chat-head, .chat-composer, .chat-composer::before { transition: none; } }
+/* A busy button keeps its label's width (held by an invisible copy) and shows a 14px ring in its place
+   (components/BusyLabel.tsx); the swap fades over --dur-fast. */
+.busy-swap { display: inline-grid; place-items: center; }
+.busy-swap::before { content: attr(data-label); grid-area: 1 / 1; visibility: hidden; white-space: nowrap; }
+.busy-ring { grid-area: 1 / 1; width: 14px; height: 14px; border-radius: 999px; border: 1.5px solid currentColor; border-right-color: transparent;
+  animation: busy-spin .7s linear infinite, fade-only var(--dur-fast) var(--ease-std) backwards; }
+@keyframes busy-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .busy-ring { animation: busy-spin 1.4s linear infinite; } }
+/* Skeleton rows (components/Skeleton.tsx): hidden for the first 150ms so a quick load never flashes them, then a
+   slow breathe; the real content fades in over --dur (.skel-done). */
+.skel-rows { animation: fade-only var(--dur) var(--ease-std) 150ms backwards; }
+:where(.skel-block) { border-radius: 6px; }
+.skel-block { display: block; background: var(--t-well); animation: skel-breathe 1.6s ease-in-out infinite; }
+@keyframes skel-breathe { 50% { opacity: .55; } }
+.skel-done { animation: fade-only var(--dur) var(--ease-std) backwards; }
+@media (prefers-reduced-motion: reduce) { .skel-rows, .skel-done { animation: none; } .skel-block { animation: none; } }
+/* Crisp: the chat list's "Today's chat" tile is the well with second ink, like the blocks' tiles (colour = status). */
+:root[data-style="crisp"] .today-tile { background: var(--t-well); color: var(--t-ink-2); }
+/* While a reply streams, each new paragraph, list or block fades in over 120ms. React keeps the earlier ones mounted,
+   so only the newest piece animates, once; single words inside a paragraph come in as they are typed. */
+.md.is-streaming > * { animation: fade-only 120ms var(--ease-std) backwards; }
+@media (prefers-reduced-motion: reduce) { .md.is-streaming > * { animation: none; } }
+/* M4: a swipeable Pulse card (components/SwipeCard.tsx). Vertical panning stays the page's; the card follows a
+   sideways finger with no transition, springs back over --dur with --ease-out, and slides out in 180ms. Under it a
+   flat well-coloured strip says the move on the side being revealed. */
+.swipe-wrap { position: relative; border-radius: inherit; }
+.swipe-card { position: relative; touch-action: pan-y; }
+.swipe-wrap[data-moving="back"] .swipe-card { transition: transform var(--dur) var(--ease-out); }
+.swipe-wrap[data-moving="out"] .swipe-card { transition: transform 180ms var(--ease-std); }
+.swipe-strip { position: absolute; inset: 0; border-radius: inherit; background: var(--t-well); color: var(--t-ink-2); display: flex; align-items: center;
+  gap: 8px; padding: 0 22px; font-size: 14px; font-weight: 600; }
+.swipe-strip[data-side="right"] { justify-content: flex-end; }
+@media (prefers-reduced-motion: reduce) { .swipe-wrap[data-moving] .swipe-card { transition: none; } }

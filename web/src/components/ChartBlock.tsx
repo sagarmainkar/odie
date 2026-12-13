@@ -2,9 +2,10 @@
 // donuts, and horizontal bars, have files of their own. Hand-drawn SVG at the width the chart has on screen: the sums
 // behind it are in chartData.ts, where things go in chartLayout.ts, the marks in *Marks.tsx, the hover card in
 // ChartTip.tsx.
-import { useId, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useContext, useId, useMemo, useRef, useState, type PointerEvent } from "react";
+import { Arriving, chartArrivalClass } from "../motion";
 import {
-  binTotals, changePct, chartScales, fmt, fmtSpan, isOnRightScale, kindToDraw, maxSeries, pieSlices, stackSeries, totalAt,
+  binTotals, changePct, chartScales, drawsInInk, fmt, fmtSpan, isOnRightScale, kindToDraw, maxSeries, pieSlices, stackSeries, totalAt,
   type ChartKind, type ChartSeries, type ChartSpec,
 } from "./chartData";
 import { namesFitAtEnds, seriesEnds, xyLayout, xyTip, type XYLayout } from "./chartLayout";
@@ -86,6 +87,14 @@ const WIDE_FROM = 60;  // a line with this many points may be drawn wider than t
  *  as rows: see kindToDraw) have drawings of their own; the rest (line, bar, area, stacked, combo, histogram, range)
  *  go up and down. */
 export function ChartBlock({ spec }: { spec: ChartSpec }) {
+  const drawing = chartDrawing(spec);
+  if (!drawsInInk(spec)) return drawing;
+  // One series: in Crisp it is drawn in ink (the palette's first place is ink inside this wrapper, which draws no box).
+  return <div className="chart-ink contents">{drawing}</div>;
+}
+
+/** The drawing for the chart's kind. */
+function chartDrawing(spec: ChartSpec) {
   if (spec.type === "gauge") return <Gauge spec={spec} />;
   if (spec.type === "bullet") return <Bullet spec={spec} />;
   if (spec.type === "funnel") return <Funnel spec={spec} />;
@@ -130,8 +139,10 @@ function XYChart({ spec }: { spec: ChartSpec }) {
   const namedAtEnds = namesFitAtEnds(spec, width);
   const legend = spec.type === "combo" || (spec.type === "bar" && spec.series.length > 1) || (severalLines && !namedAtEnds);
   const wide = spec.type === "line" && n >= WIDE_FROM;
+  // A chart in a reply that arrived while he watched draws itself once (motion.ts); one from history is simply there.
+  const arrival = chartArrivalClass(useContext(Arriving));
   return (
-    <figure className={`chart${wide ? " chart-wide" : ""} surface rounded-card px-4 pt-4 pb-3 my-2`}>
+    <figure className={`chart${wide ? " chart-wide" : ""} ${arrival} surface rounded-card px-4 pt-4 pb-3 my-2`}>
       <Headline spec={spec} hover={hover} />
       <div ref={plot} className="relative mt-2">
         <svg ref={svg} width="100%" height={layout.H} viewBox={`0 0 ${layout.W} ${layout.H}`} className="chart-svg"

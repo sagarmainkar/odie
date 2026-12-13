@@ -21,8 +21,8 @@ describe("details layout", () => {
   });
 
   it("places the panel right of the ⓘ, else left, in board coordinates", () => {
-    expect(placePanel({ left: 40, top: 100, width: 22, height: 22 }, board, panel, view)).toEqual({ side: "right", left: 70, top: 87 });
-    expect(placePanel({ left: 860, top: 100, width: 22, height: 22 }, board, panel, view)).toEqual({ side: "left", left: 512, top: 87 });
+    expect(placePanel({ left: 40, top: 100, width: 22, height: 22 }, board, panel, view)).toEqual({ side: "right", left: 76, top: 87 });
+    expect(placePanel({ left: 860, top: 100, width: 22, height: 22 }, board, panel, view)).toEqual({ side: "left", left: 506, top: 87 });
   });
 
   it("places the panel below or above when neither side has room", () => {
@@ -47,7 +47,7 @@ describe("details layout", () => {
 
   it("measures from the board's corner, wherever the board sits on the page", () => {
     const moved = { left: 100, top: 50, width: 900, height: 1200 };
-    expect(placePanel({ left: 140, top: 150, width: 22, height: 22 }, moved, panel, view)).toEqual({ side: "right", left: 70, top: 87 });
+    expect(placePanel({ left: 140, top: 150, width: 22, height: 22 }, moved, panel, view)).toEqual({ side: "right", left: 76, top: 87 });
   });
 
   it("tells a facts table from a table with headers", () => {

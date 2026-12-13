@@ -24,6 +24,7 @@ import { InCard } from "./InCard";
 import { InlineText } from "./InlineText";
 import { isTopLayer, popLayer, pushLayer } from "./overlays";
 import type { Block } from "./parse";
+import { FOLD_MS, wantsLessMotion } from "../motion";
 
 const MARK = "det-mark";
 
@@ -189,7 +190,9 @@ const NOTCH_MARGIN = 14;
  *  under the item, with a notch pointing up at the ⓘ. It scrolls itself into view when it opens; its notch follows the
  *  ⓘ (after every draw, when a strip scrolls sideways and when it changes width). Esc closes it when focus is on the
  *  board (or nowhere): Esc in the chat's composer leaves it be. */
-export function DetailsPeek({ title, meta, info, onClose }: { title: string; meta?: string; info: Block[]; onClose: () => void }) {
+export function DetailsPeek({ title, meta, info, onClose, closing = false }: {
+  title: string; meta?: string; info: Block[]; onClose: () => void; closing?: boolean;
+}) {
   const root = useRef<HTMLElement | null>(null);
   const heading = useRef<HTMLDivElement | null>(null);
   const titleId = useId();
@@ -240,15 +243,27 @@ export function DetailsPeek({ title, meta, info, onClose }: { title: string; met
   }, []);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
-    const reduced = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const behavior = reduced ? "auto" : "smooth";
-    root.current?.scrollIntoView?.({ block: "nearest", behavior });
+    // It unfolds over --dur: scroll it into view once it has its full height.
+    const reduced = wantsLessMotion();
+    let behavior: ScrollBehavior = "smooth";
+    let wait = FOLD_MS;
+    if (reduced) {
+      behavior = "auto";
+      wait = 0;
+    }
+    const timer = setTimeout(() => root.current?.scrollIntoView?.({ block: "nearest", behavior }), wait);
+    return () => clearTimeout(timer);
   }, []);
+  // The fold: the peek opens and closes with its height (grid rows 0fr to 1fr, nothing measured) and its opacity.
   return (
-    <section ref={root} className="det-peek" role="region" aria-label={detailsLabel(title)} data-details>
-      <span className="det-peek-notch" aria-hidden="true" />
-      <DetailsContent title={title} meta={meta} info={info} compact onClose={onClose} titleId={titleId} titleRef={heading} />
-    </section>
+    <div className="det-fold" data-closing={closing || undefined}>
+      <div>
+        <section ref={root} className="det-peek" role="region" aria-label={detailsLabel(title)} data-details>
+          <span className="det-peek-notch" aria-hidden="true" />
+          <DetailsContent title={title} meta={meta} info={info} compact onClose={onClose} titleId={titleId} titleRef={heading} />
+        </section>
+      </div>
+    </div>
   );
 }
 
