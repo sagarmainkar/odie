@@ -1,45 +1,69 @@
-// An item's ⓘ and its details (Details.tsx draws them), for any block whose items carry `info`.
-//   const details = useDetails({info: stop.info, infoTitle: stop.infoTitle, title: stop.title, meta: "10:00 · Mall Rd"});
-//   … {details.has && details.mark} …   (the ⓘ, with the open details attached, wherever the item puts it)
-import { AnimatePresence } from "framer-motion";
-import { useCallback, useContext, useRef, useState, type ReactNode } from "react";
-import { DetailsLayer, InfoMark } from "./Details";
+// What an item with details draws, as hermes-genui's useInfo does (core/info/useInfo.tsx): its ⓘ, and the peek it
+// places right after itself while its details are open inline (a wide board shows them in its panel instead,
+// Details.tsx). One call per item:
+//   const details = useDetails({info: stop.info, infoTitle: stop.infoTitle, title: "Kempty Falls", meta: "10:00 · Kempty Rd"});
+//   <div>…{details.mark}</div>{details.peek}     (the ⓘ where the item's mark belongs; the peek after the item, never
+//                                                inside its tappable part)
+// Nothing is drawn (has false, no mark, no peek) for an item without details, for one drawn inside details (nothing
+// nests) and outside a board.
+import { useContext, useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { DetailsPeek, InfoMark } from "./Details";
+import { useDetailsBoard } from "./DetailsBoard";
 import { DrawBlocks, InDetails } from "./detailsContext";
 import type { Block } from "./parse";
 
 export type UseDetails = {
   /** Whether the item has details to show (and so an ⓘ). */
   has: boolean;
-  /** The ⓘ, with the open details attached; the item places it where its mark belongs. */
+  /** The ⓘ, for the item to place where its mark belongs. */
   mark: ReactNode;
-  /** Opens or closes the details. */
-  toggle: () => void;
+  /** The open details, for the item to place right after itself; null when shut or open as the board's panel. */
+  peek: ReactNode;
+  /** What tapping the item does when it has no tap of its own: the same as tapping the ⓘ (opens, or closes). */
+  open: () => void;
 };
 
-const NOTHING: UseDetails = { has: false, mark: null, toggle: () => {} };
+const NOTHING: UseDetails = { has: false, mark: null, peek: null, open: () => {} };
 
-/** An item's ⓘ and its details. Nothing (no ⓘ) for an item without details, inside details (nothing nests) or outside
- *  a reply. `meta` is a line under the title in the panel: a stop's time and place. */
+/** An item's ⓘ and its details. `meta` is a line under the title in the details: a stop's time and place. `markClass`
+ *  restyles the ⓘ (white on a dark dot over a photo). */
 export function useDetails({ info, infoTitle, title, meta, markClass }: {
   info?: Block[]; infoTitle?: string; title: string; meta?: string; markClass?: string;
 }): UseDetails {
   const inDetails = useContext(InDetails);
   const draw = useContext(DrawBlocks);
-  const [open, setOpen] = useState(false);
-  const markRef = useRef<HTMLButtonElement>(null);
-  const close = useCallback(() => setOpen(false), []);
-  if (!info?.length || inDetails || !draw) return NOTHING;
-
+  const board = useDetailsBoard();
+  const id = useId();
+  const markRef = useRef<HTMLButtonElement | null>(null);
   const shownTitle = infoTitle ?? title;
-  const toggle = () => setOpen((was) => !was);
-  const mark = (
-    <>
-      <InfoMark ref={markRef} title={shownTitle} expanded={open} onToggle={toggle} className={markClass} />
-      <AnimatePresence>
-        {open && <DetailsLayer key="details" anchor={markRef} title={shownTitle} meta={meta} info={info} onClose={close} />}
-      </AnimatePresence>
-    </>
-  );
-  return { has: true, mark, toggle };
-}
+  // While its details are open, the item keeps them current after every draw (a fence still streaming in can change
+  // them); details that went away close.
+  useLayoutEffect(() => {
+    const anchor = markRef.current;
+    if (inDetails || !board || !draw || board.open?.id !== id) return;
+    if (!info?.length || !anchor) {
+      board.close();
+      return;
+    }
+    board.update({ id, info, title: shownTitle, meta, anchor });
+  });
+  // Leaving the page, the item asks the board to check its open details again (a tab switch redraws only the tabs).
+  const recheck = useRef(board?.recheck);
+  recheck.current = board?.recheck;
+  useLayoutEffect(() => () => recheck.current?.(), []);
+  if (!info?.length || inDetails || !board || !draw) return NOTHING;
 
+  const isOpen = board.open?.id === id;
+  const open = () => {
+    const anchor = markRef.current;
+    if (anchor) board.toggle({ id, info, title: shownTitle, meta, anchor });
+  };
+  const close = () => {
+    board.close();
+    markRef.current?.focus({ preventScroll: true });  // the ⓘ sits just above the details: no jump
+  };
+  let peek: ReactNode = null;
+  if (isOpen && board.open?.mode === "peek") peek = <DetailsPeek title={shownTitle} meta={meta} info={info} onClose={close} />;
+  const mark = <InfoMark ref={markRef} title={shownTitle} expanded={isOpen} onToggle={open} className={markClass} />;
+  return { has: true, mark, peek, open };
+}

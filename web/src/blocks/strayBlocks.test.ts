@@ -51,7 +51,7 @@ describe("stray block fences and tags", () => {
   });
 
   it("leaves names the app doesn't draw, and fences with their own readers, untouched", () => {
-    const unknown = '```odie-weather\n{"city": "Ooty"}\n```\n\n<marquee title="x">Hello</marquee>';
+    const unknown = '```odie-rocket\n{"city": "Ooty"}\n```\n\n<marquee title="x">Hello</marquee>';
     expect(tidyStrayBlocks(unknown)).toBe(unknown);
     const own = '```odie-images\n{"images": []}\n```\n```odie-chart\n{"type": "bar"}\n```';
     expect(tidyStrayBlocks(own)).toBe(own);

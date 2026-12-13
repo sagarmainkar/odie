@@ -17,6 +17,8 @@ per rule. This file never changes a board: show_blocks stores it as given, once 
 from __future__ import annotations
 
 import json
+import re
+from datetime import date, datetime
 from typing import Any
 
 from odie.blocks import CHART_KINDS, kinds as catalogue_kinds
@@ -37,11 +39,15 @@ WIDE = {"chart", "tiles", "timeline", "progress", "streak", "flip", "heatmap", "
 
 # Details (info): which blocks may go inside them, how many, and the title's length (parse/info.ts, from hermes-genui).
 INFO_KINDS = {"images", "image", "text", "heading", "table", "chart", "kpis", "stat", "list", "link", "button",
-              "actions", "badge", "callout", "source", "divider", "row", "section"}
+              "actions", "badge", "callout", "source", "divider", "row", "section", "calendar_add", "person", "quote",
+              "weather"}
+# Blocks that never carry details of their own (an item inside one still can).
+NO_OWN_INFO = {"row", "section", "grid", "columns", "tabs", "heading", "text", "divider", "badge"}
 MAX_INFO_BLOCKS = 6
-MAX_ITEMS_WITH_INFO = 12
+MAX_ITEMS_WITH_INFO = 12  # in one block
+MAX_INFO_ON_BOARD = 24  # items and blocks with details, on the whole board
+MAX_POINT_INFO = 12  # chart labels with details
 INFO_TITLE_MAX = 60
-INFO_PLACES = "a timeline stop, a list or table row, a tile, a kpi or a chart"
 
 # Chart kinds that read their labels from x, one value per label in each series' data.
 X_KINDS = {"line", "bar", "area", "stacked", "hbar", "combo", "pie", "donut", "histogram", "funnel", "pareto",
@@ -69,7 +75,30 @@ def check_board(blocks: Any) -> list[str]:
     problems: list[str] = []
     for i, block in enumerate(blocks):
         problems += _check_block(block, str(i), depth=0, in_info=False)
+    with_info = count_details(blocks)
+    if with_info > MAX_INFO_ON_BOARD:
+        problems.append(f"blocks: details on {with_info} items; at most {MAX_INFO_ON_BOARD} on a board, only where a "
+                        "tap helps")
     return problems
+
+
+def count_details(node: Any) -> int:
+    """How many items and blocks on a board carry details (an "info" list), as the web reader counts them for its cap
+    of 24: every object anywhere in the board, never looking inside details themselves or a chart's point_info.
+      [a timeline with 3 stops with info, a chart with info] -> 4
+      [a list whose row has info holding a list whose row has info] -> 1 (the inner one is refused on its own)"""
+    if isinstance(node, list):
+        return sum(count_details(child) for child in node)
+    if not isinstance(node, dict):
+        return 0
+    total = 0
+    for key, value in node.items():
+        if key in ("info", "point_info"):
+            continue
+        total += count_details(value)
+    if isinstance(node.get("info"), list):
+        total += 1
+    return total
 
 
 def as_board(raw: Any) -> Any:
@@ -236,19 +265,22 @@ def _misnamed(obj: dict, names: tuple[str, ...]) -> str | None:
 # --- details (info) ---------------------------------------------------------------------------------------------
 
 def _check_details(block: dict, kind: str, path: str, in_info: bool) -> list[str]:
-    """Problems with the details a block and its items carry. Details go on the items of a timeline, list, table,
-    tiles or kpis, and on a chart as a whole; nowhere else, and never inside details.
+    """Problems with the details a block and its items carry (parse/info.ts). Items carry them in the blocks made of
+    items (_detail_items); any other block on itself, except the ones that never do (NO_OWN_INFO); a chart's points
+    in point_info. Never inside details.
       chart with "info": [text]                    -> []
-      callout with "info": [text]                  -> ['0.info: details go on a timeline stop, a list or table ...']
-      list whose 13 rows each have info            -> ['0: details on 13 items; at most 12 per block']"""
+      text with "info": [text]                     -> ["0.info: a text takes no details of its own; ..."]
+      list whose 13 rows each have info            -> ["0: details on 13 items; at most 12 per block, ..."]"""
     problems: list[str] = []
     if "info" in block:
         if in_info:
             problems.append(f"{path}.info: no details inside details")
-        elif kind != "chart":
-            problems.append(f"{path}.info: details go on {INFO_PLACES}; not on a {kind}")
+        elif kind in NO_OWN_INFO:
+            problems.append(f"{path}.info: a {kind} takes no details of its own; put them on a block or an item in it")
         else:
             problems += _check_info(block, path)
+    if "point_info" in block:
+        problems += _check_point_info(block, kind, path, in_info)
     items = list(_detail_items(block, kind, path))
     with_info = [(item, here) for item, here in items if isinstance(item, dict) and "info" in item]
     if with_info and in_info:
@@ -261,35 +293,72 @@ def _check_details(block: dict, kind: str, path: str, in_info: bool) -> list[str
     return problems
 
 
+# The blocks made of items that may each carry details, and the fields (first one first) their items sit in.
+ITEM_LISTS = {"list": ("items", "rows"), "tiles": ("items",), "kpis": ("items",), "checklist": ("items",),
+              "upnext": ("items", "events"), "calendar": ("events", "items"), "tasks": ("items", "tasks"),
+              "images": ("images", "photos"), "table": ("rows",)}
+
+
 def _detail_items(block: dict, kind: str, path: str):
-    """The items of a block that may carry details, each with its path: a timeline's stops, a list's, tiles' or kpis'
-    items, a table's rows written as objects."""
+    """The items of a block that may carry details, each with its path: a timeline's stops, and the items of the blocks
+    in ITEM_LISTS (a table's rows written as objects, a checklist's items written as objects, each photo in images).
+    A block whose items aren't objects yields them anyway; _check_details looks only at objects."""
     if kind == "timeline":
         for g, group in enumerate(_list(block.get("groups"))):
             if isinstance(group, dict):
                 for i, item in enumerate(_list(group.get("items"))):
                     yield item, f"{path}.groups.{g}.items.{i}"
-    elif kind in ("list", "tiles", "kpis"):
-        for i, item in enumerate(_list(block.get("items"))):
-            yield item, f"{path}.items.{i}"
-    elif kind == "table":
-        for i, row in enumerate(_list(block.get("rows"))):
-            yield row, f"{path}.rows.{i}"
+        return
+    fields = ITEM_LISTS.get(kind, ())
+    for field in fields:
+        items = block.get(field)
+        if isinstance(items, list):
+            for i, item in enumerate(items):
+                yield item, f"{path}.{field}.{i}"
+            return
 
 
-def _check_info(owner: dict, path: str) -> list[str]:
-    """One item's details: a list of 1-6 blocks of the kinds details take, and a title of at most 60 characters."""
+def _check_point_info(block: dict, kind: str, path: str, in_info: bool) -> list[str]:
+    """A chart's point_info: {"<x label>": [blocks]}, up to 12 of its own x labels, each a list of details.
+      x ["Day 1", "Day 2"], {"Day 1": [text]}     -> []
+      x ["Day 1", "Day 2"], {"Day 9": [text]}     -> ['0.point_info.Day 9: no such x label; use one of "Day 1", "Day 2"']
+      on a table                                  -> ["0.point_info: only a chart takes point_info"]"""
+    where = f"{path}.point_info"
+    if kind != "chart":
+        return [f"{where}: only a chart takes point_info"]
+    if in_info:
+        return [f"{where}: no details inside details"]
+    points = block.get("point_info")
+    if not isinstance(points, dict) or not points:
+        return [f'{where}: map x labels to details, e.g. {{"Day 1": [{{"type": "text", "text": "..."}}]}}']
+    labels = [str(label) for label in _list(block.get("x"))]
+    problems: list[str] = []
+    if len(points) > MAX_POINT_INFO:
+        problems.append(f"{where}: details on {len(points)} labels; at most {MAX_POINT_INFO}")
+    for label, info in points.items():
+        if label not in labels:
+            shown = ", ".join(f'"{x}"' for x in labels[:6])
+            problems.append(f"{where}.{label}: no such x label; use one of {shown}")
+            continue
+        problems += _check_info({"info": info}, f"{where}.{label}", own_path=True)
+    return problems
+
+
+def _check_info(owner: dict, path: str, own_path: bool = False) -> list[str]:
+    """One item's details: a list of 1-6 blocks of the kinds details take, and a title of at most 60 characters.
+    `own_path`: `path` already names the list (a chart's point_info label), so ".info" isn't added."""
     info = owner.get("info")
+    at = path if own_path else f"{path}.info"
     if not isinstance(info, list) or not info:
-        return [f"{path}.info: not a list of blocks; write \"info\": [{{\"type\": \"text\", \"text\": \"...\"}}, ...]"]
+        return [f"{at}: not a list of blocks; write [{{\"type\": \"text\", \"text\": \"...\"}}, ...]"]
     problems: list[str] = []
     if len(info) > MAX_INFO_BLOCKS:
-        problems.append(f"{path}.info: {len(info)} blocks; at most {MAX_INFO_BLOCKS}")
+        problems.append(f"{at}: {len(info)} blocks; at most {MAX_INFO_BLOCKS}")
     title = owner.get("info_title")
     if title is not None and (not isinstance(title, str) or len(title) > INFO_TITLE_MAX):
         problems.append(f"{path}.info_title: a short title, at most {INFO_TITLE_MAX} characters")
     for k, block in enumerate(info):
-        problems += _check_block(block, f"{path}.info.{k}", depth=0, in_info=True)
+        problems += _check_block(block, f"{at}.{k}", depth=0, in_info=True)
     return problems
 
 
@@ -550,8 +619,8 @@ def _check_table(block: dict) -> list[tuple[str, str]]:
     if not isinstance(columns, list) or not columns:
         return [("", 'no "columns"; give the column names in "columns": [...]')]
     problems: list[tuple[str, str]] = []
-    if len(columns) > 8:
-        problems.append((".columns", f"{len(columns)} columns; at most 8"))
+    if len(columns) > 10:
+        problems.append((".columns", f"{len(columns)} columns; at most 10"))
     rows = block.get("rows")
     if not isinstance(rows, list) or not rows:
         return problems + [("", 'no "rows"; give the rows in "rows": [[one cell per column], ...]')]
@@ -593,6 +662,12 @@ def _check_list(block: dict) -> list[tuple[str, str]]:
             problems += _photo(item, f".items.{i}")
             if item.get("url") is not None and not _https(item["url"]):
                 problems.append((f".items.{i}.url", "an https link, or leave it out"))
+            bar = item.get("bar")
+            if bar is not None and (not _number(bar) or bar < 0):
+                problems.append((f".items.{i}.bar", "a number of 0 or more, drawn as a small bar"))
+    top = block.get("max")
+    if top is not None and (not _number(top) or top <= 0):
+        problems.append((".max", "a number above 0: what a full bar means"))
     return problems
 
 
@@ -634,10 +709,214 @@ def _check_callout(block: dict) -> list[tuple[str, str]]:
 
 
 def _check_images(block: dict) -> list[tuple[str, str]]:
-    images, problems = _items(block, "images", 1, 6, "photos")
+    """images: 1-12 photos, each an https link (written as {url, caption, source} or as the link alone)."""
+    field, images, problems = _items_any(block, ("images", "photos"), 1, 12, "photos")
     for i, photo in enumerate(images):
-        if not isinstance(photo, dict) or not _https(photo.get("url")):
-            problems.append((f".images.{i}.url", "an https link a tool returned"))
+        link = photo
+        if isinstance(photo, dict):
+            link = photo.get("url") or photo.get("src")
+        if not _https(link):
+            problems.append((f".{field}.{i}.url", "an https link a tool returned"))
+    return problems
+
+
+def _items_any(block: dict, fields: tuple[str, ...], fewest: int, most: int,
+               what: str) -> tuple[str, list, list[tuple[str, str]]]:
+    """Like _items, for a block whose list may be under another name the web reader also takes (upnext's "events",
+    tasks' "tasks"): the field found, its list and the problem with its length. The first name is the one asked for.
+      ({"events": [a, b]}, ("items", "events"), 1, 12, "items") -> ("events", [a, b], [])
+      ({}, ("items", "events"), 1, 12, "items")                 -> ("items", [], [("", 'no "items"; give 1-12 ...')])"""
+    for field in fields:
+        value = block.get(field)
+        if isinstance(value, list) and value:
+            items, problems = _items(block, field, fewest, most, what)
+            return field, items, problems
+    items, problems = _items(block, fields[0], fewest, most, what)
+    return fields[0], items, problems
+
+
+def _first_text(item: dict, fields: tuple[str, ...]) -> Any:
+    """The first of an item's fields that holds text, as the web reader takes it ({"name": "Run"}, ("title", "name")
+    -> "Run"); None when none does."""
+    for field in fields:
+        if _text(item.get(field)):
+            return item[field]
+    return None
+
+
+_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_DAY_TIME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")
+_CLOCK = re.compile(r"(?:T|^)(\d{1,2}):(\d{2})")
+
+
+def is_day(value: Any) -> bool:
+    """Whether a value is a real calendar day as YYYY-MM-DD: "2026-12-19" -> True; "2026-02-30" or "19 Dec" -> False."""
+    if not isinstance(value, str) or not _DAY.match(value[:10]):
+        return False
+    try:
+        date.fromisoformat(value[:10])
+    except ValueError:
+        return False
+    return True
+
+
+def is_when(value: Any) -> bool:
+    """Whether a value is a real day, or a real day and time, as calendar_add takes them (calendar.ts isWhen):
+    "2027-03-12" -> True; "2027-03-12T10:00" -> True; "2027-03-12T25:00", "next Friday" -> False."""
+    if not isinstance(value, str):
+        return False
+    if _DAY.match(value):
+        return is_day(value)
+    if not _DAY_TIME.match(value):
+        return False
+    try:
+        datetime.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _clock(value: Any) -> bool:
+    """Whether a calendar event's start reads as a time: "9:30", "09:30" or "2026-12-19T07:30:00" -> True; "noon" ->
+    False."""
+    return isinstance(value, str) and _CLOCK.search(value) is not None
+
+
+def _check_upnext(block: dict) -> list[tuple[str, str]]:
+    field, items, problems = _items_any(block, ("items", "events"), 1, 12, "items")
+    for i, item in enumerate(items):
+        where = f".{field}.{i}"
+        if not isinstance(item, dict):
+            problems.append((where, 'each item is {"date": "YYYY-MM-DD", "title": "..."}'))
+            continue
+        if not _first_text(item, ("title", "name")):
+            problems.append((where, 'an item needs "title"'))
+        if not is_day(item.get("date")):
+            problems.append((f"{where}.date", "a real day as YYYY-MM-DD"))
+    return problems
+
+
+def _check_calendar(block: dict) -> list[tuple[str, str]]:
+    problems: list[tuple[str, str]] = []
+    if not is_day(block.get("date", block.get("day"))):
+        problems.append((".date", "the day as YYYY-MM-DD"))
+    events = block.get("events", block.get("items"))
+    if events is not None:
+        field, events, more = _items_any(block, ("events", "items"), 0, 12, "events")
+        problems += more
+        for i, event in enumerate(events):
+            where = f".{field}.{i}"
+            if not isinstance(event, dict) or not _first_text(event, ("title", "name")):
+                problems.append((where, 'an event needs "title"'))
+                continue
+            if not _clock(event.get("start", event.get("time"))):
+                problems.append((f"{where}.start", 'a time, "09:30"'))
+    week = block.get("week")
+    if week is not None and (not isinstance(week, list) or len(week) > 7):
+        problems.append((".week", 'up to 7 days: [{"date": "YYYY-MM-DD", "count": n}]'))
+    return problems
+
+
+def _check_calendar_add(block: dict) -> list[tuple[str, str]]:
+    problems: list[tuple[str, str]] = []
+    if not _first_text(block, ("title", "name", "summary")):
+        problems.append(("", 'a calendar_add needs "title"'))
+    start = block.get("start", block.get("starts", block.get("date")))
+    if not is_when(start):
+        problems.append((".start", "a real day YYYY-MM-DD, or day and time YYYY-MM-DDTHH:MM"))
+        return problems
+    end = block.get("end", block.get("ends"))
+    if end is None:
+        return problems
+    if not is_when(end):
+        problems.append((".end", "YYYY-MM-DD or YYYY-MM-DDTHH:MM, or leave it out"))
+    elif _ends_before(start, end):
+        problems.append((".end", "the end comes before the start"))
+    return problems
+
+
+def _ends_before(start: str, end: str) -> bool:
+    """Whether an end comes before its start; with a time on one and not the other, only the days count.
+      ("2027-03-12T10:00", "2027-03-12T09:00") -> True;  ("2027-03-12T10:00", "2027-03-12") -> False"""
+    if len(start) != len(end):
+        return end[:10] < start[:10]
+    return end < start
+
+
+def _check_weather(block: dict) -> list[tuple[str, str]]:
+    problems: list[tuple[str, str]] = []
+    if not _number(block.get("temp")):
+        problems.append((".temp", "a number, in degrees"))
+    if not _first_text(block, ("place", "city")):
+        problems.append(("", 'a weather needs "place"'))
+    for field in ("high", "low"):
+        if block.get(field) is not None and not _number(block[field]):
+            problems.append((f".{field}", "a number, or leave it out"))
+    return problems
+
+
+def _check_person(block: dict) -> list[tuple[str, str]]:
+    problems = _need(block, "", {"name": _text}, "person")
+    for field in ("image", "photo", "url"):
+        if block.get(field) is not None and not _https(block[field]):
+            problems.append((f".{field}", "an https link, or leave it out"))
+    return problems
+
+
+def _check_quote(block: dict) -> list[tuple[str, str]]:
+    problems: list[tuple[str, str]] = []
+    if not _first_text(block, ("text", "quote")):
+        problems.append(("", 'a quote needs "text"'))
+    if not _text(block.get("source")):
+        problems.append(("", 'a quote needs "source": the site or person it came from'))
+    rating = block.get("rating")
+    if rating is not None and (not _number(rating) or not 0 <= rating <= 5):
+        problems.append((".rating", "a number from 0 to 5, or leave it out"))
+    if block.get("url") is not None and not _https(block["url"]):
+        problems.append((".url", "an https link, or leave it out"))
+    return problems
+
+
+def _check_suggestions(block: dict) -> list[tuple[str, str]]:
+    field, items, problems = _items_any(block, ("items", "suggestions"), 1, 20, "suggestions")
+    for i, item in enumerate(items):
+        if not isinstance(item, dict) or not _first_text(item, ("text", "title")):
+            problems.append((f".{field}.{i}", 'a suggestion needs "text"'))
+    return problems
+
+
+TASK_STATUSES = ("todo", "doing", "blocked", "done")
+TASK_PRIORITIES = ("low", "med", "high")
+
+
+def _check_tasks(block: dict) -> list[tuple[str, str]]:
+    field, items, problems = _items_any(block, ("items", "tasks"), 1, 40, "tasks")
+    for i, item in enumerate(items):
+        where = f".{field}.{i}"
+        if not isinstance(item, dict) or not _first_text(item, ("title", "text")):
+            problems.append((where, 'a task needs "title"'))
+            continue
+        if item.get("status") is not None and str(item["status"]).strip().lower() not in TASK_STATUSES:
+            problems.append((f"{where}.status", f"one of {' | '.join(TASK_STATUSES)}"))
+        if item.get("priority") is not None and str(item["priority"]).strip().lower() not in TASK_PRIORITIES:
+            problems.append((f"{where}.priority", f"one of {' | '.join(TASK_PRIORITIES)}"))
+    return problems
+
+
+def _check_result(block: dict) -> list[tuple[str, str]]:
+    problems: list[tuple[str, str]] = []
+    if not _first_text(block, ("body", "text")):
+        problems.append(("", 'a result needs "body"'))
+    sources = block.get("sources")
+    if sources is None:
+        return problems
+    if not isinstance(sources, list) or len(sources) > 6:
+        return problems + [(".sources", 'up to 6: [{"label": "...", "url": "https://..."}]')]
+    for i, source in enumerate(sources):
+        if not isinstance(source, dict) or not _first_text(source, ("label", "name")):
+            problems.append((f".sources.{i}", 'a source needs "label"'))
+        elif source.get("url") is not None and not _https(source["url"]):
+            problems.append((f".sources.{i}.url", "an https link, or leave it out"))
     return problems
 
 
@@ -687,4 +966,7 @@ _CHECKERS = {
     "checklist": _check_checklist, "calculator": _check_calculator, "form": _check_form, "callout": _check_callout,
     "images": _check_images, "heading": _check_text_only, "text": _check_text_only, "badge": _check_badge,
     "button": _check_button, "link": _check_link, "image": _check_image, "stat": _check_stat, "bar": _check_bar,
+    "upnext": _check_upnext, "calendar": _check_calendar, "calendar_add": _check_calendar_add,
+    "weather": _check_weather, "person": _check_person, "quote": _check_quote, "suggestions": _check_suggestions,
+    "tasks": _check_tasks, "result": _check_result,
 }

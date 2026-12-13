@@ -10,12 +10,14 @@ export type TableBlock = {
   rowInfo?: ItemInfo[];
 };
 
-const MAX_COLUMNS = 8;
+// hermes-genui keeps 8; a 9-column comparison (name, area, price, rating, …) is common enough to keep whole. On a phone
+// the table scrolls sideways with its first column pinned (Table.tsx).
+const MAX_COLUMNS = 10;
 const MAX_ROWS = 30;
 
 /**
  * table: options compared across the same attributes.
- * - columns: names (also `headers`/`header`; {label} or {name} objects work too), up to 8. Without columns, the keys of
+ * - columns: names (also `headers`/`header`; {label} or {name} objects work too), up to 10. Without columns, the keys of
  *   the first object row are used, or the first row itself when rows are lists.
  * - rows: lists of cells (also `data`), up to 30; a row may also be an object keyed by column name. Numbers become text.
  *   A short row is padded with blank cells; a row with more cells than columns is dropped (with a note).

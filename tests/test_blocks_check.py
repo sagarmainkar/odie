@@ -183,11 +183,47 @@ def test_each_block_has_what_it_needs(block, problem):
 
 # --- details (info) ---
 
-def test_details_go_on_items_and_charts_only():
+def test_details_go_on_items_or_on_a_block_of_its_own_but_never_on_a_container_or_text():
     stop = {"title": "Fushimi Inari", "info": [TEXT]}
     assert one({"type": "timeline", "groups": [{"label": "Day 1", "items": [stop]}]}) == []
-    assert one({"type": "callout", "text": "x", "info": [TEXT]}) == [
-        "0.info: details go on a timeline stop, a list or table row, a tile, a kpi or a chart; not on a callout"]
+    assert one({"type": "callout", "text": "x", "info": [TEXT]}) == []  # a block's own details (13 Dec 2026, parity)
+    assert one({"type": "text", "text": "x", "info": [TEXT]}) == [
+        "0.info: a text takes no details of its own; put them on a block or an item in it"]
+    row = {"type": "row", "children": [TEXT, TEXT], "info": [TEXT]}
+    assert one(row) == ["0.info: a row takes no details of its own; put them on a block or an item in it"]
+
+
+@pytest.mark.parametrize("block", [
+    {"type": "upnext", "items": [{"date": "2026-12-19", "title": "Kempty Falls", "info": [TEXT]}]},
+    {"type": "calendar", "date": "2026-12-19", "events": [{"title": "Walk", "start": "07:00", "info": [TEXT]}]},
+    {"type": "checklist", "items": [{"text": "Jacket", "info": [TEXT]}]},
+    {"type": "tasks", "items": [{"title": "Book cab", "info": [TEXT]}]},
+    {"type": "images", "images": [{"url": "https://x.example/a.jpg", "info": [TEXT]}]},
+])
+def test_the_new_item_kinds_carry_details(block):
+    assert one(block) == []
+    inner = json.loads(json.dumps(block))
+    first_list = next(v for k, v in inner.items() if isinstance(v, list))
+    first_list[0]["info"] = [{"type": "checklist", "items": ["x"]}]
+    assert "can't go in details" in one(inner)[0]
+
+
+def test_a_charts_points_carry_details_by_their_own_labels():
+    chart = {"type": "chart", "kind": "line", "x": ["Day 1", "Day 2"], "series": [{"data": [4000, 5200]}],
+             "point_info": {"Day 1": [{"type": "text", "text": "Taxi ₹2,500"}]}}
+    assert one(chart) == []
+    chart["point_info"] = {"Day 9": [TEXT], "Day 2": "Taxi"}
+    assert one(chart) == ['0.point_info.Day 9: no such x label; use one of "Day 1", "Day 2"',
+                          '0.point_info.Day 2: not a list of blocks; write [{"type": "text", "text": "..."}, ...]']
+    assert one({"type": "table", "columns": ["A"], "rows": [["1"]], "point_info": {"A": [TEXT]}}) == [
+        "0.point_info: only a chart takes point_info"]
+
+
+def test_details_on_at_most_twenty_four_items_a_board():
+    lists = [{"type": "list", "items": [{"title": f"R{n}", "info": [TEXT]} for n in range(12)]} for _ in range(2)]
+    assert check_board(lists) == []
+    lists.append({"type": "callout", "text": "x", "info": [TEXT]})
+    assert check_board(lists) == ["blocks: details on 25 items; at most 24 on a board, only where a tap helps"]
 
 
 def test_details_hold_up_to_six_small_blocks_and_no_details():
@@ -224,6 +260,50 @@ def test_every_example_the_model_is_shown_passes():
     assert check_board([catalog["info"]["example"]]) == []
     for entry in catalog["chart_kinds"]:
         assert check_board([entry["example"]]) == [], entry["kind"]
+
+
+def test_the_mussoorie_board_passes():
+    """The board the web app's parity tests draw whole (web/src/blocks/testdata/mussoorie-board.json)."""
+    reply = json.loads((REPO / "web" / "src" / "blocks" / "testdata" / "mussoorie-board.json").read_text())["reply"]
+    [body] = re.findall(r"```odie-blocks\n(.*?)\n```", reply, re.S)
+    assert check_board(json.loads(body)) == []
+
+
+@pytest.mark.parametrize("block, problem", [
+    ({"type": "upnext", "items": [{"date": "19 Dec", "title": "Falls"}]}, "0.items.0.date: a real day as YYYY-MM-DD"),
+    ({"type": "upnext", "items": [{"date": "2026-12-19", "title": "x"}] * 13}, "0.items: 13 items; 1-12"),
+    ({"type": "calendar", "date": "Saturday", "events": []}, "0.date: the day as YYYY-MM-DD"),
+    ({"type": "calendar", "date": "2026-12-19", "events": [{"title": "Walk", "start": "morning"}]},
+     '0.events.0.start: a time, "09:30"'),
+    ({"type": "calendar", "date": "2026-12-19", "events": [{"title": "e", "start": "07:00"}] * 13},
+     "0.events: 13 events; 0-12"),
+    ({"type": "calendar_add", "title": "Keynote", "start": "2027-02-30"},
+     "0.start: a real day YYYY-MM-DD, or day and time YYYY-MM-DDTHH:MM"),
+    ({"type": "calendar_add", "title": "Keynote", "start": "2027-03-12T10:00", "end": "2027-03-12T09:00"},
+     "0.end: the end comes before the start"),
+    ({"type": "weather", "temp": "17°", "place": "Mussoorie"}, "0.temp: a number, in degrees"),
+    ({"type": "person", "name": "Ada", "image": "http://x.example/a.jpg"}, "0.image: an https link, or leave it out"),
+    ({"type": "quote", "text": "Lovely view"}, '0: a quote needs "source": the site or person it came from'),
+    ({"type": "quote", "text": "Lovely", "source": "Maps", "rating": 9}, "0.rating: a number from 0 to 5, or leave it out"),
+    ({"type": "suggestions", "items": [{"reason": "x"}]}, '0.items.0: a suggestion needs "text"'),
+    ({"type": "tasks", "items": [{"title": "Book cab", "status": "started"}]},
+     "0.items.0.status: one of todo | doing | blocked | done"),
+    ({"type": "result", "title": "Reply"}, '0: a result needs "body"'),
+    ({"type": "list", "items": [{"title": "Hotel", "bar": -2}]}, "0.items.0.bar: a number of 0 or more, drawn as a small bar"),
+    ({"type": "list", "max": 0, "items": [{"title": "Hotel", "bar": 2}]}, "0.max: a number above 0: what a full bar means"),
+    ({"type": "table", "columns": [str(n) for n in range(11)], "rows": [[str(n) for n in range(11)]]},
+     "0.columns: 11 columns; at most 10"),
+    ({"type": "images", "images": ["https://x.example/a.jpg"] * 13}, "0.images: 13 photos; 1-12"),
+])
+def test_the_kinds_brought_for_parity_have_what_they_need(block, problem):
+    assert problem in one(block)
+
+
+def test_the_kinds_brought_for_parity_take_the_names_the_reader_takes():
+    assert one({"type": "upnext", "events": [{"date": "2026-12-19", "name": "Falls"}]}) == []
+    assert one({"type": "calendar", "day": "2026-12-19", "items": [{"name": "Run", "time": "2026-12-19T07:30:00"}]}) == []
+    assert one({"type": "weather", "temp": 17.4, "city": "Mussoorie"}) == []
+    assert one({"type": "table", "columns": [str(n) for n in range(10)], "rows": [[str(n) for n in range(10)]]}) == []
 
 
 def test_every_board_in_the_sample_chat_passes():

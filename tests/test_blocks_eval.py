@@ -43,7 +43,7 @@ def test_file_stem():
 
 def test_questions_are_unique_with_three_plain_ones():
     ids = [q.id for q in be.QUESTIONS]
-    assert len(ids) == len(set(ids)) == 14
+    assert len(ids) == len(set(ids)) == 15
     assert [q.id for q in be.QUESTIONS if not q.expect] == ["capital", "thanks", "recursion"]
 
 

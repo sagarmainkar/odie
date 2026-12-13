@@ -9,9 +9,9 @@
                       "outputs": [{"label": "Worth at 12%", "formula": "sip(m, 12, y)", "unit": "₹"}]},
                      {"type": "callout", "tone": "tip", "text": "You put in ₹{m * y * 12}; the rest, ₹{round(sip(m, 12, y) - m * y * 12)}, is growth."}],
   "info": {
-    "for": "Details behind a small ⓘ: on a timeline stop, a list row, a table row, a tile, a kpi card, or a chart (on the chart itself); shown on tap.",
-    "use_when": "A fact or two, photos or a link people would tap for, without crowding the item. Only where a tap helps, never on every row.",
-    "fields": "info: 1-6 blocks: images {images: [{url: https a tool returned, caption}]}, image, text, heading, table (columns [\"\", \"\"]: label and value lines), list, kpis, stat, chart, callout, badge, link, button, actions, source, divider, row or section; no info inside info. info_title (optional, max 60) names the panel; it shows the item's title otherwise, so no heading repeating it. At most 12 items with info in a block. A table row with info is an object: {cells: [...], info: [...]}.",
+    "for": "Details behind a small ⓘ, shown on tap: in a panel beside the ⓘ on a wide screen, under the item on a phone. Items that take info: timeline stops, list rows, table rows ({cells, info}), upnext items, calendar events, tiles, kpis, checklist items, each photo in images. Any other block takes it on the block itself (row, section, grid, columns, tabs, heading, text, divider and badge take none); a chart also takes point_info.",
+    "use_when": "A fact or two, photos, a link or a booking people would tap for, without crowding the item. Only where a tap helps, never on every row.",
+    "fields": "info: 1-6 blocks of these: images (first: a collage), image, text, heading, table (columns [\"\", \"\"]: label and value lines), chart, kpis, stat, list, link, button, actions, badge, callout, source, divider, row, section, calendar_add, person, quote, weather; links and buttons last make one row. No info inside info. info_title (optional, max 60) names it; the item's title shows otherwise, so no heading repeating it. chart point_info: {\"<x label>\": [blocks]}, up to 12 of its own labels. At most 12 items with info in a block, 24 in a reply. Photos only https a tool returned; a quote only from a page read this turn, with its source.",
     "example": {"type": "timeline", "groups": [{"label": "Day 1", "items": [
       {"time": "07:00", "title": "Fushimi Inari", "icon": "walk", "info": [
         {"type": "images", "images": [{"url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/16/KyotoFushimiInariLarge.jpg/960px-KyotoFushimiInariLarge.jpg", "caption": "The gates at dawn"}]},
@@ -128,7 +128,7 @@
       "kind": "table",
       "for": "Options compared across the same attributes.",
       "use_when": "Comparing phones, plans, flights or hotels on price, specs and ratings. A plain ranking is a list, not a table.",
-      "fields": "columns: names, up to 8. rows: one cell per column (text; inline syntax works), up to 30. highlight: {row: n} or {column: n}, from 0, tinted and badged Best (optional). caption (optional).",
+      "fields": "columns: names, up to 10 (the first stays put while a wide table scrolls sideways). rows: one cell per column (text; inline syntax works), up to 30. highlight: {row: n} or {column: n}, from 0, tinted and badged Best (optional). caption (optional).",
       "example": {"type": "table", "columns": ["Phone", "Price", "Battery", "Camera"], "highlight": {"row": 0},
                   "rows": [["Pixel 10a", "₹44,999", "4,800 mAh", ":badge[Best]{good}"], ["Galaxy A76", "₹42,999", "5,000 mAh", "Good"], ["Nothing 4", "₹39,999", "5,000 mAh", "OK"]]}
     },
@@ -136,7 +136,7 @@
       "kind": "list",
       "for": "Rich rows: a rank, icon or photo, a title, a line under it, a value on the right.",
       "use_when": "Rankings, top picks, search results, places nearby.",
-      "fields": "items: [{title, subtitle, value: short, icon or image (https), run: a follow-up the user might ask, which makes the row tappable (give each item one), or url: https}], up to 12. ranked: true numbers them. title (optional).",
+      "fields": "items: [{title, subtitle, value: short, bar: a number drawn as a small bar, icon or image (https), run: a follow-up the user might ask, which makes the row tappable (give each item one), or url: https}], up to 12. ranked: true numbers them. max: the number a full bar means (default: the largest). title (optional).",
       "example": {"type": "list", "title": "Cafés in Koramangala", "ranked": true, "items": [
         {"title": "Third Wave Coffee", "subtitle": "80 Feet Road", "value": "4.5★", "run": "Directions to Third Wave Coffee"},
         {"title": "Dyu Art Café", "subtitle": "Garden seating, quiet", "value": "4.4★", "icon": "leaf", "run": "Is Dyu Art Café open now?"}]}
@@ -145,9 +145,72 @@
       "kind": "checklist",
       "for": "Things to tick off, with \"3 of 9 done\"; ticks are saved.",
       "use_when": "Packing lists, to-dos, documents to bring, steps to follow.",
-      "fields": "title (optional). items: [text, or {text, group}], up to 40; items of one group sit under its heading. numbered: true for steps in order.",
+      "fields": "title (optional). items: [text, or {text, group, info}], up to 40; items of one group sit under its heading. numbered: true for steps in order.",
       "example": {"type": "checklist", "title": "Ooty packing", "items": [{"text": "Warm jacket", "group": "Clothes"}, {"text": "Woollen socks", "group": "Clothes"},
                                                                        {"text": "ID card", "group": "Papers"}, {"text": "Toy train tickets", "group": "Papers"}]}
+    },
+    {
+      "kind": "upnext",
+      "for": "What's coming, as cards you swipe: the date, a calm icon for its kind, the title and the time or amount; a tap asks about it.",
+      "use_when": "Upcoming events, bills, deliveries, birthdays, the sights of a trip.",
+      "fields": "title (optional). items 1-12: [{date: YYYY-MM-DD, title, kind: birthday | bill | travel | delivery | meeting | medical | meal | school | show | fitness | general, icon, time, amount, ask: put in the composer}].",
+      "example": {"type": "upnext", "title": "Up next", "items": [{"date": "2026-11-17", "title": "Emma's birthday", "kind": "birthday", "time": "08:00"}, {"date": "2026-11-18", "title": "Electricity bill", "kind": "bill", "amount": "₹2,340"}]}
+    },
+    {
+      "kind": "calendar",
+      "for": "A day at a glance: a big date, the next event with Ask about it, the day's events in order, the week with a dot on busy days.",
+      "use_when": "Today, one day's plan or agenda. Several days: a timeline.",
+      "fields": "date: YYYY-MM-DD. title (optional). events ≤12: [{title, start: \"09:30\", end, place}]. week ≤7: [{date, count}]. ask: fills the composer.",
+      "example": {"type": "calendar", "date": "2026-11-14", "events": [{"title": "Standup", "start": "09:30", "end": "09:45", "place": "Zoom"}, {"title": "Dentist", "start": "16:00"}], "week": [{"date": "2026-11-13", "count": 0}, {"date": "2026-11-14", "count": 2}], "ask": "What's on today?"}
+    },
+    {
+      "kind": "weather",
+      "for": "Weather now: the temperature large, the sky and the place, today's high and tonight's low.",
+      "use_when": "The top of a day or a trip; a stop's details. Only numbers a tool returned.",
+      "fields": "temp: number. place. condition. high, low: numbers.",
+      "example": {"type": "weather", "temp": 17, "place": "Pune", "condition": "Cloudy", "high": 30, "low": 16}
+    },
+    {
+      "kind": "calendar_add",
+      "for": "One event and a button that saves it to the reader's calendar (an .ics file).",
+      "use_when": "An event with a date to keep: a talk, a booking, a deadline. Mostly inside details.",
+      "fields": "title ≤80. start: YYYY-MM-DD or YYYY-MM-DDTHH:MM. end (optional, not before start). place ≤80. note ≤300.",
+      "example": {"type": "calendar_add", "title": "Keynote", "start": "2027-03-12T10:00", "end": "2027-03-12T11:00", "place": "Hall A"}
+    },
+    {
+      "kind": "person",
+      "for": "One named person: a round photo or initials, the name and the role.",
+      "use_when": "A speaker, host or contact the reader may want to know. Mostly inside details.",
+      "fields": "name ≤60. role ≤80. image: https a tool returned. url: https.",
+      "example": {"type": "person", "name": "Ada Lovelace", "role": "Speaker", "url": "https://en.wikipedia.org/wiki/Ada_Lovelace"}
+    },
+    {
+      "kind": "quote",
+      "for": "A short line someone else wrote, with where it came from.",
+      "use_when": "A review or a reader's words that back a claim, from a page read this turn. Mostly inside details.",
+      "fields": "text ≤300. source ≤60 (required: the site or person). author ≤60. rating: 0 to 5. url: https.",
+      "example": {"type": "quote", "text": "Lovely view at sunset", "author": "Asha", "source": "Google Maps", "rating": 4.5}
+    },
+    {
+      "kind": "suggestions",
+      "for": "Proposed changes to accept or skip, each with a reason.",
+      "use_when": "You propose, the reader decides: a short list of changes, each accepted or skipped in one tap. Follow-up questions and next-step (\"suggestion\") buttons: actions.",
+      "fields": "title (optional). items 1-20: [{text, reason, accept: message sent on tap, skip: message sent on tap}].",
+      "example": {"type": "suggestions", "title": "Suggested", "items": [{"text": "Move the deadline to Friday", "reason": "two plans slipped", "accept": "Move the deadline to Friday", "skip": "Keep the deadline"}]}
+    },
+    {
+      "kind": "tasks",
+      "for": "Action items: a status mark, the title, owner, due date and priority.",
+      "use_when": "A queue of tasks or work orders: what to do, who owns it, when it's due. Things to tick off yourself: a checklist.",
+      "fields": "title (optional). items 1-40: [{title, owner, due, status: todo | doing | blocked | done, priority: low | med | high, note, run: sent on tap}].",
+      "example": {"type": "tasks", "title": "This week", "items": [{"title": "Fix the roof leak", "owner": "Leo", "due": "Fri", "status": "doing", "priority": "high"}, {"title": "Order shingles", "owner": "Sam", "due": "Thu", "status": "todo", "priority": "med"}]}
+    },
+    {
+      "kind": "result",
+      "for": "A finished result: a draft, a comparison or an answer, with its sources.",
+      "use_when": "A finished piece to show on its own: the draft reply itself, the answer with where it came from.",
+      "fields": "body (required). title. sources ≤6: [{label, url}]. model.",
+      "example": {"type": "result", "title": "Draft reply", "body": "Thanks for the quote. Friday works for us.", "sources": [{"label": "Your mail, 12 Nov"}]}
     },
     {
       "kind": "calculator",

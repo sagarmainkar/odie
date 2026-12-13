@@ -50,6 +50,14 @@ class Question:
 
 
 # Only public or made-up facts: no mail, money, notes, calendar, memory or signed-in sites.
+MUSSOORIE = ("Draw a genui board for 3 day plan to Mussorie itenerary;\n\n- Include: an Up next strip with 7 sights;\n"
+             "-A calendar block for Saturday with 8 short events;\n- tabs for Day 1, Day 2 and Day 3, showing timeline "
+             "for each day sight seeing and weather and pictures in popover\n- A table of 4 hotels with 9 columns (name, "
+             "area, price, rating, wifi, breakfast, pool, checkout, distance);\n- A line chart of daily cost in INR for "
+             "the 3 days\n- A list 4 sections each for one hotel where each row has a url to its booking.com search "
+             "page, and explands to sshow pictures of the hotels and rooms\n- Below that, 3 suggestion buttons such as "
+             "'Plan day 2'.\n\nKeep text short.")
+
 QUESTIONS = [
     Question("phones", "Compare 3 good phones under ₹50,000 I can buy in India right now: price, camera and battery.",
              [["table"]], about="3 phones (table)"),
@@ -70,6 +78,10 @@ QUESTIONS = [
     # Two that need several answers before the model can help: a form, prefilled with its best guesses (26 Oct 2026).
     Question("weekend-trip", "Help me plan a weekend trip; ask me what you need to know first.", [["form"]], about="weekend trip (form)"),
     Question("story-video", "I want a short story video for my niece: ask me the choices.", [["form"]], about="story video (form)"),
+    # The owner's Mussoorie board (13 Dec 2026), word for word with its typos: the blocks brought from hermes-genui at
+    # once (upnext, calendar, tabs of timelines with details, a 9-column table, a list with links and photos, buttons).
+    Question("mussoorie", MUSSOORIE, [["upnext"], ["calendar"], ["tabs"], ["table"], ["chart"], ["list"], ["actions"]],
+             about="Mussoorie board (upnext/calendar/tabs/table/chart/list/actions)"),
     Question("capital", "What's the capital of Australia?", [], about="plain: capital"),
     Question("thanks", "Thanks, that's all for now!", [], about="plain: thanks"),
     Question("recursion", "Explain recursion in two lines.", [], about="plain: recursion"),

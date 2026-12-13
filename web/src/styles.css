@@ -414,15 +414,120 @@ figure.chart:not(.chart-wide) { max-width: 720px; }
 @keyframes tooltip-in { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
 .tooltip[data-side="below"] { animation-name: tooltip-in-below; }
 @keyframes tooltip-in-below { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: none; } }
-/* An item's details as a popover beside its ⓘ (blocks/Details.tsx), on a window 640px or wider: the chart card's look,
-   solid enough to read over the reply under it. On a phone they open as a sheet (.details-sheet) instead. */
-.details-pop { border: 1px solid var(--t-line-2); background: var(--t-surface-2); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
-  box-shadow: 0 18px 40px -18px rgba(0,0,0,.35); color: var(--t-ink); }
-:root[data-style="paper"] .details-pop { -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
-/* A chart with details has its ⓘ in its top-right corner (Blocks.tsx): its caption row leaves it room. */
-.chart-with-details figcaption { padding-right: 34px; }
-.chart-with-details:not(:has(.chart-wide)) { max-width: 720px; }  /* the ⓘ stays on the chart, as figure.chart is capped */
 @media (prefers-reduced-motion: reduce) { .tooltip { animation: none; } }
+
+/* Details (blocks/Details.tsx), laid out as hermes-genui's core/info. The ⓘ: a quiet 22px circle with a 40px tap
+   target, accent-tinted on hover and filled while its details are open. */
+.det-mark { position: relative; flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0;
+  border: 0; border-radius: 999px; background: transparent; color: var(--t-muted); cursor: pointer; vertical-align: middle; }
+.det-mark::after { content: ""; position: absolute; inset: -9px; }  /* the 40px target, the circle drawn small */
+.det-mark svg { width: 16px; height: 16px; }
+.det-mark:hover { color: var(--t-accent); background: color-mix(in srgb, var(--t-accent) 12%, transparent); }
+.det-mark[aria-expanded="true"] { color: var(--t-on-accent); background: var(--t-accent); }
+.det-mark:focus-visible { outline: 2px solid var(--t-accent); outline-offset: 2px; }
+/* Over a photo: white on a dark frosted dot, so it reads on any picture. */
+.det-mark-photo { width: 30px; height: 30px; color: #fff; background: rgba(0,0,0,.38); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.det-mark-photo::after { inset: -5px; }
+.det-mark-photo:hover { color: #fff; background: rgba(0,0,0,.55); }
+.det-mark-photo[aria-expanded="true"] { background: var(--t-accent); }
+
+/* The inside, the same in the panel and the peek. */
+.det-head { display: flex; align-items: flex-start; gap: 8px; padding: 12px 10px 4px 14px; }
+.det-title { font-size: 15px; line-height: 20px; font-weight: 700; color: var(--t-ink); outline: none; overflow-wrap: anywhere; }
+.det-meta { margin-top: 2px; font-size: 12.5px; line-height: 17px; color: var(--t-muted); }
+.det-close { flex: none; display: grid; place-items: center; width: 30px; height: 30px; margin: -4px -2px 0 0; border-radius: 999px; color: var(--t-muted); }
+.det-close:hover { background: var(--t-well); color: var(--t-ink); }
+.det-body { padding: 2px 14px 14px; }
+.det-body > :first-child { margin-top: 6px; }
+.det-body > :last-child { margin-bottom: 0; }
+
+/* The inline peek (a narrow board): in reading order under the item, its notch pointing up at the ⓘ. */
+.det-peek { position: relative; margin: 10px 0 8px; border: 1px solid var(--t-line-2); border-radius: 14px; background: var(--t-surface-2);
+  color: var(--t-ink); --det-notch-x: 24px; animation: det-in 160ms ease-out; }
+.det-peek-notch { position: absolute; top: -7px; left: calc(var(--det-notch-x) - 6px); width: 12px; height: 12px; transform: rotate(45deg);
+  background: var(--t-surface-2); border-left: 1px solid var(--t-line-2); border-top: 1px solid var(--t-line-2); }
+.det-peek-at { min-width: 0; }
+/* In a grid that wraps (tiles, photos), the open details take a full-width row right after the item's own row. */
+.tiles-grid, .photo-grid { grid-auto-flow: row dense; }
+.tiles-grid > .det-peek-at, .photo-grid > .det-peek-at { grid-column: 1 / -1; }
+.tiles-grid > .det-peek-at > .det-peek, .photo-grid > .det-peek-at > .det-peek { margin: 0; }
+/* A calendar card's open event takes a full row of the card. */
+.cal-card > .det-peeks { grid-column: 1 / -1; }
+.cal-card > .det-peeks:empty { display: none; }
+.cal-card > .det-peeks .det-peek { margin: 4px 0 2px; }
+
+/* The anchored panel (a wide board): over the board beside its ⓘ, a notch on the side that faces it. */
+.det-panel { position: absolute; z-index: 10; max-height: min(560px, calc(100vh - 16px)); display: flex; flex-direction: column;
+  border: 1px solid var(--t-line-2); border-radius: 16px; background: var(--t-surface-2); color: var(--t-ink);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: 0 22px 48px -20px rgba(0,0,0,.4); animation: det-in 140ms ease-out; }
+/* The notch sits outside the edge, so the panel never clips; its body scrolls under the title instead. */
+.det-panel > .det-body { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.det-panel-notch { position: absolute; width: 12px; height: 12px; transform: rotate(45deg); background: var(--t-surface-2); border: 0 solid var(--t-line-2); }
+.det-panel[data-side="right"] > .det-panel-notch { left: -7px; top: calc(var(--det-notch) - 6px); border-left-width: 1px; border-bottom-width: 1px; }
+.det-panel[data-side="left"] > .det-panel-notch { right: -7px; top: calc(var(--det-notch) - 6px); border-right-width: 1px; border-top-width: 1px; }
+.det-panel[data-side="below"] > .det-panel-notch { top: -7px; left: calc(var(--det-notch) - 6px); border-left-width: 1px; border-top-width: 1px; }
+.det-panel[data-side="above"] > .det-panel-notch { bottom: -7px; left: calc(var(--det-notch) - 6px); border-right-width: 1px; border-bottom-width: 1px; }
+@keyframes det-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .det-peek, .det-panel { animation: none; } }
+
+/* The collage: one large and two small in the panel, two side by side in the peek; "+N" over the last tile. */
+.collage { display: grid; gap: 4px; height: 156px; margin: 6px 0 10px; border-radius: 12px; overflow: hidden; }
+.collage-1 { grid-template-columns: 1fr; }
+.collage-2 { grid-template-columns: 1fr 1fr; }
+.collage-3 { grid-template-columns: 1.55fr 1fr; grid-template-rows: 1fr 1fr; }
+.collage-3 > .collage-tile:first-child { grid-row: 1 / 3; }
+.collage-compact { height: 116px; }
+.collage-all { height: auto; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); grid-auto-rows: auto; overflow: visible; border-radius: 0; }
+.collage-all > .collage-tile { height: 96px; border-radius: 8px; }
+.collage-tile { position: relative; display: block; min-width: 0; min-height: 0; padding: 0; border: 0; overflow: hidden; background: var(--t-well); cursor: zoom-in; }
+.collage-tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.collage-tile:focus-visible { outline: 2px solid var(--t-accent); outline-offset: -2px; }
+.collage-more { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.45); color: #fff; font-size: 20px; font-weight: 800; }
+.collage-text { position: absolute; inset: auto 0 0 0; display: flex; flex-direction: column; padding: 14px 8px 6px; text-align: left;
+  background: linear-gradient(to top, rgba(0,0,0,.6), transparent); color: #fff; font-size: 11.5px; line-height: 14px; }
+.collage-caption { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.collage-source { opacity: .8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.collage-compact .collage-text { display: none; }
+.collage-fewer { grid-column: 1 / -1; justify-self: start; height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--t-line-2);
+  background: transparent; color: var(--t-ink-2); font-size: 12.5px; font-weight: 600; }
+
+/* Facts: a two-column table with blank headers as label and value lines, hairlines between. */
+.det-facts { display: grid; grid-template-columns: fit-content(45%) 1fr; margin: 6px 0 8px; font-size: 13.5px; line-height: 19px; }
+.det-fact { display: contents; }
+.det-fact > dt, .det-fact > dd { margin: 0; padding: 6px 0; border-top: 1px solid var(--t-line); }
+.det-fact:first-child > dt, .det-fact:first-child > dd { border-top: 0; }
+.det-fact > dt { padding-right: 12px; color: var(--t-muted); }
+.det-fact > dd { color: var(--t-ink); font-weight: 600; overflow-wrap: anywhere; }
+.det-compact .det-facts { font-size: 13px; }
+
+/* The action row: links and buttons at the end, side by side; in the peek, full-width pills one under another. */
+.det-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--t-line); }
+.det-actions > * { margin: 0 !important; }
+.det-actions > * > * { margin: 0 !important; }
+.det-compact .det-actions { flex-direction: column; align-items: stretch; }
+.det-compact .det-actions .pill { width: 100%; justify-content: center; }
+
+/* A block with its own details: its ⓘ in its top-right corner; a chart's caption row leaves it room. */
+.block-with-details figcaption { padding-right: 34px; }
+.block-with-details:has(> figure.chart):not(:has(.chart-wide)) { max-width: 720px; }
+
+/* A table's first column (the row's name) stays put while the rest scrolls sideways; its open details stay at the
+   card's left edge, as wide as the card. */
+/* The surface colours are see-through, so the pinned cell lays its colour over the page's ground: nothing scrolls through. */
+.table-block .tbl-pin { position: sticky; left: 0; z-index: 1; background: linear-gradient(var(--t-surface-2), var(--t-surface-2)), var(--t-ground); }
+.table-block .tbl-best .tbl-pin { background: linear-gradient(var(--t-brand-tint), var(--t-brand-tint)), linear-gradient(var(--t-surface-2), var(--t-surface-2)), var(--t-ground); }
+.table-block .tbl-pin::after { content: ""; position: absolute; top: 0; bottom: 0; right: -1px; width: 1px; background: var(--t-line); }
+.table-block .tbl-peek { position: sticky; left: 0; width: calc(100cqw - 16px); max-width: 100%; margin-left: 8px; white-space: normal; text-align: left; font-weight: 400; }
+.table-block .tbl-peek .det-peek { margin: 4px 0 0; }
+.table-block .tbl-open:hover > td { background-color: var(--t-well); }
+.table-block .tbl-open:hover > td.tbl-pin { background: linear-gradient(var(--t-well), var(--t-well)), linear-gradient(var(--t-surface-2), var(--t-surface-2)), var(--t-ground); }
+
+/* Paper (Newspaper): square corners, no blur or shadow. */
+:root[data-style="paper"] .det-peek, :root[data-style="paper"] .det-panel { border-radius: 2px; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-style="paper"] .det-panel { background: var(--t-surface-2); }
+:root[data-style="paper"] .collage, :root[data-style="paper"] .collage-all > .collage-tile { border-radius: 2px; }
+:root[data-style="paper"] .det-mark[aria-expanded="true"] { background: var(--t-ink); color: var(--t-ground); }
+:root[data-style="paper"] .collage-fewer { border-radius: 2px; }
 
 /* Up next cards: the soft surface like every card, the date in a quiet well inside it; the kind is said by its chip
    and its drawing. A card with a photo keeps the photo under its veil (below). */
