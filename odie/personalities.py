@@ -290,8 +290,14 @@ def quiet_push(name: str, what: str) -> tuple[str, str]:
 # ── the live stream (/api/events): who hears what ──
 
 def owner_of_event(store: Store, event: dict) -> str:
-    """Whose thread a live event is about, from its "session_id"; ODIE for an everyday thread and for an event about
-    no thread at all (a task changed, the watch's card)."""
+    """Whose a live event is: the "owner" it names when it names one (the running list's change: odie.running), else
+    whose thread it is about, from its "session_id"; ODIE for an everyday thread and for an event about no thread at
+    all (a task changed, the watch's card).
+      {"type": "running", "owner": "ab12cd"}               -> "ab12cd"
+      {"type": "message", "session_id": <Mira's thread>}   -> Mira's id
+      {"type": "task", "id": 4}                            -> "" """
+    if "owner" in event:
+        return event["owner"] or ODIE
     return of_session(store, event.get("session_id"))
 
 

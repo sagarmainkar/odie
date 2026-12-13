@@ -1,3 +1,5 @@
+import { useId } from "react";
+import { gradientIds } from "../faceIds";
 import { motion } from "framer-motion";
 
 export type OrbState = "idle" | "listening" | "thinking" | "speaking" | "approval";
@@ -15,16 +17,19 @@ export function moodClass(state: OrbState): string {
  */
 export function Orb({ state = "idle", size = 40, halo = false, light = 0 }: { state?: OrbState; size?: number; halo?: boolean; light?: number }) {
   const mood = moodClass(state);
+  const ids = gradientIds(useId());
+  // The thinking and speaking body fill is this face's iris (styles.css reads it as --iris).
+  const style = { width: size, height: size, ["--s" as string]: `${size}px`, ["--iris" as string]: `url(#${ids.iris})` };
   return (
-    <span className={`orb ${mood} ${halo ? "orb-halo" : ""} ${light ? `light-${light}` : ""}`} style={{ width: size, height: size, ["--s" as string]: `${size}px` }} role="img" aria-label={state}>
+    <span className={`orb ${mood} ${halo ? "orb-halo" : ""} ${light ? `light-${light}` : ""}`} style={style} role="img" aria-label={state}>
       <svg className="face" viewBox="-100 -100 200 200" aria-hidden="true">
         <defs>
-          <linearGradient id="odie-iris" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#7D8CFF" /><stop offset=".55" stopColor="#B08BFF" /><stop offset="1" stopColor="#FF9CC8" /></linearGradient>
-          <radialGradient id="odie-shine" cx=".35" cy=".25" r=".6"><stop offset="0" stopColor="#fff" stopOpacity=".5" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient>
+          <linearGradient id={ids.iris} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#7D8CFF" /><stop offset=".55" stopColor="#B08BFF" /><stop offset="1" stopColor="#FF9CC8" /></linearGradient>
+          <radialGradient id={ids.shine} cx=".35" cy=".25" r=".6"><stop offset="0" stopColor="#fff" stopOpacity=".5" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient>
         </defs>
         <circle className="face-ring" r="96" fill="none" strokeWidth="6" strokeDasharray="20 15" strokeLinecap="round" />
         <circle className="face-body" r="86" />
-        <circle r="86" fill="url(#odie-shine)" />
+        <circle r="86" fill={`url(#${ids.shine})`} />
         <path className="face-brow" d="M-46 -44 Q-30 -54 -14 -46" fill="none" strokeWidth="6" strokeLinecap="round" />
         {/* The outer group places the eye; the inner one blinks (a CSS transform would override the placing one). */}
         {[-30, 30].map((ex) => (

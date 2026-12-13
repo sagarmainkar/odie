@@ -569,6 +569,8 @@ def create_app(runner=None, store: Store | None = None) -> FastAPI:
             pass
         from odie.app.events import EventBus
         app.state.bus = getattr(app.state.runner, "bus", None) or EventBus()
+        from odie import running
+        running.listen_on(app.state.bus)  # a job queued, a step, an end: the app's faces hear of it
         app.state.background = None
         if runner is None and scheduler_enabled():
             app.state.background = background_for(store, app.state.runner)

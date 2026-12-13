@@ -168,11 +168,56 @@ def write_brief(job: Job) -> None:
     (job.folder / "brief.md").write_text(job.brief + "\n", encoding="utf-8")
 
 
+# What is being made or waiting right now, for the app's faces (odie.running): "video:attention" -> {"id", "kind",
+# "word", "title", "session_id", "status", "phases" (every status so far, in order), "since"}. Kept by write_job, which
+# every step change passes through; a job leaves it when it is done or failed.
+_going: dict[str, dict] = {}
+GOING_STATUSES = ("queued", "writing", "making")
+
+
+def going_now() -> list[dict]:
+    """Every job waiting or being made, in the order they came."""
+    return list(_going.values())
+
+
+def note_going(job: Job, status: str) -> None:
+    """Keep _going up to date with a job's new status, and tell the app's faces (odie.running.changed).
+      a new job "queued"      -> added, phases ["queued"]
+      the same job "writing"  -> phases ["queued", "writing"]
+      the same job "done"     -> removed"""
+    from odie import running
+    key = f"{job.kind}:{job.slug}"
+    if status in GOING_STATUSES:
+        entry = _going.get(key)
+        if entry is None:
+            kind = KINDS.get(job.kind)
+            word = kind.word if kind else job.kind
+            entry = {"id": key, "kind": job.kind, "word": word, "session_id": job.session_id, "phases": [],
+                     "since": time.time()}
+            _going[key] = entry
+        entry["title"] = job.title
+        entry["status"] = status
+        entry["phases"].append(status)
+    else:
+        _going.pop(key, None)
+    running.changed(_owner_of(job.session_id))
+
+
+def _owner_of(session_id: str | None) -> str:
+    """Whose list a job is on: the owner of the chat that asked for it ("" without a store, as in a bare test)."""
+    from odie import personalities
+    store = hooks.get("store")
+    if store is None:
+        return personalities.ODIE
+    return personalities.of_session(store, session_id)
+
+
 def write_job(job: Job, status: str, error: str = "") -> None:
     data = {"status": status, "kind": job.kind, "title": job.title, "session_id": job.session_id, "slug": job.slug,
             "created": job.created, "topic": job.topic, "minutes": job.minutes}
     if error:
         data["error"] = error
+    note_going(job, status)  # first: a job.json that can't be written (disk full) never leaves a face behind
     job.folder.mkdir(parents=True, exist_ok=True)
     save_json(job.folder, data)
 
@@ -297,6 +342,7 @@ async def stop() -> None:
     except asyncio.CancelledError:
         pass
     _worker = None
+    _going.clear()  # nothing is being made any more; job.json keeps where each stopped
 
 
 def erase_jobs_of(session_ids) -> int:

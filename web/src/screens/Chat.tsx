@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 import { liveLabel, useLive } from "../live";
 import { loadThinking, saveThinking, thinkingAfter, thinksLonger, type ChatThinking, type Level } from "../thinking";
 import { EffortChip, EffortChoices, EffortRow } from "../components/Effort";
+import { JobFaces } from "../components/JobFaces";
+import { useRunning } from "../running";
 import { ChatSkeleton } from "../components/Skeleton";
 import { CrispComposerRow } from "../components/CrispComposer";
 import { type Caps, has, useCaps, userCountry } from "../capabilities";
@@ -358,6 +360,7 @@ export function Chat({ orb, setOrb }: { orb: OrbState; setOrb: (s: OrbState) => 
   const pickRef = useRef(pick);
   pickRef.current = pick;
   const picked = usePickedPersona();
+  const { jobs: runningJobs } = useRunning();  // what is going on in the background: a small face for each
   const { name } = picked;
   const [switcherOpen, setSwitcherOpen] = useState(false);
   // Which chat is open, the current chat's own thread and when the lists reload are shared with the wide sidebar
@@ -1053,6 +1056,7 @@ export function Chat({ orb, setOrb }: { orb: OrbState; setOrb: (s: OrbState) => 
             {thread && <IconButton icon="star" filled={thread.pinned} label={thread.pinned ? "Unpin" : "Pin"} size={16} onClick={togglePin}
               className={`w-8 h-8 grid place-items-center shrink-0 ${thread.pinned ? "text-gold" : "text-dim"}`} />}
             <div className="flex-1" />
+            <JobFaces jobs={runningJobs} />
             {headerActions}
           </header>
         )}
@@ -1102,6 +1106,9 @@ export function Chat({ orb, setOrb }: { orb: OrbState; setOrb: (s: OrbState) => 
           onOpen={(t) => { setThreadsOpen(false); setThread(t); }} />}
 
         <div className="relative flex-1 min-h-0 flex flex-col">
+          {/* The background jobs' faces, just under the top bar's round buttons: the bar has no room left beside the
+              name at a phone's width, so they float here and push nothing. On the wide Crisp layout they sit in the bar. */}
+          {!crispWide && runningJobs.length > 0 && <JobFaces jobs={runningJobs} className="job-faces-float" />}
           <main ref={mainRef} onScroll={onScroll} className="chat-col flex-1 overflow-y-auto no-scrollbar px-[18px] pb-3 flex flex-col">
             <ChatActions.Provider value={{ send: (t) => void send(t, "tap"), busy, fill: (t) => {
               setInput(t);

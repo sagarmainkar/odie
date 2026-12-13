@@ -2985,6 +2985,14 @@ async def jobs_list(request: Request) -> dict[str, Any]:
     return {"running": running, "recent": recent}
 
 
+@router.get("/running")
+async def running_now(request: Request) -> dict[str, Any]:
+    """Everything going on in the background for the picked one right now, Workers and makers in one shape, for the
+    app's small faces (odie.running). Tool names only: never a tool's arguments or results."""
+    from odie import running
+    return {"running": running.of_owner(request.app.state.store, _personality(request))}
+
+
 @router.get("/jobs/{job_id}")
 async def job_get(job_id: str, request: Request) -> dict[str, Any]:
     """One job with its log: every call its Worker made, with what, and how it went."""

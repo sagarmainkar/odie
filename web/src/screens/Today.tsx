@@ -2,6 +2,7 @@ import { getPick, setPick, usePick } from "../pick";
 import { usePickedPersona } from "../persona";
 import { lightOf } from "../light";
 import { OnIt } from "../components/OnIt";
+import { useRunning } from "../running";
 import { NowList, type NowEdit } from "../components/NowList";
 import { DigestCard } from "../components/DigestCard";
 import { QuietList } from "../components/QuietList";
@@ -12,7 +13,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { NeedsYou } from "../components/NeedsYou";
 import { footer, type WatchCardData } from "../watch";
 import { busyWord, chatRunHash, opensSafely, type Need, type NeedAction, type WatchNote } from "../needs";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLive } from "../live";
 import { getJSON, postJSON, todayISO } from "../api";
 import { Avatar } from "../components/Avatar";
@@ -94,6 +95,9 @@ export function Today() {
   const pick = usePick();
   const picked = usePickedPersona();
   const [onIt, setOnIt] = useState<OnItItem[]>([]);
+  const { jobs: running } = useRunning();  // the live list behind each job row's face
+  // A job started or ended (not a step): the "is on it" rows are read again, so a new job's row comes in live.
+  const runningIds = running.map((job) => job.id).join(" ");
   const [loopsDone, setLoopsDone] = useState<LoopDone[]>([]);
   const [jobsDone, setJobsDone] = useState<JobDone[]>([]);
   const [failed, setFailed] = useState("");  // a tap the server refused (Merge after new commits): its own words
@@ -143,6 +147,12 @@ export function Today() {
     getJSON<{ items: UpItem[]; sources: Record<string, boolean> }>("/api/upcoming").then(setUp).catch(() => {}).finally(() => setUpLoading(false));
   }, []);
   useEffect(() => { loadTasks(); loadApprovals(); loadUp(); }, [loadTasks, loadApprovals, loadUp, pick]);
+  const idsSeen = useRef(runningIds);
+  useEffect(() => {
+    if (idsSeen.current === runningIds) return;  // the first read, or only a step: the rows are as they were
+    idsSeen.current = runningIds;
+    loadTasks();
+  }, [runningIds, loadTasks]);
   useLive(useCallback((e: any) => { if (e.type === "task" || e.type === "message" || e.type === "pulse") loadTasks(); if (e.type === "approval" || e.type === "approval_done") loadApprovals(); }, [loadTasks, loadApprovals]),
     useCallback(() => { loadTasks(); loadApprovals(); loadUp(); }, [loadTasks, loadApprovals, loadUp]));
 
@@ -276,7 +286,7 @@ export function Today() {
             <div className="rise" style={delay(0.08)}>{needsYou}</div>
           </div>
           <div className="contents lg:flex lg:flex-col lg:gap-[18px]">
-            <div className="rise" style={delay(0.1)}><OnIt items={onIt} who={picked.name} onStop={(id) => stopJob(id)} /></div>
+            <div className="rise" style={delay(0.1)}><OnIt items={onIt} who={picked.name} onStop={(id) => stopJob(id)} running={running} /></div>
             <div className="rise" style={delay(0.11)}>{nowList}</div>
             <div className="rise empty:hidden" style={delay(0.115)}><QuietList key={pick} reload={quietRead} /></div>
             {itsEvents.length > 0 && (
@@ -352,7 +362,7 @@ export function Today() {
 
           <div className="rise" style={delay(0.08)}>{needsYou}</div>
 
-          <div className="rise" style={delay(0.09)}><OnIt items={onIt} who={picked.name} onStop={(id) => stopJob(id)} /></div>
+          <div className="rise" style={delay(0.09)}><OnIt items={onIt} who={picked.name} onStop={(id) => stopJob(id)} running={running} /></div>
 
           <div className="rise" style={delay(0.095)}>{nowList}</div>
 

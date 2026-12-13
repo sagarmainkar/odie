@@ -321,15 +321,28 @@ input, button, textarea { font-family: inherit; }
 .orb.is-listening { animation: orb-breathe 1.6s ease-in-out infinite; }
 .orb.is-listening .face-pupil { transform: scale(1.3); }
 /* Thinking (working): iridescent, eyes rolling, the dotted ring turning. */
-.orb.is-thinking .face-body { fill: url(#odie-iris); }
+.orb.is-thinking .face-body { fill: var(--iris); }
 .orb.is-thinking .face-pupil { animation: face-roll 1.4s ease-in-out infinite; }
 .orb.is-thinking .face-ring { opacity: .7; animation: orb-spin 2.4s linear infinite; }
 /* Speaking: the mouth moves. */
-.orb.is-speaking .face-body { fill: url(#odie-iris); }
+.orb.is-speaking .face-body { fill: var(--iris); }
 .orb.is-speaking .face-mouth { animation: face-talk .32s ease-in-out infinite alternate; }
 /* Waiting for a tap: a raised brow in a warm glow. */
 .orb.is-approval .face-brow { opacity: .85; }
 .orb.is-approval::after { content: ""; position: absolute; inset: -14%; z-index: -1; border-radius: 50%; background: radial-gradient(circle, rgba(255,178,63,.7), transparent 70%); filter: blur(calc(var(--s) * .15)); }
+/* A small face for each background job (JobFaces.tsx): a round button the size of the face, "+2" in the same size.
+   At 24px the big face's eye roll is under a pixel, so a small one rolls its pupils to the eye's edge. */
+.job-face-button, .job-face-more { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 999px; flex: none; }
+.job-face { display: flex; }
+/* Under the top bar's round buttons on a phone (and in Glass and Newspaper), the faces float in a small pill. */
+.job-faces-float { position: absolute; top: 2px; right: 18px; z-index: 20; padding: 2px 4px; border-radius: 999px;
+  background: var(--t-raised); border: 1px solid var(--t-hairline); box-shadow: 0 4px 14px rgba(0,0,0,.06); }
+.job-face .orb.is-thinking .face-pupil { animation-name: face-roll-small; }
+@keyframes face-roll-small { 0% { transform: translate(0, 0); } 25% { transform: translate(7px, -9px); } 50% { transform: translate(0, -11px); } 75% { transform: translate(-7px, -9px); } 100% { transform: translate(0, 0); } }
+.job-steps li { min-width: 0; }
+.job-step-dot { width: 6px; height: 6px; border-radius: 999px; background: currentColor; opacity: .45; flex: none; }
+.job-steps li[data-current="true"] { color: var(--t-ink); font-weight: 600; }
+.job-steps li[data-current="true"] .job-step-dot { background: var(--t-brand); opacity: 1; }
 @keyframes face-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.08); } }
 @keyframes face-roll { 0% { transform: translate(0, 0); } 25% { transform: translate(5px, -5px); } 50% { transform: translate(0, -7px); } 75% { transform: translate(-5px, -5px); } 100% { transform: translate(0, 0); } }
 @keyframes face-talk { from { transform: scaleY(.45); } to { transform: scaleY(1.15); } }
