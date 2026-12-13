@@ -17,7 +17,7 @@ import { CONTAINER_KINDS, readContainer, type ContainerBlock, type ReadChild } f
 import { readImages, type ImagesBlock } from "./parse/info";
 import { Trail, type Diagnostic } from "./parse/fields";
 import { readKpis, type KpisBlock } from "./parse/kpis";
-import { readJson } from "./parse/lenientJson";
+import { readFinishedJson, readJson } from "./parse/lenientJson";
 import { readList, readRankedList, type ListBlock } from "./parse/list";
 import { readProgress, type ProgressBlock } from "./parse/progress";
 import { readSource, type SourceBlock } from "./parse/source";
@@ -71,8 +71,9 @@ export const BLOCK_KINDS: string[] = [...Object.keys(READERS), ...CONTAINER_KIND
  *   '[{"type":"badge","text":"New"},{"type":"weather"}]'
  *   → {blocks: [{type: "badge", text: "New"}], dropped: [{path: "1", why: "unknown type \"weather\""}]}
  */
-export function readBlocks(text: string): { blocks: Block[]; dropped: Diagnostic[] } | null {
-  let data = readJson(text);
+export function readBlocks(text: string, finished = false): { blocks: Block[]; dropped: Diagnostic[] } | null {
+  // a finished fence may be read with the brackets left open at its end closed; one still streaming in may not
+  let data = finished ? readFinishedJson(text) : readJson(text);
   if (data === undefined) return null;
   const isLoneBlock = data !== null && typeof data === "object" && !Array.isArray(data) && typeof (data as any).type === "string";
   if (isLoneBlock) data = [data];
@@ -87,8 +88,8 @@ export function readBlocks(text: string): { blocks: Block[]; dropped: Diagnostic
 }
 
 /** Just the blocks (what the app draws); null when the fence isn't a JSON list. Unknown or broken items are skipped. */
-export function parseBlocks(text: string): Block[] | null {
-  const read = readBlocks(text);
+export function parseBlocks(text: string, finished = false): Block[] | null {
+  const read = readBlocks(text, finished);
   if (!read) return null;
   return read.blocks;
 }
