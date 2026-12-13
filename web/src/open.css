@@ -1,0 +1,32 @@
+/* Things open, they don't just appear (morph.ts). The tapped card or block and the surface it becomes share the view
+   transition name "morph": its box grows from where it sat to the surface over 500ms on --ease-out, its corners
+   squaring off; the small thing's content fades out fast and the surface's fades in after it. Going back runs the same
+   the other way. While it runs, <html> carries data-morph="open" or "back" and --morph-radius (the small thing's
+   corners). Pictures keep their natural size, pinned to the box's top left, and the box clips them, so nothing is
+   squashed or stretched. Only where the browser has view transitions and he hasn't asked for less motion. */
+:root[data-morph="open"]::view-transition-group(morph),
+:root[data-morph="back"]::view-transition-group(morph) { animation-duration: 500ms; animation-timing-function: var(--ease-out); }
+:root[data-morph="open"]::view-transition-image-pair(morph),
+:root[data-morph="back"]::view-transition-image-pair(morph) { overflow: hidden; background: var(--t-ground); }
+:root[data-morph="open"]::view-transition-image-pair(morph) { animation: 500ms var(--ease-out) both morph-square; }
+:root[data-morph="back"]::view-transition-image-pair(morph) { animation: 500ms var(--ease-out) both morph-round; }
+:root[data-morph="open"]::view-transition-old(morph), :root[data-morph="open"]::view-transition-new(morph),
+:root[data-morph="back"]::view-transition-old(morph), :root[data-morph="back"]::view-transition-new(morph) {
+  inset: 0 auto auto 0; inline-size: auto; block-size: auto; }
+/* Opening: the card's content gives way in 200ms; the chat or the large view comes in from 120ms, over 300ms. */
+:root[data-morph="open"]::view-transition-old(morph) { animation: 200ms ease both morph-fade-out; }
+:root[data-morph="open"]::view-transition-new(morph) { animation: 300ms ease 120ms both morph-fade-in; }
+/* Back: the card's content returns in 200ms; the chat or the large view goes from 120ms, over 300ms. */
+:root[data-morph="back"]::view-transition-new(morph) { animation: 200ms ease both morph-fade-in; }
+:root[data-morph="back"]::view-transition-old(morph) { animation: 300ms ease 120ms both morph-fade-out; }
+/* The rest of the page: opening, what was around the card stays and the new screen's ground comes over it while the
+   box grows; going back, the screen being returned to is simply there under the shrinking box. */
+:root[data-morph="open"]::view-transition-old(root) { animation: none; }
+:root[data-morph="open"]::view-transition-new(root) { animation: 400ms linear 100ms both morph-fade-in; }
+:root[data-morph="back"]::view-transition-old(root), :root[data-morph="back"]::view-transition-new(root) { animation: none; }
+/* Back, but the card is no longer on Pulse (handled meanwhile): the chat slides away like any change of screen. */
+:root[data-morph="gone"]::view-transition-old(morph) { animation: 250ms var(--ease-out) both vt-out-back; }
+@keyframes morph-square { from { border-radius: var(--morph-radius); } to { border-radius: 0; } }
+@keyframes morph-round { from { border-radius: 0; } to { border-radius: var(--morph-radius); } }
+@keyframes morph-fade-in { from { opacity: 0; } }
+@keyframes morph-fade-out { to { opacity: 0; } }

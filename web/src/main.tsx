@@ -17,6 +17,7 @@ import "./face.css";
 import "./edge-glow.css";
 import "./sky.css";
 import "./marks.css";
+import "./open.css";
 import { initLook, startLookClock } from "./theme";
 import { markHomeScreen } from "./install";
 import { PRIVATE_EVENT, watchPrivate } from "./devices";

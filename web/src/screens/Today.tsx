@@ -260,7 +260,7 @@ export function Today() {
     onSaved={() => void loadTasks()} onClosed={() => setNowEdit(null)} />;
   if (pick) {
     return (
-      <div className="h-full overflow-y-auto overflow-x-hidden no-scrollbar px-[18px] lg:px-8 safe-top pb-[110px] flex flex-col gap-[18px] [overflow-wrap:anywhere]">
+      <div data-pulse-scroll className="h-full overflow-y-auto overflow-x-hidden no-scrollbar px-[18px] lg:px-8 safe-top pb-[110px] flex flex-col gap-[18px] [overflow-wrap:anywhere]">
         {paper ? (
           <Masthead dateLine={dateLine} counts={counts}
             corner={<a href="#settings" aria-label="Settings" className="flex"><Avatar size={44} state={approvals.length ? "approval" : "idle"} who={picked} light={lightOf(pick)} alive /></a>} />
@@ -315,7 +315,7 @@ export function Today() {
   }
 
   return (
-    <div className="h-full overflow-y-auto overflow-x-hidden no-scrollbar px-[18px] lg:px-8 safe-top pb-[110px] flex flex-col gap-[18px] [overflow-wrap:anywhere]">
+    <div data-pulse-scroll className="h-full overflow-y-auto overflow-x-hidden no-scrollbar px-[18px] lg:px-8 safe-top pb-[110px] flex flex-col gap-[18px] [overflow-wrap:anywhere]">
       {paper ? (
         <div>
           <Masthead dateLine={dateLine} counts={counts}

@@ -37,6 +37,14 @@ export function canSlideScreens(doc: TransitionDoc | undefined, win: MotionWindo
   return !reduced;
 }
 
+/** Whether the browser already animated this trip back itself (Safari's edge swipe in a browser tab draws the page
+ *  sliding away), so the app must not animate the same change again. Read from the popstate event before it.
+ *    a back swipe Safari animated (hasUAVisualTransition true)  -> true
+ *    the Back button, or a browser without the flag             -> false */
+export function browserAnimatedBack(e: { hasUAVisualTransition?: boolean }): boolean {
+  return e.hasUAVisualTransition === true;
+}
+
 // The order of the screens, left to right, for the direction a change slides in.
 const SCREEN_ORDER = ["today", "chat", "settings"];
 
