@@ -1,5 +1,7 @@
 import { everyday, getPick, pickFromHash, setPick } from "./pick";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { canSlideScreens, slideDirection } from "./motion";
 import type { OrbState } from "./components/Orb";
 import { Chat } from "./screens/Chat";
 import { Settings } from "./screens/Settings";
@@ -47,6 +49,16 @@ export default function App() {
 
 function Main() {
   const [hashTab, setTab] = useState<Tab>(tabFromHash(location.hash));
+  // Moving between screens slides across where the browser can (motion.ts); elsewhere it changes at once.
+  const shownTab = useRef<Tab>(hashTab);
+  const showTab = useCallback((next: Tab) => {
+    const from = shownTab.current;
+    shownTab.current = next;
+    if (from === next || !canSlideScreens(document, window)) { setTab(next); return; }
+    document.documentElement.dataset.slide = slideDirection(from, next);
+    const doc = document as Document & { startViewTransition: (change: () => void) => unknown };
+    doc.startViewTransition(() => flushSync(() => setTab(next)));
+  }, []);
   const caps = useCaps();
   const [setupDone, setSetupDone] = useState(true);
   useEffect(() => { getJSON<{ done: boolean }>("/api/setup").then((s) => setSetupDone(s.done)).catch(() => {}); }, []);
@@ -70,11 +82,11 @@ function Main() {
       if (asked !== null && asked !== getPick()) setPick(asked);
     };
     follow();
-    const on = () => { follow(); setTab(tabFromHash(location.hash)); };
+    const on = () => { follow(); showTab(tabFromHash(location.hash)); };
     window.addEventListener("hashchange", on);
     loadPending();
     return () => window.removeEventListener("hashchange", on);
-  }, [loadPending]);
+  }, [loadPending, showTab]);
   // The Ask bar shows approvals waiting in Chat.
   useLive(useCallback((e: { type: string }) => { if (e.type === "approval" || e.type === "approval_done") loadPending(); }, [loadPending]), loadPending);
   // On a phone and a tablet: one centred column. On a desktop (lg): the rail of tabs, then the column (layout.ts).

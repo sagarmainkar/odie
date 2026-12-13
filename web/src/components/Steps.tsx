@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Icon } from "./Icon";
+import { useStyle } from "../theme";
 import { allowedPill, argLine, cutAtWord, metaLine, outputHead, stepsCount, type Tool } from "../steps";
 
 export type { Tool };
@@ -145,6 +146,7 @@ function StepRow({ t, spinning, delay }: { t: Tool; spinning: boolean; delay: nu
 export function Steps({ tools, running, more }: { tools: Tool[]; running: boolean; more?: { label: string; detail: ReactNode } }) {
   const [manual, setManual] = useState<boolean | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
+  const crisp = useStyle() === "crisp";
   if (!tools.length) return null;
   const current = [...tools].reverse().find((t) => !t.done);
   const working = running && !!current;
@@ -154,9 +156,28 @@ export function Steps({ tools, running, more }: { tools: Tool[]; running: boolea
   const joined = more && !working ? more : null;
   let title = working ? `${toolLabel(current!)}…` : cutAtWord(stepsSummary(tools), SUMMARY_FITS);
   if (joined) title = stepsCount(tools.length);
+  // Crisp: the line is a small well chip, what it did over the count (or the step running now over "Working"), and
+  // the opened list sits in a well under it.
+  const count = stepsCount(tools.length);
+  let chipSub = count;
+  if (working) chipSub = `Working · ${count}`;
+  const chip = (
+    <button type="button" onClick={() => setManual(!open)} aria-expanded={open}
+      className="steps-chip press flex w-fit max-w-full min-h-9 items-center gap-2.5 text-left">
+      <Icon name="spark" size={16} filled className={`shrink-0 text-muted ${working ? "breathe" : ""}`} />
+      <span className="flex min-w-0 flex-col">
+        <span role="status" className="truncate text-ui leading-[18px] font-medium text-ink">{working ? `${toolLabel(current!)}…` : cutAtWord(stepsSummary(tools), SUMMARY_FITS)}</span>
+        <span className="truncate text-caption leading-4 text-muted">{chipSub}</span>
+      </span>
+      <span className="flex shrink-0 text-muted fold-chevron" style={{ transform: open ? "rotate(90deg)" : "none" }}>
+        <Icon name="next" size={12} />
+      </span>
+    </button>
+  );
   return (
     <div className="flex flex-col py-0.5">
       <div className="flex max-w-full items-center gap-1.5">
+      {crisp ? chip : (
       <button type="button" onClick={() => setManual(!open)} aria-expanded={open}
         className="-mx-1.5 flex w-fit max-w-full min-h-9 items-center gap-2 rounded-inner px-1.5 py-1 text-left active:bg-well">
         <Icon name="spark" size={16} filled className={`shrink-0 ${working ? "text-ink-2" : "text-dim"}`} />
@@ -166,6 +187,7 @@ export function Steps({ tools, running, more }: { tools: Tool[]; running: boolea
           <Icon name="expand" size={12} />
         </span>
       </button>
+      )}
       {joined && (
         <>
           <span aria-hidden="true" className="text-dim">·</span>
@@ -179,9 +201,9 @@ export function Steps({ tools, running, more }: { tools: Tool[]; running: boolea
         </>
       )}
       </div>
-      <div className="grid transition-[grid-template-rows,opacity] duration-[400ms]" style={{ gridTemplateRows: open ? "1fr" : "0fr", opacity: open ? 1 : 0, transitionTimingFunction: "cubic-bezier(.23,1,.32,1)" }}>
+      <div className="steps-fold grid" style={{ gridTemplateRows: open ? "1fr" : "0fr", opacity: open ? 1 : 0 }}>
         <div className="overflow-hidden">
-          <div className="relative mt-0.5 ml-[6px] pl-4">
+          <div className={crisp ? "steps-list relative mt-1.5" : "relative mt-0.5 ml-[6px] pl-4"}>
             <span aria-hidden="true" className="absolute left-[2px] top-1 bottom-2 w-px bg-line-2" />
             <div className="flex flex-col py-1">
               {tools.map((t, i) => (

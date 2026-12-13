@@ -81,3 +81,35 @@ describe("Newspaper's text is readable on its paper", () => {
     }
   }
 });
+
+// Crisp (data-style="crisp"): its violet is #6848F3, a hair deeper than the mock-up's #6A4DF5, which fell just short
+// (4.498:1) on the well. Ink, muted text, the status inks and Odie's violet reach 4.5:1, dim text 3:1, on the page,
+// the card and the well, by day and at night. Its chart tones reach 3:1 on the card (a graphic's level).
+describe("Crisp's text is readable on its grounds", () => {
+  const looks = { day: ruleBody(':root[data-style="crisp"]'), night: ruleBody(':root[data-style="crisp"][data-tod="night"]') };
+  for (const [look, body] of Object.entries(looks)) {
+    for (const ground of ["--t-ground", "--t-surface", "--t-well"]) {
+      const background = token(ground, body);
+      it(`ink, muted, status and violet reach 4.5:1 on the ${look} ${ground}`, () => {
+        for (const ink of ["--t-ink", "--t-ink-2", "--t-muted", "--t-good", "--t-warn-ink", "--t-bad", "--t-brand-text"]) {
+          expect(contrast(token(ink, body), background), `${ink} on ${ground}`).toBeGreaterThanOrEqual(4.5);
+        }
+      });
+      it(`dim text reaches 3:1 on the ${look} ${ground}`, () => {
+        expect(contrast(token("--t-dim", body), background)).toBeGreaterThanOrEqual(3);
+      });
+    }
+    it(`the status inks reach 4.5:1 on their own tints (${look})`, () => {
+      expect(contrast(token("--t-good", body), token("--t-good-tint", body))).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(token("--t-warn-ink", body), token("--t-warn-tint", body))).toBeGreaterThanOrEqual(4.5);
+    });
+    it(`the user's bubble and the main buttons read (${look})`, () => {
+      expect(contrast(token("--t-on-solid", body), token("--t-solid", body))).toBeGreaterThanOrEqual(4.5);
+    });
+    it(`chart tones reach 3:1 on the ${look} card (chartPalette)`, () => {
+      for (let k = 1; k <= 8; k += 1) {
+        expect(contrast(token(`--t-chart-${k}`, body), token("--t-surface", body)), `--t-chart-${k}`).toBeGreaterThanOrEqual(3);
+      }
+    });
+  }
+});

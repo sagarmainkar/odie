@@ -36,7 +36,7 @@ export function MacAppsBlock({ data, onChange, mac = onAMac() }: { data: MacApps
       {data.apps.map((a) => {
         const [icon, color] = LOOK[a.id] ?? ["spark", "ink"];
         return (
-          <div key={a.id} className="flex items-center gap-3 px-4 py-3 min-h-14 border-b border-line last:border-b-0">
+          <div key={a.id} className="set-row flex items-center gap-3 px-4 py-3 min-h-14 border-b border-line last:border-b-0">
             <Tile icon={icon} color={color} small />
             <span className="flex-1 min-w-0">
               <b className="block text-ui font-semibold leading-5">{a.name}</b>

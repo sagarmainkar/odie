@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { badge } from "../watch";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { liveLabel, useLive } from "../live";
 import { loadThinking, saveThinking, thinkingAfter, type ChatThinking } from "../thinking";
@@ -81,13 +81,15 @@ import { MicWave } from "../components/MicWave";
 import { composerWith, phoneSpeech, pickMode, startDictation } from "../dictation";
 import { shrinkPhoto } from "../shrinkPhoto";
 import { useHoldReload } from "../freshness";
+import { useStyle } from "../theme";
+import { replyRuns } from "../replyRuns";
+import { risesIn } from "../motion";
 
 // key and sid: the name the server gave a reply (its ADK event id) and the session it is in; its saved ticks hang off them.
 // inv: the turn it belongs to; what Odie does after a tap joins the message of its turn (turns.ts).
-type Msg = { id: number; key?: string; sid?: string; inv?: string; role: "user" | "odie" | "approval"; text: string; tools: Tool[]; error?: string; awaiting?: boolean; ts?: number; live?: boolean; label?: string; approval?: Approval; images?: string[]; asked?: string; askedVia?: SentVia; media?: Media[]; autoplay?: string; private?: boolean; usage?: ReplyUsage; via?: "terminal" };  // private: its chat read a signed-in page; usage: the reply's own token counts
+type Msg = { id: number; key?: string; sid?: string; inv?: string; role: "user" | "odie" | "approval"; text: string; tools: Tool[]; error?: string; awaiting?: boolean; ts?: number; live?: boolean; label?: string; approval?: Approval; images?: string[]; asked?: string; askedVia?: SentVia; media?: Media[]; autoplay?: string; private?: boolean; usage?: ReplyUsage; via?: "terminal"; fresh?: boolean };  // fresh: arrived while the chat was open (it rises in, motion.ts); private: its chat read a signed-in page; usage: the reply's own token counts
 type Pending = { id: string; url: string; w: number; h: number };
 let nextId = 1;
-const EASE = [0.2, 0.8, 0.2, 1] as const;
 const GAP_FOR_DIVIDER = 20 * 60;   // seconds between messages before a time divider appears
 
 function fmtTime(ts?: number) { return ts ? new Date(ts * 1000).toLocaleTimeString(userLocale(), { hour: "numeric", minute: "2-digit" }) : ""; }
@@ -103,6 +105,10 @@ export function afterLastNewChat<T extends { role: string; text: string }>(items
   return i < 0 ? { items, cut: false } : { items: items.slice(i + 1), cut: true };
 }
 
+// Where the piece of reply being drawn starts in the whole reply. Crisp draws a reply in runs (replyRuns.ts); each run's
+// fences add this to their own place, so a board's saved ticks find it as they would in the whole reply.
+const FenceBase = createContext(0);
+
 const mdComponents: Components = {
   pre({ node, children }) {
     const child = Array.isArray(children) ? children[0] : children;
@@ -110,7 +116,8 @@ const mdComponents: Components = {
     const lang = (props.className ?? "").replace("language-", "");
     const code = String(props.children ?? "").replace(/\n$/, "");
     const shown = howChatShowsFence(lang, code);
-    const offset = node?.position?.start.offset ?? 0;  // which fence of the reply this is, for saving its ticks
+    const base = useContext(FenceBase);  // eslint-disable-line react-hooks/rules-of-hooks
+    const offset = base + (node?.position?.start.offset ?? 0);  // which fence of the reply this is, for saving its ticks
     if (shown.as === "blocks") return <Enlarge label="Blocks"><BlocksFence blocks={shown.blocks} source={code} offset={offset} /></Enlarge>;  // none drawable: "Couldn't draw this", readable as text
     if (shown.as === "broken") return <Blocks blocks={[]} source={code} />;  // finished but broken JSON: say so, never show it as code
     if (shown.as === "waiting") return <ChartPending />;  // still streaming in
@@ -126,13 +133,53 @@ const mdComponents: Components = {
   span: MarkdownSpan,  // :icon[…] in reply text (remarkInline marks them)
 };
 
+/** A reply's words and drawings. Glass and Newspaper draw it whole, as text on the page. Crisp cuts it into runs
+ *  (replyRuns.ts): each run of words in a well-coloured bubble, each drawn piece as its own full-width card between
+ *  them. @container: blocks size their grids to the reply (wideColumns.ts). */
+export function ReplyBody({ shown, streaming = false, arriving = false }: { shown: string; streaming?: boolean; arriving?: boolean }) {
+  const crisp = useStyle() === "crisp";
+  const caret = streaming ? "is-streaming" : "";
+  if (!crisp) {
+    return <div className={`md @container ${caret}`}><ReactMarkdown remarkPlugins={[remarkGfm, remarkInline]} components={mdComponents}>{shown}</ReactMarkdown></div>;
+  }
+  const runs = replyRuns(shown);
+  return (
+    <div className="flex flex-col gap-2">
+      {runs.map((run, i) => {
+        const last = i === runs.length - 1;
+        const place = run.kind === "prose" ? "reply-say" : "reply-drawn";
+        // A run that arrives while he watches comes in: words rise, a drawn piece builds. A drawn piece is keyed by
+        // whether it is whole, so the board replaces its skeleton by building in.
+        // A drawn piece sizes its grids to the column (@container); words shrink their bubble to fit them, which a size
+        // container can't do, so they go without.
+        let container = "";
+        if (run.kind === "drawn") container = "@container";
+        let entrance = "";
+        if (arriving) entrance = run.kind === "prose" ? "msg-rise" : "build";
+        return (
+          <FenceBase.Provider key={`${run.kind}${run.start}${run.whole}`} value={run.start}>
+            <div className={`${place} ${entrance}`}>
+              <div className={`md ${container} ${last ? caret : ""}`}><ReactMarkdown remarkPlugins={[remarkGfm, remarkInline]} components={mdComponents}>{run.text}</ReactMarkdown></div>
+            </div>
+          </FenceBase.Provider>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Crisp's line over a reply: Odie's small face and its name in violet. */
+export function ReplyWho({ name, face }: { name: string; face: ReactNode }) {
+  return <div className="reply-who">{face}<span>{name}</span></div>;
+}
+
 /** A finished reply drawn the way the chat draws one (Markdown, blocks, charts, photos), with nowhere to save ticks:
  *  for the #sample screen, which shows a saved conversation. */
 export function ReplyText({ text }: { text: string }) {
   const shown = drawnText(text);
   return (
     <ReplyPlace.Provider value={{ text: shown }}>
-      <div className="md @container"><ReactMarkdown remarkPlugins={[remarkGfm, remarkInline]} components={mdComponents}>{shown}</ReactMarkdown></div>
+      <ReplyBody shown={shown} />
     </ReplyPlace.Provider>
   );
 }
@@ -209,6 +256,12 @@ export function showsTalkHere(caps: Caps): boolean {
 
 export function composerHeight(scrollHeight: number): string {
   return scrollHeight > 0 ? `${Math.min(scrollHeight, 22 * 5 + 4)}px` : "";
+}
+
+/** Before a reply's first word (Crisp): three small dots under Odie's name, lifting in turn. The words are for a
+ *  screen reader. */
+function TypingDots({ label }: { label: string }) {
+  return <div role="status" aria-label={label} className="typing-dots"><span /><span /><span /></div>;
 }
 
 function TimeDivider({ ts }: { ts: number }) {
@@ -463,7 +516,7 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
         const shown = e.kind === "reply" ? m.filter((x) => !x.awaiting) : m;
         const joined = withTurnEvent(shown, e);
         if (joined) return joined;
-        return [...shown, { id: nextId++, role: "odie", text: e.text, tools: [], ts: e.ts, live: e.kind !== "reply", label: liveLabel(e.kind), media: e.media, autoplay, private: !!e.private }];
+        return [...shown, { id: nextId++, fresh: true, role: "odie", text: e.text, tools: [], ts: e.ts, live: e.kind !== "reply", label: liveLabel(e.kind), media: e.media, autoplay, private: !!e.private }];
       });
       setUnseen(true);
     }
@@ -473,7 +526,7 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
     if (e.type === "step" && stepHere) setMsgs((m) => withTurnEvent(m, e) ?? withStepEvent(m, e as StepEvent));
     if (e.type === "thinking") setThink((shown) => thinkingAfter(shown, e));  // flipped in another app or browser
     if (e.type === "google" && e.status === "connected") window.dispatchEvent(new Event("odie:google-connected"));
-    if (e.type === "approval" && e.status === "pending") setMsgs((m) => m.some((x) => x.approval?.id === e.id) ? m : [...m, { id: nextId++, role: "approval", text: "", tools: [], ts: Date.now() / 1000, approval: e as Approval }]);
+    if (e.type === "approval" && e.status === "pending") setMsgs((m) => m.some((x) => x.approval?.id === e.id) ? m : [...m, { id: nextId++, fresh: true, role: "approval", text: "", tools: [], ts: Date.now() / 1000, approval: e as Approval }]);
     if ((e.type === "approval" && e.status !== "pending") || e.type === "approval_done") setMsgs((m) => m.map((x) => x.approval?.id === e.id ? { ...x, approval: { ...answered(x.approval!, e.status), result_text: e.text ?? x.approval!.result_text } } : x));
   }, []), useCallback(() => { loadThink(); if (!busy) loadHistory(); }, [busy, loadHistory, loadThink]));
 
@@ -481,7 +534,7 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
   useEffect(() => () => tapTimers.current.forEach((t) => window.clearInterval(t)), []);
   /** After Approve: show that Odie is on it, and fetch the answer once the card says the turn finished. */
   function waitForTap(id: number) {
-    setMsgs((m) => [...m, { id: nextId++, role: "odie", text: "", tools: [], ts: Date.now() / 1000, awaiting: true }]);
+    setMsgs((m) => [...m, { id: nextId++, fresh: true, role: "odie", text: "", tools: [], ts: Date.now() / 1000, awaiting: true }]);
     let tries = 0;
     const t = window.setInterval(async () => {
       tries += 1;
@@ -539,7 +592,7 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
     setInput((cur) => (cur.trim() === text.trim() ? "" : cur)); setPending([]); setBusy(true); setOrb("thinking");  // a tapped button keeps the draft
     const now = Date.now() / 1000;
     const replyId = nextId + 1;
-    setMsgs((m) => [...m, { id: nextId++, role: "user", text: t, tools: [], ts: now, images: imgs }, { id: nextId++, role: "odie", text: "", tools: [], ts: now, asked: t, askedVia: via }]);
+    setMsgs((m) => [...m, { id: nextId++, fresh: true, role: "user", text: t, tools: [], ts: now, images: imgs }, { id: nextId++, fresh: true, role: "odie", text: "", tools: [], ts: now, asked: t, askedVia: via }]);
     // Patch the streaming reply by id: a live Odie message (reminder) may be appended while tokens arrive.
     const patch = (f: (last: Msg) => Msg) => setMsgs((m) => m.map((x) => (x.id === replyId ? f(x) : x)));
     let streamed = "";
@@ -566,7 +619,7 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
           const usage = (ev as { usage?: ReplyUsage }).usage;  // the finished reply's counts, when the provider gave them
           patch((l) => ({ ...l, text: streamed, ...replyName(ev), ...(usage ? { usage } : {}) }));
         }
-        else if (ev.type === "approval") { askedApproval = true; settle(); setMsgs((m) => m.some((x) => x.approval?.id === (ev as unknown as Approval).id) ? m : [...m, { id: nextId++, role: "approval", text: "", tools: [], ts: Date.now() / 1000, approval: ev as unknown as Approval }]); }
+        else if (ev.type === "approval") { askedApproval = true; settle(); setMsgs((m) => m.some((x) => x.approval?.id === (ev as unknown as Approval).id) ? m : [...m, { id: nextId++, fresh: true, role: "approval", text: "", tools: [], ts: Date.now() / 1000, approval: ev as unknown as Approval }]); }
         else if (ev.type === "error") { ended = true; patch((l) => ({ ...l, error: String(ev.message) })); settle(); }
         else if (ev.type === "done") { ended = true; settle(); }
       }
@@ -708,6 +761,115 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
   // The face shows once per screen: while an empty chat greets with the big face, the header leaves out its small one,
   // unless its dot is saying someone else has something for him.
   const headerFace = !bigFaceShowing(msgs.length, morningReady) || someoneElseWaits;  // a form finds its answer in a later message
+  // Crisp names who wrote each reply over it (a small face and the name in violet), cuts the reply into bubbles and
+  // cards, and draws the composer as one pill field beside a round send button.
+  const crisp = useStyle() === "crisp";
+  let headerFaceSize = 40;
+  if (crisp) headerFaceSize = 28;  // Crisp: a small face beside the centred name
+
+  // The composer's pieces, laid out by style below: Glass puts the field over a row of buttons; Crisp puts the plus and
+  // the mic inside one pill field, with the send button beside it.
+  const composerField = (
+    <textarea id="composer" ref={field} rows={1} value={input} onChange={(e) => takeOverComposer(e.target.value)}
+              // Enter is a new line (the user writes multi-line messages on the phone); send with the button, or ⌘/Ctrl+Enter.
+              onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) { e.preventDefault(); void send(input); } }}
+              enterKeyHint="enter"
+              onFocus={() => setTimeout(() => bottom.current?.scrollIntoView({ behavior: "smooth" }), 50)}
+              placeholder={micPlaceholder}
+              className={`flex-1 min-w-0 resize-none bg-transparent outline-none text-body leading-[22px] py-1.5 max-h-[114px] ${listening || transcribing || connecting ? "placeholder:text-ember-text" : "placeholder:text-muted"}`}
+              autoComplete="off" />
+  );
+  const clearButton = (
+    <>{input && !listening && !transcribing && !connecting && (
+              <IconButton icon="x" label="Clear" size={16} onClick={() => { setInput(""); field.current?.focus(); }}
+                className="shrink-0 w-9 h-9 rounded-full grid place-items-center text-muted active:bg-well" />
+            )}</>
+  );
+  const micButton = (
+    <Tooltip label={listening ? "Finish dictation" : "Dictate"}>
+              <button type="button" onClick={() => void toggleMic()} disabled={transcribing || connecting} aria-label={listening ? "Finish dictation" : "Dictate"}
+                className={`shrink-0 w-9 h-9 rounded-full grid place-items-center ${listening ? "bg-accent text-on-accent" : "text-muted"}`}>
+                {transcribing || connecting ? <span className="spinner" /> : listening ? <span className="w-3.5 h-3.5 rounded-[3px] bg-current" /> : <Icon name="mic" size={20} />}
+              </button>
+            </Tooltip>
+  );
+  const plusButton = (
+    <div className="relative">
+              <Tooltip label="More options">
+                <button type="button" onClick={() => setPlusOpen((v) => !v)} aria-label="More options" aria-expanded={plusOpen} className="pill pill-flat w-[42px] h-[42px] px-0">
+                  <motion.span animate={{ rotate: plusOpen ? 45 : 0 }} transition={{ duration: 0.16 }} className="flex"><Icon name="plus" /></motion.span>
+                </button>
+              </Tooltip>
+              <AnimatePresence>
+                {plusOpen && (
+                  <>
+                    <ToBody><div className="fixed inset-0 z-10" onClick={() => setPlusOpen(false)} /></ToBody>
+                    <motion.div role="menu" initial={{ opacity: 0, y: 8, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.95 }} transition={{ duration: 0.16 }}
+                      className="glass glass-solid absolute bottom-[52px] left-0 z-20 w-[250px] rounded-card p-2 origin-bottom-left">
+                      <button type="button" role="menuitem" onClick={() => void newChat()} disabled={busy}
+                        className="w-full flex items-center gap-3 p-2 rounded-2xl text-body font-semibold text-left active:bg-well disabled:opacity-50">
+                        <Tile icon="spark" color="violet" small />New chat
+                      </button>
+                      <button type="button" role="menuitem" onClick={() => { setPlusOpen(false); fileRef.current?.click(); }}
+                        className="w-full flex items-center gap-3 p-2 rounded-2xl text-body font-semibold text-left active:bg-well">
+                        <Tile icon="photo" color="pink" small />Add a photo
+                      </button>
+                      <ThinkSwitch on={thinking} disabled={savingThink || think === null} onToggle={() => void setThinking(!thinking)} />
+                    </motion.div>
+                  </>
+                )}
+              </AnimatePresence>
+            </div>
+  );
+  const talkButtons = (
+    <>
+    {/* Talk (a live voice conversation) is held back for now: the server never grants "talk", so this stays hidden. */}
+            {showsTalkHere(caps) && (  /* Talk on this Mac, with whoever is picked */
+              <button type="button" onClick={() => { stopSpeaking(); setTalkAudio(openTalkAudio()); }} aria-label={`Talk with ${name}`} className="pill pill-flat h-[42px]"><Icon name="wave" size={20} /> Talk</button>
+            )}
+            {has(caps, "talk") && pick === "" && (  /* Talk is everyday Odie's in this build */
+              <button type="button" onClick={() => { stopSpeaking(); setTalking(true); }} aria-label={`Talk with ${name}`} className="pill pill-flat h-[42px]"><Icon name="wave" size={20} /> Speak</button>
+            )}
+    </>
+  );
+  const sendButton = crisp ? (
+    <>{busy ? (
+              <Tooltip label="Stop">
+                <button type="button" onClick={() => { setStopping(true); void postJSON("/api/chat/stop", thread ? { session_id: thread.id } : {}).catch(() => {}); }}
+                  disabled={stopping} aria-label="Stop" className="crisp-send has-draft disabled:opacity-50">
+                  <Icon name="stop" size={12} filled />
+                </button>
+              </Tooltip>
+            ) : (
+              // Crisp: a white disc with the ring until there is a draft, then solid ink.
+              <Tooltip label="Send">
+                <button type="submit" disabled={!hasDraft} aria-label="Send" className={`crisp-send ${hasDraft ? "has-draft" : ""}`}>
+                  <Icon name="up" size={20} />
+                </button>
+              </Tooltip>
+            )}</>
+  ) : (
+    <>{busy ? (
+              // While Odie works, the send button is Stop: the turn ends at its next safe step.
+              <Tooltip label="Stop">
+                <button type="button" onClick={() => { setStopping(true); void postJSON("/api/chat/stop", thread ? { session_id: thread.id } : {}).catch(() => {}); }}
+                  disabled={stopping} aria-label="Stop"
+                  className="shrink-0 w-[42px] h-[42px] rounded-full grid place-items-center bg-solid text-on-solid disabled:opacity-50 transition-opacity">
+                  <Icon name="stop" size={12} filled />
+                </button>
+              </Tooltip>
+            ) : (
+              // The screen's one accent: solid violet once there is something to send, a quiet grey circle until then.
+              <Tooltip label="Send">
+                <button type="submit" disabled={!hasDraft} aria-label="Send"
+                  className="shrink-0 w-[42px] h-[42px] rounded-full grid place-items-center bg-accent text-on-accent disabled:bg-well disabled:text-dim transition-colors">
+                  <Icon name="up" size={20} />
+                </button>
+              </Tooltip>
+            )}</>
+  );
+  const composerGlass = "chat-composer surface relative z-20 mx-3 mb-[max(env(safe-area-inset-bottom),12px)] rounded-card pt-3 pb-2.5 pl-4 pr-2.5";
+  const composerCrisp = "chat-composer relative z-20 mx-3 mb-[max(env(safe-area-inset-bottom),12px)] pt-2";
 
   return (
     <div className="flex h-full">
@@ -732,7 +894,7 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
             aria-label={`Switch personality. Talking to ${name}${someoneElseWaits ? "; someone else has something for you" : ""}`}
             className="flex items-center justify-center gap-2.5 min-w-0 text-left rounded-tile px-2 py-1 -my-1 active:bg-well">
             {headerFace && <span className="relative shrink-0">
-              <Avatar size={40} state={orb} who={picked} light={lightOf(pick)} />
+              <Avatar size={headerFaceSize} state={orb} who={picked} light={lightOf(pick)} />
               <i className={`absolute right-0 bottom-0 w-3 h-3 rounded-full border-2 border-[var(--t-ground)] ${busy || orb === "approval" ? "bg-gold" : "bg-good"}`} aria-hidden="true" />
               {someoneElseWaits && <i className="absolute -left-0.5 -top-0.5 w-3 h-3 rounded-full border-2 border-[var(--t-ground)] bg-ember" aria-hidden="true" />}
             </span>}
@@ -820,7 +982,12 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
                 const showTime = !!m.ts && (!prev?.ts || m.ts - prev.ts >= GAP_FOR_DIVIDER) && m.role !== "approval";
                 const spacing = i === 0 ? "" : prev && prev.role === m.role ? "mt-2" : "mt-5";
                 const streaming = busy && m.id === lastOdie?.id;
-                const enter = { initial: { opacity: 0, y: 6 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.2, ease: EASE } };
+                // Only what arrives while the chat is open moves in (motion.ts): his bubble and Odie's rise, a card builds.
+                const arriving = risesIn(m);
+                let riseClass = "";
+                if (arriving) riseClass = "msg-rise";
+                let buildClass = "";
+                if (arriving) buildClass = "build";
                 // A finished reply's screenshots join its steps line, "26 steps · 8 screenshots" (folds.ts).
                 const shots = groupMedia(m.media ?? []).shots;
                 const shotsInSteps = shotsJoinSteps(m.tools.length, shots.length, streaming);
@@ -829,32 +996,35 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
                   <div key={m.id} className={spacing}>
                     {showTime && <div className="mb-3"><TimeDivider ts={m.ts!} /></div>}
                     {m.role === "approval" && m.approval ? (
-                      <motion.div {...enter}><ChatApproval a={m.approval} onDecided={(id, st, until, chatPass) => { setOrb("idle"); setMsgs((all) => all.map((x) => x.approval?.id === id ? { ...x, approval: answered(x.approval, st, until, chatPass) } : x)); if (st === "approved") waitForTap(id); }} /></motion.div>
+                      <div className={buildClass}><ChatApproval a={m.approval} onDecided={(id, st, until, chatPass) => { setOrb("idle"); setMsgs((all) => all.map((x) => x.approval?.id === id ? { ...x, approval: answered(x.approval, st, until, chatPass) } : x)); if (st === "approved") waitForTap(id); }} /></div>
                     ) : m.role === "odie" && m.text === NEW_CHAT ? (
                       <NewChatDivider ts={m.ts} name={name} />
                     ) : m.role === "odie" && m.text.startsWith(ROLLOVER) ? (
                       <SegmentDivider text={m.text.slice(ROLLOVER.length).trim()} ts={m.ts} />
                     ) : m.role === "user" ? (
-                      <motion.div {...enter} className="flex flex-col"><YourMessage text={m.text} images={m.images} via={m.via} /></motion.div>
+                      <div className={`flex flex-col ${riseClass}`}><YourMessage text={m.text} images={m.images} via={m.via} /></div>
                     ) : (
-                      <motion.div {...enter} className="flex flex-col gap-2.5">
-                        {/* The face is in the header, once; a reply says who sent it only when Odie wrote first (a reminder). */}
-                        {m.live && <span className="text-small font-semibold text-muted">{name} · {m.label ?? "reminder"}{m.ts ? ` · ${fmtTime(m.ts)}` : ""}</span>}
+                      <div className={`flex flex-col gap-2.5 ${riseClass}`}>
+                        {/* Glass: the face is in the header, once; a reply says who sent it only when Odie wrote first (a
+                            reminder). Crisp: every reply starts with the small face and the name in violet. */}
+                        {crisp && <ReplyWho name={m.live ? `${name} · ${m.label ?? "reminder"}` : name} face={<Avatar size={16} who={picked} light={lightOf(pick)} />} />}
+                        {!crisp && m.live && <span className="text-small font-semibold text-muted">{name} · {m.label ?? "reminder"}{m.ts ? ` · ${fmtTime(m.ts)}` : ""}</span>}
                         <Steps tools={m.tools} running={streaming} more={shotsLine} />
                         {m.awaiting && (
                           <div className="flex items-center gap-3"><Orb state="thinking" size={28} /><span className="text-ui font-semibold shimmer-text">Still working on it, the answer will appear here</span></div>
                         )}
                         {!m.text && !m.error && !m.awaiting && streaming && !m.tools.some((t) => !t.done) && (  /* a running step shows in the trace */
-                          <div className="flex items-center gap-3"><Orb state="thinking" size={28} /><span className="text-ui font-semibold shimmer-text">{thinking ? "Thinking longer" : "Thinking"}</span></div>
+                          crisp ? <TypingDots label={thinking ? "Thinking longer" : "Thinking"} /> : (
+                            <div className="flex items-center gap-3"><Orb state="thinking" size={28} /><span className="text-ui font-semibold shimmer-text">{thinking ? "Thinking longer" : "Thinking"}</span></div>
+                          )
                         )}
                         {m.text && (() => {
                           const shown = drawnText(splitConnect(m.text).text);
                           return (
                             <PrivateReply.Provider value={!!m.private}>
                               <ReplyPlace.Provider value={{ sessionId: m.sid, messageKey: m.key, text: shown, streaming, answers: laterAnswers[i] }}>
-                                {/* The reply is text on the page, no card: only its drawn blocks sit on a surface. data-bubble is how
-                                    Share finds its pictures. @container: blocks size their grids to the reply (wideColumns.ts). */}
-                                <div data-bubble={m.id} className={`md @container ${streaming ? "is-streaming" : ""}`}><ReactMarkdown remarkPlugins={[remarkGfm, remarkInline]} components={mdComponents}>{shown}</ReactMarkdown></div>
+                                {/* data-bubble is how Share finds the reply's pictures. */}
+                                <div data-bubble={m.id}><ReplyBody shown={shown} streaming={streaming} arriving={arriving} /></div>
                               </ReplyPlace.Provider>
                             </PrivateReply.Provider>
                           );
@@ -880,7 +1050,7 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
                             {(m.ts || m.usage) && <span className="ml-1 text-caption text-dim">{[fmtTime(m.ts), m.usage ? replyLine(m.usage) : ""].filter(Boolean).join(" · ")}</span>}
                           </motion.div>
                         )}
-                      </motion.div>
+                      </div>
                     )}
                   </div>
                 );
@@ -903,7 +1073,7 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
         </div>
 
         <LocationAsk />
-        <form onSubmit={(e) => { e.preventDefault(); void send(input); }} className="chat-composer surface relative z-20 mx-3 mb-[max(env(safe-area-inset-bottom),12px)] rounded-card pt-3 pb-2.5 pl-4 pr-2.5">
+        <form onSubmit={(e) => { e.preventDefault(); void send(input); }} className={crisp ? composerCrisp : composerGlass}>
           <input ref={fileRef} type="file" accept="image/*" multiple onChange={onPick} className="hidden" />
           {(pending.length > 0 || uploading) && (
             <div className="flex gap-2 mb-2">
@@ -918,82 +1088,38 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
             </div>
           )}
           {listening && <MicWave level={micLevel} />}
-          <div className="flex items-end gap-1">
-            <textarea id="composer" ref={field} rows={1} value={input} onChange={(e) => takeOverComposer(e.target.value)}
-              // Enter is a new line (the user writes multi-line messages on the phone); send with the button, or ⌘/Ctrl+Enter.
-              onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) { e.preventDefault(); void send(input); } }}
-              enterKeyHint="enter"
-              onFocus={() => setTimeout(() => bottom.current?.scrollIntoView({ behavior: "smooth" }), 50)}
-              placeholder={micPlaceholder}
-              className={`flex-1 min-w-0 resize-none bg-transparent outline-none text-body leading-[22px] py-1.5 max-h-[114px] ${listening || transcribing || connecting ? "placeholder:text-ember-text" : "placeholder:text-muted"}`}
-              autoComplete="off" />
-            {input && !listening && !transcribing && !connecting && (
-              <IconButton icon="x" label="Clear" size={16} onClick={() => { setInput(""); field.current?.focus(); }}
-                className="shrink-0 w-9 h-9 rounded-full grid place-items-center text-muted active:bg-well" />
-            )}
-            <Tooltip label={listening ? "Finish dictation" : "Dictate"}>
-              <button type="button" onClick={() => void toggleMic()} disabled={transcribing || connecting} aria-label={listening ? "Finish dictation" : "Dictate"}
-                className={`shrink-0 w-9 h-9 rounded-full grid place-items-center ${listening ? "bg-accent text-on-accent" : "text-muted"}`}>
-                {transcribing || connecting ? <span className="spinner" /> : listening ? <span className="w-3.5 h-3.5 rounded-[3px] bg-current" /> : <Icon name="mic" size={20} />}
-              </button>
-            </Tooltip>
-          </div>
-          {micNote && <div role="status" className="text-small leading-[17px] text-warn mt-1">{micNote}</div>}
-          <div className="flex items-center gap-2 mt-2">
-            <div className="relative">
-              <Tooltip label="More options">
-                <button type="button" onClick={() => setPlusOpen((v) => !v)} aria-label="More options" aria-expanded={plusOpen} className="pill pill-flat w-[42px] h-[42px] px-0">
-                  <motion.span animate={{ rotate: plusOpen ? 45 : 0 }} transition={{ duration: 0.16 }} className="flex"><Icon name="plus" /></motion.span>
-                </button>
-              </Tooltip>
-              <AnimatePresence>
-                {plusOpen && (
-                  <>
-                    <ToBody><div className="fixed inset-0 z-10" onClick={() => setPlusOpen(false)} /></ToBody>
-                    <motion.div role="menu" initial={{ opacity: 0, y: 8, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.95 }} transition={{ duration: 0.16 }}
-                      className="glass glass-solid absolute bottom-[52px] left-0 z-20 w-[250px] rounded-card p-2 origin-bottom-left">
-                      <button type="button" role="menuitem" onClick={() => void newChat()} disabled={busy}
-                        className="w-full flex items-center gap-3 p-2 rounded-2xl text-body font-semibold text-left active:bg-well disabled:opacity-50">
-                        <Tile icon="spark" color="violet" small />New chat
-                      </button>
-                      <button type="button" role="menuitem" onClick={() => { setPlusOpen(false); fileRef.current?.click(); }}
-                        className="w-full flex items-center gap-3 p-2 rounded-2xl text-body font-semibold text-left active:bg-well">
-                        <Tile icon="photo" color="pink" small />Add a photo
-                      </button>
-                      <ThinkSwitch on={thinking} disabled={savingThink || think === null} onToggle={() => void setThinking(!thinking)} />
-                    </motion.div>
-                  </>
-                )}
-              </AnimatePresence>
-            </div>
-            <ThinkChip on={thinking} onTap={() => setPlusOpen(true)} />
-            <span className="flex-1" />
-            {/* Talk (a live voice conversation) is held back for now: the server never grants "talk", so this stays hidden. */}
-            {showsTalkHere(caps) && (  /* Talk on this Mac, with whoever is picked */
-              <button type="button" onClick={() => { stopSpeaking(); setTalkAudio(openTalkAudio()); }} aria-label={`Talk with ${name}`} className="pill pill-flat h-[42px]"><Icon name="wave" size={20} /> Talk</button>
-            )}
-            {has(caps, "talk") && pick === "" && (  /* Talk is everyday Odie's in this build */
-              <button type="button" onClick={() => { stopSpeaking(); setTalking(true); }} aria-label={`Talk with ${name}`} className="pill pill-flat h-[42px]"><Icon name="wave" size={20} /> Speak</button>
-            )}
-            {busy ? (
-              // While Odie works, the send button is Stop: the turn ends at its next safe step.
-              <Tooltip label="Stop">
-                <button type="button" onClick={() => { setStopping(true); void postJSON("/api/chat/stop", thread ? { session_id: thread.id } : {}).catch(() => {}); }}
-                  disabled={stopping} aria-label="Stop"
-                  className="shrink-0 w-[42px] h-[42px] rounded-full grid place-items-center bg-solid text-on-solid disabled:opacity-50 transition-opacity">
-                  <Icon name="stop" size={12} filled />
-                </button>
-              </Tooltip>
-            ) : (
-              // The screen's one accent: solid violet once there is something to send, a quiet grey circle until then.
-              <Tooltip label="Send">
-                <button type="submit" disabled={!hasDraft} aria-label="Send"
-                  className="shrink-0 w-[42px] h-[42px] rounded-full grid place-items-center bg-accent text-on-accent disabled:bg-well disabled:text-dim transition-colors">
-                  <Icon name="up" size={20} />
-                </button>
-              </Tooltip>
-            )}
-          </div>
+          {crisp ? (
+            <>
+              <div className="flex items-end gap-2">
+                <div className="crisp-field flex-1 min-w-0 flex items-end gap-0.5 p-1">
+                  {plusButton}
+                  <ThinkChip on={thinking} onTap={() => setPlusOpen(true)} />
+                  {composerField}
+                  {clearButton}
+                  {micButton}
+                </div>
+                {talkButtons}
+                {sendButton}
+              </div>
+              {micNote && <div role="status" className="text-small leading-[17px] text-warn mt-1 px-3">{micNote}</div>}
+            </>
+          ) : (
+            <>
+              <div className="flex items-end gap-1">
+                {composerField}
+                {clearButton}
+                {micButton}
+              </div>
+              {micNote && <div role="status" className="text-small leading-[17px] text-warn mt-1">{micNote}</div>}
+              <div className="flex items-center gap-2 mt-2">
+                {plusButton}
+                <ThinkChip on={thinking} onTap={() => setPlusOpen(true)} />
+                <span className="flex-1" />
+                {talkButtons}
+                {sendButton}
+              </div>
+            </>
+          )}
         </form>
       </div>
     </div>

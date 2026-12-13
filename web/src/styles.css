@@ -42,7 +42,9 @@
   --color-accent: var(--t-accent);
   --color-on-accent: var(--t-on-accent);
   --shadow-card: var(--t-shadow-card);
-  --ease-out: cubic-bezier(.2,.8,.2,1);
+  /* Motion (the "Motion" section below): one curve for movement and size, one for colour. */
+  --ease-out: cubic-bezier(0.19, 1, 0.22, 1);
+  --ease-std: cubic-bezier(0.4, 0, 0.2, 1);
   --font-display: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, sans-serif;
   --font-body: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, sans-serif;
 
@@ -275,8 +277,6 @@ input, button, textarea { font-family: inherit; }
 .bg-iris { background: var(--t-iris); }
 .bubble-me { background: var(--t-bubble); border: 1px solid var(--t-hairline); color: var(--t-ink); }
 .serif { font-family: "Instrument Serif", Georgia, serif; font-style: italic; font-weight: 400; letter-spacing: 0; }
-.rise { animation: rise .6s var(--ease-out) both; }
-@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
 
 /* ---------- tiles: a line icon in a soft-tinted circle ---------- */
 /* One calm style for every tile (where a thing comes from: mail, calendar, a note…), as on the timeline: the brand's
@@ -344,7 +344,7 @@ input, button, textarea { font-family: inherit; }
 .av img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 2px solid var(--t-ground); background: var(--t-well); }
 
 @media (prefers-reduced-motion: reduce) {
-  .wash i, .orb, .orb-halo::after, .face-eye, .face-pupil, .face-ring, .face-mouth, .rise, .av, .av-halo::after { animation: none !important; }
+  .wash i, .orb, .orb-halo::after, .face-eye, .face-pupil, .face-ring, .face-mouth, .av, .av-halo::after { animation: none !important; }
 }
 
 
@@ -448,7 +448,7 @@ figure.chart:not(.chart-wide) { max-width: 720px; }
 /* Trace, questions and changes blocks (motion after Beautiful UI, MIT) */
 @keyframes trace-up { from { opacity: 0; transform: translateY(4px); } }
 @keyframes trace-in { from { opacity: 0; } }
-.trace-row { animation: trace-up 320ms cubic-bezier(.23,1,.32,1) both; }
+.trace-row { animation: trace-up var(--dur) var(--ease-out) both; }
 .trace-fade { animation: trace-in 350ms ease-out both; }
 @media (prefers-reduced-motion: reduce) { .trace-row, .trace-fade { animation: none; } }
 
@@ -654,3 +654,275 @@ figure.chart:not(.chart-wide) { max-width: 720px; }
 .masthead-strip { margin: 0; padding: 8px 0 9px; border-bottom: 1px solid var(--t-ink); text-align: center;
   font-size: 11.5px; line-height: 16px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--t-ink-2); }
 .masthead-needs { color: var(--t-warn-ink); }
+
+/* ---------- Crisp (theme.ts: data-style="crisp" on <html>, the default style) ----------
+   Near-white and neutral, like a native app: a flat page with no wash, white cards held by a fine ring instead of a
+   border, one grotesque (Geist) at weights 400/500/600, Geist Mono only for file names, commands and step details. The
+   user's bubble and the main buttons are solid ink; Odie's violet marks only its name over a reply, links, Why? and
+   focus; colour otherwise only says a status (green good, amber warn, red bad). Dark follows the same Auto / Light /
+   Dark rule as the other styles. Every rule starts with :root[data-style="crisp"], so Glass (no attribute) and
+   Newspaper are untouched. Muted and dim text reach 4.5:1 and 3:1 on the page, the card and the well, by day and at
+   night (textContrast.test.ts). */
+:root[data-style="crisp"] {
+  --t-ground: #FBFBFB; --t-side: #F3F3F4; --t-surface: #FFFFFF; --t-surface-2: #FFFFFF; --t-edge: transparent;
+  --t-well: #EDEDEF; --t-line: rgba(0,0,0,.09); --t-line-2: rgba(0,0,0,.16);
+  --t-ink: #0B0B0C; --t-ink-2: #3A3A3F; --t-muted: #5F5F67; --t-dim: #7E7E86;
+  --t-brand: #7D8CFF; --t-brand-text: #6848F3; --t-brand-tint: #EFEBFF; --t-on-brand: #FFFFFF;
+  --t-solid: #232325; --t-on-solid: #FFFFFF;
+  --t-bubble: #232325;
+  --t-good: #0B7A45; --t-good-tint: #E3F5EB;
+  --t-warn: #8A5300; --t-warn-ink: #8A5300; --t-warn-tint: #FBF0DC;
+  --t-bad: #B3261E; --t-bad-tint: #FBE9E7;
+  --t-overlay: rgba(251,251,251,.94);
+  --t-raised: #FFFFFF; --t-hairline: rgba(0,0,0,.09);
+  --t-accent: #232325; --t-on-accent: #FFFFFF;
+  /* The ring: a half-pixel edge and a breath of shadow, in place of a border. */
+  --t-ring: 0 0 0 .5px rgba(0,0,0,.16), 0 1px 2px rgba(0,0,0,.04);
+  --t-shadow-card: var(--t-ring);
+  /* Charts: calm tones that hold on white and on the night card (3:1 or more on both, chartPalette in
+     textContrast.test.ts). The places keep their meaning for the heatmap: 1 the sequential tone, 3 green, 6 red. */
+  --t-chart-1: #0F7F86; --t-chart-2: #6E5BD8; --t-chart-3: #1E8A52; --t-chart-4: #A86A00;
+  --t-chart-5: #6B6B75; --t-chart-6: #C4392F; --t-chart-7: #3F6FB0; --t-chart-8: #B4467A;
+  --code-keyword: #B3261E; --code-string: #0B7A45; --code-number: #8A5300; --code-comment: #6B6B75; --code-title: #5B3FE0; --code-name: #1F5FA8;
+  --font-body: "Geist Variable", "Geist", system-ui, sans-serif;
+  --font-display: "Geist Variable", "Geist", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --text-tiny: 11px; --text-caption: 12px; --text-small: 13px; --text-ui: 14px; --text-body: 15px; --text-title: 16px;
+  --text-heading: 20px; --text-display-sm: 23px; --text-display: 30px; --text-display-lg: 30px;
+  --radius-inner: 12px; --radius-control: 14px; --radius-tile: 18px; --radius-card: 18px;
+}
+:root[data-style="crisp"][data-tod="night"] {
+  --t-ground: #08090B; --t-side: #101012; --t-surface: #161618; --t-surface-2: #161618; --t-edge: transparent;
+  --t-well: #232325; --t-line: rgba(255,255,255,.10); --t-line-2: rgba(255,255,255,.18);
+  --t-ink: #F5F5F7; --t-ink-2: #D4D4D8; --t-muted: #9A9AA2; --t-dim: #85858D;
+  --t-brand: #7D8CFF; --t-brand-text: #A999FF; --t-brand-tint: #231D40; --t-on-brand: #08090B;
+  --t-solid: #F5F5F7; --t-on-solid: #08090B;
+  --t-bubble: #F5F5F7;
+  --t-good: #4ED08A; --t-good-tint: #12301F;
+  --t-warn: #F2B866; --t-warn-ink: #F2B866; --t-warn-tint: #33260F;
+  --t-bad: #FF8A80; --t-bad-tint: #3A1714;
+  --t-overlay: rgba(8,9,11,.94);
+  --t-raised: #161618; --t-hairline: rgba(255,255,255,.10);
+  --t-accent: #F5F5F7; --t-on-accent: #08090B;
+  --t-ring: 0 0 0 .5px rgba(255,255,255,.16);
+  --t-shadow-card: var(--t-ring);
+  --t-chart-1: #3CC2C4; --t-chart-2: #A999FF; --t-chart-3: #4ED08A; --t-chart-4: #F2B866;
+  --t-chart-5: #A0A0AA; --t-chart-6: #FF8A80; --t-chart-7: #7FA8E8; --t-chart-8: #F28CB8;
+  --code-keyword: #FF8A80; --code-string: #4ED08A; --code-number: #F2B866; --code-comment: #85858D; --code-title: #A999FF; --code-name: #7FA8E8;
+  color-scheme: dark;
+}
+/* A personality's light changes nothing here: no wash, and the user's bubble stays ink. */
+:root[data-style="crisp"][data-light] { --t-bubble: #232325; }
+:root[data-style="crisp"][data-tod="night"][data-light] { --t-bubble: #F5F5F7; }
+
+/* Type: one family, body 15/21 tracked in a hair; weights 400, 500 and 600 only. */
+:root[data-style="crisp"] body { letter-spacing: -0.01em; }
+:root[data-style="crisp"] :is(b, strong, .font-bold, .font-extrabold, .font-black, h1, h2, h3, h4, th) { font-weight: 600; }
+:root[data-style="crisp"] .serif { font-family: inherit; font-style: normal; font-weight: inherit; letter-spacing: inherit; font-size: inherit; color: inherit; }
+:root[data-style="crisp"] .section-label { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--t-muted); letter-spacing: -0.005em; }
+:root[data-style="crisp"] .section-head { letter-spacing: -0.015em; }
+:root[data-style="crisp"] .md { font-size: 15px; line-height: 21px; letter-spacing: -0.01em; }
+:root[data-style="crisp"] .md h1, :root[data-style="crisp"] .md h2 { font-size: 17px; line-height: 23px; letter-spacing: -0.015em; }
+:root[data-style="crisp"] .md h3, :root[data-style="crisp"] .md h4 { font-size: 15px; line-height: 21px; }
+:root[data-style="crisp"] .md code, :root[data-style="crisp"] .md pre { font-family: var(--font-mono); letter-spacing: 0; }
+:root[data-style="crisp"] .md code { font-size: 13px; }
+:root[data-style="crisp"] .font-mono { letter-spacing: 0; }
+
+/* Flat grounds: no wash, no blur, no soft drop shadows. */
+:root[data-style="crisp"] .wash i { display: none; }
+:root[data-style="crisp"] [class*="backdrop-blur"] { -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-style="crisp"] [class*="shadow-["], :root[data-style="crisp"] [class*="drop-shadow-["] { box-shadow: none; filter: none; }
+:root[data-style="crisp"] .orb-halo::after, :root[data-style="crisp"] .av-halo::after { display: none; }
+:root[data-style="crisp"] .bg-iris { background: var(--t-brand); }
+
+/* Cards: white with the ring, no border. The soft surface stays in the components layer, so a bg-* on the same
+   element still wins, as in Glass. */
+@layer components {
+  :root[data-style="crisp"] .surface { background: var(--t-raised); border-color: transparent; box-shadow: var(--t-ring); }
+}
+:root[data-style="crisp"] .glass { background: var(--t-surface); -webkit-backdrop-filter: none; backdrop-filter: none; border-color: transparent; box-shadow: var(--t-ring); }
+:root[data-style="crisp"] .glass-solid { background: var(--t-surface-2); }
+:root[data-style="crisp"] .morning-sky, :root[data-style="crisp"] .morning-nudge { background: var(--t-surface); border-color: transparent; box-shadow: var(--t-ring); }
+:root[data-style="crisp"] .tooltip { background: var(--t-solid); color: var(--t-on-solid); border-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-style="crisp"] .chart-tip { -webkit-backdrop-filter: none; backdrop-filter: none; border-color: transparent; box-shadow: var(--t-ring), 0 8px 24px -12px rgba(0,0,0,.25); }
+
+/* Buttons. The main one is solid ink (.pill-solid), a secondary one sits on the well (.pill), both 36px pills at 14px.
+   An icon-only pill (px-0: Back, Refresh, Threads) is a round 40px disc, the card's colour with the ring. */
+:root[data-style="crisp"] .pill { height: 36px; min-width: 36px; padding: 0 15px; background: var(--t-well); -webkit-backdrop-filter: none; backdrop-filter: none; border: 0; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
+:root[data-style="crisp"] .pill-flat { background: var(--t-well); }
+:root[data-style="crisp"] .pill-solid { background: var(--t-solid); color: var(--t-on-solid); }
+:root[data-style="crisp"] .pill.px-0 { width: 40px; height: 40px; min-width: 40px; padding: 0; background: var(--t-surface); box-shadow: var(--t-ring); }
+/* A button sitting on a well is a card-coloured pill with the ring. */
+:root[data-style="crisp"] .bg-well .pill:not(.pill-solid), :root[data-style="crisp"] .pill-onwell { background: var(--t-surface); box-shadow: var(--t-ring); }
+:root[data-style="crisp"] .chat-head .pill { background: var(--t-surface); box-shadow: var(--t-ring); }
+
+/* Chips: quiet wells at 13px 500; status chips keep their tint. */
+:root[data-style="crisp"] .chip { font-size: 13px; font-weight: 500; letter-spacing: -0.005em; }
+:root[data-style="crisp"] .chip-soft { background: var(--t-well); color: var(--t-ink); }
+:root[data-style="crisp"] .kind-chip { background: var(--t-well); }
+
+/* Icon tiles: a rounded square on the well, one ink colour; only a warning keeps its warm tint. */
+:root[data-style="crisp"] .tile { border-radius: 12px; background: var(--t-well); color: var(--t-ink-2); }
+:root[data-style="crisp"] .tile-sm { border-radius: 10px; }
+:root[data-style="crisp"] .tile-warn { background: var(--t-warn-tint); color: var(--t-warn-ink); }
+
+/* The user's message: solid ink, radius 18 on every corner. */
+:root[data-style="crisp"] .bubble-me { background: var(--t-solid); color: var(--t-on-solid); border: 0; border-radius: 18px; padding: 9px 13px; font-size: 15px; line-height: 21px; }
+
+/* The chat's header: the page's own colour, no fade; the title centred between round buttons. */
+:root[data-style="crisp"] .chat-head { -webkit-mask-image: none; mask-image: none; background: var(--t-ground); }
+
+/* Up next: white cards with the ring; no coloured drawings, a photo keeps its veil. */
+:root[data-style="crisp"] .kind-card { background: var(--t-surface); border-color: transparent; box-shadow: var(--t-ring); }
+:root[data-style="crisp"] .kind-inner { background: var(--t-well); border-color: transparent; }
+:root[data-style="crisp"] .event-art { display: none; }
+:root[data-style="crisp"] .badge-mark { box-shadow: var(--t-ring); }
+:root[data-style="crisp"] .done-stamp { background: var(--t-good-tint); color: var(--t-good); }
+:root[data-style="crisp"] .done-stamp.done-cancelled { background: var(--t-well); color: var(--t-muted); }
+
+/* Settings' rows: the divider starts past the icon tile. */
+:root[data-style="crisp"] .set-row { border-bottom-color: transparent; background-image: linear-gradient(var(--t-line), var(--t-line));
+  background-size: calc(100% - 64px) 1px; background-position: right bottom; background-repeat: no-repeat; }
+:root[data-style="crisp"] .set-row:last-child { background-image: none; }
+
+/* Toggles: green when on. */
+:root[data-style="crisp"] .switch-track[data-on="true"] { background: var(--t-good); }
+:root[data-style="crisp"] .switch-track[data-on="false"] { background: var(--t-well); }
+:root[data-style="crisp"] .switch-thumb { background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+
+/* Segmented choices (Settings' Look and Approvals): the picked one a card with the ring. */
+:root[data-style="crisp"] [role="radiogroup"] > [role="radio"][aria-checked="true"] { background: var(--t-surface); box-shadow: var(--t-ring); }
+
+/* Focus: a violet ring on anything that can be tapped. */
+:root[data-style="crisp"] :is(a, button, summary, [role="radio"], [role="switch"], [tabindex]):focus-visible { outline: 2px solid var(--t-brand-text); outline-offset: 2px; }
+
+/* The reply, Crisp's way (Chat.tsx, replyRuns.ts): Odie's name in violet, then each run of prose in a well-coloured
+   bubble, and each drawn piece (a board, a chart, a diagram) as its own full-width card between them. */
+.reply-who { display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--t-brand-text); }
+.reply-say { background: var(--t-well); border-radius: 18px; padding: 9px 13px; max-width: 88%; align-self: flex-start; }
+.reply-drawn { align-self: stretch; }
+.reply-drawn > .md > :first-child { margin-top: 0; }
+.reply-drawn > .md > :last-child { margin-bottom: 0; }
+
+/* The composer, Crisp's way: one pill field (plus inside on the left, the mic inside on the right) and a round send
+   button beside it, the card's colour until there is a draft, then solid ink. */
+.crisp-field { background: var(--t-surface); box-shadow: var(--t-ring); border-radius: 22px; min-height: 44px; }
+.crisp-send { width: 44px; height: 44px; flex: none; border-radius: 999px; display: grid; place-items: center; background: var(--t-surface); color: var(--t-ink); box-shadow: var(--t-ring); }
+.crisp-send.has-draft { background: var(--t-solid); color: var(--t-on-solid); box-shadow: none; }
+.crisp-send:disabled { color: var(--t-ink); }
+
+/* The folded steps line, Crisp's way (Steps.tsx): a small well chip with an icon, what it did, the count, a chevron. */
+.steps-chip { background: var(--t-well); border-radius: 14px; padding: 8px 12px 8px 10px; }
+.steps-list { background: var(--t-well); border-radius: 14px; padding: 4px 13px 8px; }
+
+/* A decided approval in the chat: a tinted pill with a tick. */
+:root[data-style="crisp"] .approval-stamp[data-status="approved"] { align-self: flex-start; height: 36px; padding: 0 15px; border-radius: 999px; background: var(--t-good-tint); color: var(--t-good); font-size: 14px; }
+:root[data-style="crisp"] .approval-stamp[data-status="rejected"] { color: var(--t-muted); }
+
+/* Timeline stops (Rich.tsx): the icon in a small circle on the rail, Odie's tint in Glass, the well in Crisp. */
+.stop-mark { background: var(--t-brand-tint); color: var(--t-brand-text); }
+:root[data-style="crisp"] .stop-mark { background: var(--t-well); color: var(--t-ink-2); }
+:root[data-style="crisp"] [data-block="timeline"] [data-stop] .font-bold { font-weight: 500; }
+:root[data-style="crisp"] .crisp-field .pill { width: 36px; height: 36px; min-width: 36px; background: transparent; box-shadow: none; color: var(--t-muted); }
+
+/* ---------- Motion (every style) ----------
+   Motion only answers an event: something arrived, he tapped, a state changed. Nothing loops except "working" and
+   "waiting". It is short and ends sharp: --dur-fast for colour and a press, --dur for size, folding and layout,
+   --dur-enter for something arriving; --ease-out for movement and size, --ease-std for colour only. Only opacity,
+   transform and filter move (and max-height or grid rows where something folds). motion.ts holds the decisions. */
+:root { --dur-fast: 150ms; --dur: 300ms; --dur-enter: 450ms; }
+
+/* Arriving: a message (his bubble, Odie's) rises 8px into place; a drawn board or card also comes out of a 6px blur.
+   Only what arrives while the chat is open gets these classes (motion.ts risesIn); history is simply there. */
+.rise, .msg-rise { animation: rise var(--dur-enter) var(--ease-out) both; }
+.build { animation: build var(--dur-enter) var(--ease-out) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes build { from { opacity: 0; filter: blur(6px); transform: translateY(8px); } }
+/* A board's direct pieces follow 40ms apart, at most six steps, the rest together (motion.ts staggerDelay). */
+.build :is([data-block]:not([data-block="timeline"]), .stagger) > * { animation: rise var(--dur-enter) var(--ease-out) both; animation-delay: 240ms; }
+.build :is([data-block]:not([data-block="timeline"]), .stagger) > :nth-child(1) { animation-delay: 40ms; }
+.build :is([data-block]:not([data-block="timeline"]), .stagger) > :nth-child(2) { animation-delay: 80ms; }
+.build :is([data-block]:not([data-block="timeline"]), .stagger) > :nth-child(3) { animation-delay: 120ms; }
+.build :is([data-block]:not([data-block="timeline"]), .stagger) > :nth-child(4) { animation-delay: 160ms; }
+.build :is([data-block]:not([data-block="timeline"]), .stagger) > :nth-child(5) { animation-delay: 200ms; }
+
+/* Working and waiting: the steps chip's icon breathes; three dots lift in turn before the first word; a board still
+   streaming in is a skeleton card with a moving shimmer. */
+.breathe { animation: breathe 1.6s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: .3; } }
+.typing-dots { display: flex; gap: 4px; align-items: center; height: 21px; padding-left: 2px; }
+.typing-dots span { width: 5px; height: 5px; border-radius: 9px; background: var(--t-muted); opacity: .5; animation: type 1.2s infinite; }
+.typing-dots span:nth-child(2) { animation-delay: .15s; }
+.typing-dots span:nth-child(3) { animation-delay: .3s; }
+@keyframes type { 30% { opacity: 1; transform: translateY(-2px); } 60% { opacity: .5; transform: none; } }
+.skel { background: linear-gradient(90deg, var(--t-well) 25%, var(--t-surface-2) 50%, var(--t-well) 75%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+
+/* Folding: the steps list opens and closes over --dur; its chevron turns with it. */
+.steps-fold { transition: grid-template-rows var(--dur) var(--ease-out), opacity var(--dur) var(--ease-out); }
+.fold-chevron { transition: transform var(--dur) var(--ease-out); }
+.steps-list > span[aria-hidden="true"] { display: none; }
+:root[data-style="crisp"] .steps-list [data-arg] { background: var(--t-surface); font-family: var(--font-mono); letter-spacing: 0; }
+:root[data-style="crisp"] .steps-list [data-arg] span { font-family: var(--font-mono); }
+
+/* A decision on a card: the buttons collapse (width and opacity) and the done pill opens in their place, its tick
+   drawn in. A card decided before it was shown has the pill and no motion (no .swap class on it). */
+.swap { overflow: hidden; white-space: nowrap; padding: 3px; margin: -3px; transition: max-width var(--dur) var(--ease-out), opacity 200ms ease; }
+.swap.on { max-width: 320px; opacity: 1; }
+.swap.off { max-width: 0; opacity: 0; }
+.tick path { stroke-dasharray: 24; stroke-dashoffset: 0; }
+.swap .tick path { stroke-dashoffset: 24; transition: stroke-dashoffset 250ms ease 180ms; }
+.swap.on .tick path { stroke-dashoffset: 0; }
+
+/* Details (an ⓘ): an inline detail opens with height and opacity; a floating panel fades and scales from 0.98 at the
+   corner nearest its ⓘ (set --panel-origin). */
+.detail-open { animation: detail-open var(--dur) var(--ease-out) both; overflow: hidden; }
+@keyframes detail-open { from { opacity: 0; max-height: 0; } to { opacity: 1; max-height: 600px; } }
+.panel-in { transform-origin: var(--panel-origin, top right); animation: panel-in 200ms var(--ease-out) both; }
+@keyframes panel-in { from { opacity: 0; transform: scale(.98); } }
+
+/* Pressing: buttons scale to 0.97; colours change over --dur-fast on the colour curve. The send button turning solid
+   ink is this colour change, not a pop. */
+.pill, .crisp-send, .press, .pill-solid { transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-std), color var(--dur-fast) var(--ease-std), box-shadow var(--dur-fast) var(--ease-std); }
+.pill:active, .crisp-send:active, .press:active { transform: scale(.97); }
+/* Toggles: the thumb slides over 200ms. */
+.switch-thumb { transition: left 200ms var(--ease-out), background-color var(--dur-fast) var(--ease-std); }
+.switch-track { transition: background-color var(--dur-fast) var(--ease-std); }
+
+/* Moving between screens (App.tsx, motion.ts canSlideScreens): a 250ms cross-fade with a 12px slide in the direction
+   of travel, where the browser has view transitions. */
+::view-transition-old(root) { animation: 250ms var(--ease-out) both vt-out; }
+::view-transition-new(root) { animation: 250ms var(--ease-out) both vt-in; }
+:root[data-slide="back"]::view-transition-old(root) { animation-name: vt-out-back; }
+:root[data-slide="back"]::view-transition-new(root) { animation-name: vt-in-back; }
+@keyframes vt-out { to { opacity: 0; transform: translateX(-12px); } }
+@keyframes vt-in { from { opacity: 0; transform: translateX(12px); } }
+@keyframes vt-out-back { to { opacity: 0; transform: translateX(12px); } }
+@keyframes vt-in-back { from { opacity: 0; transform: translateX(-12px); } }
+
+/* Less motion: no slide, blur, scale, shimmer or breathing; what fades does so in 100ms at most; the tick is just there. */
+@media (prefers-reduced-motion: reduce) {
+  .rise, .msg-rise, .build, .build :is([data-block]:not([data-block="timeline"]), .stagger) > * { animation: fade-only 100ms linear both !important; animation-delay: 0ms !important; }
+  .breathe, .skel, .typing-dots span { animation: none; }
+  .steps-fold, .fold-chevron, .swap, .switch-thumb, .detail-open, .panel-in { transition-duration: 100ms; animation-duration: 100ms; }
+  .swap .tick path, .tick path { transition: none; stroke-dashoffset: 0; }
+  .pill:active, .crisp-send:active, .press:active { transform: none; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+}
+@keyframes fade-only { from { opacity: 0; } }
+:root[data-style="crisp"] [data-block="timeline"] [data-day] .bg-solid { background: var(--t-well); color: var(--t-ink); font-weight: 500; }
+:root[data-style="crisp"] .today-greeting { font-size: 30px; line-height: 34px; font-weight: 600; letter-spacing: -0.035em; }
+/* Section heads on Today (Needs you, Up next…): 13px, 600, muted, sentence case. "Why?" is Odie's violet. */
+:root[data-style="crisp"] .section-head { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--t-muted); letter-spacing: -0.005em; }
+:root[data-style="crisp"] .section-head * { font-size: inherit; }
+:root[data-style="crisp"] .why-link { color: var(--t-brand-text); }
+/* Wide screens: the chat reads in a 640px column, centred; the threads list sits on the secondary ground. */
+:root[data-style="crisp"] .threads-sidebar > aside { background: var(--t-side); }
+:root[data-style="crisp"] nav[aria-label="Tabs"] { background: var(--t-side); }
+@media (min-width: 1024px) {
+  :root[data-style="crisp"] .chat-col { padding-left: max(18px, calc((100% - 640px) / 2)); padding-right: max(18px, calc((100% - 640px) / 2)); }
+  :root[data-style="crisp"] .chat-col-edge { margin-left: max(18px, calc((100% - 640px) / 2)); margin-right: max(18px, calc((100% - 640px) / 2)); }
+  :root[data-style="crisp"] .chat-composer, :root[data-style="crisp"] .chat-aside { margin-left: max(12px, calc((100% - 652px) / 2)); margin-right: max(12px, calc((100% - 652px) / 2)); }
+}
+/* Tabs (for a tabs block): the underline slides to the chosen tab over --dur. */
+.tab-underline { transition: transform var(--dur) var(--ease-out), width var(--dur) var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .tab-underline { transition-duration: 100ms; } }

@@ -169,7 +169,7 @@ export function NeedsYou({ items, footer, closed, notes = [], loopsDone = [], jo
               <div className="flex items-center gap-3 -my-1.5 min-[430px]:ml-12">
                 {!!n.evidence?.length && (
                   <button type="button" onClick={() => toggle(n.ref, "why")} aria-expanded={unfolded[n.ref] === "why"}
-                    className="min-h-9 min-w-9 text-small font-semibold text-accent">Why?</button>
+                    className="why-link min-h-9 min-w-9 text-small font-semibold text-accent">Why?</button>
                 )}
                 {!!n.more?.length && (
                   <button type="button" onClick={() => toggle(n.ref, "menu")} aria-expanded={unfolded[n.ref] === "menu"}

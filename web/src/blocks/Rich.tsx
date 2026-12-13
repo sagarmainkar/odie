@@ -145,7 +145,7 @@ export function Timeline({ title, groups }: { title?: string; groups: { label: s
       {groups.map((g, gi) => {
         const day = dayChip(g.label);
         return (
-          <div key={gi} className="flex flex-col" data-day>
+          <div key={gi} className="stagger flex flex-col" data-day>
             {(day.chip || day.beside) && (
               <div className="flex items-center gap-2.5 mt-1 mb-3 min-w-0">
                 {day.chip && <span className="shrink-0 rounded-inner bg-solid text-on-solid px-2.5 py-[3px] text-small leading-[18px] font-semibold">{day.chip}</span>}
@@ -158,7 +158,7 @@ export function Timeline({ title, groups }: { title?: string; groups: { label: s
                 <div key={k} className={`grid ${columns} gap-x-2.5`} data-stop>
                   {timed && <span className="text-small leading-[18px] font-semibold tabular-nums text-muted pt-[5px]">{s.time ?? ""}</span>}
                   <span className="flex flex-col items-center" aria-hidden="true">
-                    <span className="size-7 shrink-0 rounded-full grid place-items-center bg-ember-tint text-ember-text">
+                    <span className="stop-mark size-7 shrink-0 rounded-full grid place-items-center">
                       {s.icon ? <Icon name={s.icon} size={16} /> : <span className="size-1.5 rounded-full bg-current" />}
                     </span>
                     {!last && <span className="w-px flex-1 mt-1 bg-line-2" data-rail />}
