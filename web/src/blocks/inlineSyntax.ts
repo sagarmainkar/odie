@@ -116,7 +116,11 @@ function swapTextNodes(node: MdNode) {
   const next: MdNode[] = [];
   for (const child of node.children) {
     if (child.type === "text" && child.value) {
-      next.push(...textToNodes(child.value));
+      const parts = textToNodes(child.value);
+      // Plain words with nothing inline in them stay the same node, keeping where they sit in the reply (a streaming
+      // reply's newest words fade in by that place, freshWords.ts).
+      if (parts.length === 1 && parts[0].type === "text" && parts[0].value === child.value) next.push(child);
+      else next.push(...parts);
     } else {
       swapTextNodes(child);
       next.push(child);

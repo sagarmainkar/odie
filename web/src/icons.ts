@@ -9,7 +9,7 @@ import {
   ArrowDown, ArrowUp, AudioLines, BedDouble, Bell, Brain, Calendar, ChartLine, Check, ChevronDown, ChevronLeft,
   ChevronRight, Clock, Cloud, Copy, CreditCard, Equal, FileText, Flame, Footprints, Globe, Heart, Image, IndianRupee,
   Info, Keyboard, Leaf, Lock, Mail, MapPin, Maximize2, MessageCircle, Mic, MicOff, Moon, PanelLeft, Pause, Plane, Play,
-  Plus, RotateCw, Search, Send, Share, SlidersHorizontal, Sparkle, Square, SquareTerminal, Star, Sun, Sunrise, Sunset,
+  Plus, RotateCw, Search, Send, SquarePen, Share, SlidersHorizontal, Sparkle, Square, SquareTerminal, Star, Sun, Sunrise, Sunset,
   TextAlignStart, Ticket, TriangleAlert, Trash2, Trophy, Utensils, Volume2, X, createLucideIcon, type LucideIcon,
 } from "lucide-react";
 
@@ -65,6 +65,7 @@ export const DRAWN = {
   expand: ChevronDown,
   menu: Equal,  // two lines, as the app always drew it: three looked busy in the top bar
   sidebar: PanelLeft,
+  pencil: SquarePen,  // New chat on the wide Crisp sidebar
   play: Play,
   pause: Pause,
   stop: Square,

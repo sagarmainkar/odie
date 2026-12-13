@@ -16,8 +16,9 @@ function threadsUrl(q: string): string {
 }
 
 /** The threads list and its search. It loads while `active` (the sheet is open; the sidebar always), and again when
- *  `reload` changes (the sidebar bumps it after a reply, so a new thread shows up). */
-function useThreadList(active: boolean, reload: number) {
+ *  `reload` changes (threadsState.tsx bumps it after a reply, so a new thread shows up). Each list (the sheet, the
+ *  Glass threads column, Crisp's wide sidebar) loads its own copy; all of them follow the one shared `reload`. */
+export function useThreadList(active: boolean, reload: number) {
   const [list, setList] = useState<Thread[] | null>(null);
   const [q, setQ] = useState("");
   const pick = usePick();  // the list is the picked personality's (getJSON names it): it loads again on a switch
@@ -38,7 +39,7 @@ function useThreadList(active: boolean, reload: number) {
   return { list, q, setQ, pin };
 }
 
-type ThreadList = ReturnType<typeof useThreadList>;
+export type ThreadList = ReturnType<typeof useThreadList>;
 
 /** Every conversation: a title row (with `actions` at its end), search, pinned first, then by day. Tap to open one;
  *  the star pins it. Drawn inside the sheet on a phone and in the sidebar on a desktop. `pickThread` is the picked

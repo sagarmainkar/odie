@@ -56,7 +56,7 @@ import { streamChat, type ChatEvent, type SentVia } from "../sse";
 import { ConnectCard } from "../components/ConnectCard";
 import { splitConnect } from "../google";
 import { ThreadsPill, ThreadsSheet, ThreadsSidebar } from "../components/ThreadsSheet";
-import { useThreadsSidebar } from "../threadsSidebar";
+import { useNewChatHandler, useThreads } from "../threadsState";
 import { useWide } from "../layout";
 import { belongsHere, type Thread } from "../threads";
 import { drawnText } from "../blocks/drawnText";
@@ -85,6 +85,7 @@ import { shrinkPhoto } from "../shrinkPhoto";
 import { useHoldReload } from "../freshness";
 import { useStyle } from "../theme";
 import { replyRuns } from "../replyRuns";
+import { freshPieces, rehypeFresh, type Piece } from "../freshWords";
 import { Arriving, edgeLines, flipFrom, risesIn, wantsLessMotion, type Box } from "../motion";
 
 // key and sid: the name the server gave a reply (its ADK event id) and the session it is in; its saved ticks hang off them.
@@ -151,10 +152,16 @@ const mdComponents: Components = {
 export function ReplyBody({ shown, streaming = false, arriving = false }: { shown: string; streaming?: boolean; arriving?: boolean }) {
   const crisp = useStyle() === "crisp";
   const caret = streaming ? "is-streaming" : "";
+  // While it streams, the words that just arrived fade in (freshWords.ts); a run starting at `base` gets its share.
+  const fresh = useFreshPieces(shown, streaming);
+  const fading = (base: number) => {
+    if (fresh.pieces.length === 0) return [];
+    return [rehypeFresh(fresh.pieces, base, fresh.now)];
+  };
   if (!crisp) {
     return (
       <Arriving.Provider value={arriving}>
-        <div className={`md @container ${caret}`}><ReactMarkdown remarkPlugins={[remarkGfm, remarkInline]} components={mdComponents}>{shown}</ReactMarkdown></div>
+        <div className={`md @container ${caret}`}><ReactMarkdown remarkPlugins={[remarkGfm, remarkInline]} rehypePlugins={fading(0)} components={mdComponents}>{shown}</ReactMarkdown></div>
       </Arriving.Provider>
     );
   }
@@ -177,7 +184,7 @@ export function ReplyBody({ shown, streaming = false, arriving = false }: { show
         return (
           <FenceBase.Provider key={`${run.kind}${run.start}${run.whole}`} value={run.start}>
             <div className={`${place} ${entrance}`}>
-              <div className={`md ${container} ${last ? caret : ""}`}><ReactMarkdown remarkPlugins={[remarkGfm, remarkInline]} components={mdComponents}>{run.text}</ReactMarkdown></div>
+              <div className={`md ${container} ${last ? caret : ""}`}><ReactMarkdown remarkPlugins={[remarkGfm, remarkInline]} rehypePlugins={fading(run.start)} components={mdComponents}>{run.text}</ReactMarkdown></div>
             </div>
           </FenceBase.Provider>
         );
@@ -185,6 +192,20 @@ export function ReplyBody({ shown, streaming = false, arriving = false }: { show
     </div>
     </Arriving.Provider>
   );
+}
+
+/** The pieces of a streaming reply still fading in, kept from one render to the next (React's "state from the
+ *  previous render" pattern): each time the text grows while streaming, the new tail becomes a piece. A reply that
+ *  isn't streaming (history, a finished one) has none, so nothing in it is wrapped. */
+function useFreshPieces(shown: string, streaming: boolean): { pieces: Piece[]; now: number } {
+  const [seen, setSeen] = useState<{ text: string; pieces: Piece[]; now: number }>({ text: shown, pieces: [], now: 0 });
+  if (seen.text === shown) return seen;
+  const now = performance.now();
+  let pieces: Piece[] = [];
+  if (streaming) pieces = freshPieces(seen.pieces, seen.text.length, shown.length, now);
+  const next = { text: shown, pieces, now };
+  setSeen(next);
+  return next;
 }
 
 /** Crisp's line over a reply: Odie's small face and its name in violet. */
@@ -291,7 +312,7 @@ function TimeDivider({ ts }: { ts: number }) {
   );
 }
 
-export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbState) => void; showing: boolean }) {
+export function Chat({ orb, setOrb }: { orb: OrbState; setOrb: (s: OrbState) => void }) {
   // The count on Back to Pulse: what the picked one's background watch flagged that its Pulse hasn't shown yet. Chat
   // stays mounted, so it's read again each time chat comes back into view, and on a switch of personality.
   const [needYou, setNeedYou] = useState(0);
@@ -336,7 +357,9 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
   const picked = usePickedPersona();
   const { name } = picked;
   const [switcherOpen, setSwitcherOpen] = useState(false);
-  const [pickThread, setPickThread] = useState<string | null>(null);  // a personality's current thread, as its history said
+  // Which chat is open, the current chat's own thread and when the lists reload are shared with the wide sidebar
+  // (threadsState.tsx): App owns them, so a thread opened from the sidebar opens here.
+  const { thread, setThread, pickThread, setPickThread, reloadList, reload: threadsReload, sidebar } = useThreads();
   const pickThreadRef = useRef<string | null>(null);
   pickThreadRef.current = pickThread;
   const personalities = usePersonalities();
@@ -348,13 +371,11 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
 
   const [stopping, setStopping] = useState(false);
   useEffect(() => { if (!busy) setStopping(false); }, [busy]);  // eslint-disable-line react-hooks/exhaustive-deps
-  const [thread, setThread] = useState<Thread | null>(null);  // null = today's chat
   const [threadsOpen, setThreadsOpen] = useState(false);
   // On a desktop Threads is a sidebar beside the chat instead of sliding in (layout.ts); it reloads after each reply.
   const wide = useWide();
-  // There the sidebar can be hidden (this device remembers it) and brought back; Cmd+\ / Ctrl+\ toggles it while the
-  // chat is the screen showing. Focus follows the change to the button that undoes it.
-  const sidebar = useThreadsSidebar(wide && showing);
+  // There the sidebar can be hidden (this device remembers it, threadsState.tsx) and brought back. Focus follows the
+  // change to the button that undoes it.
   const threadsPillRef = useRef<HTMLButtonElement>(null);
   const hideThreadsRef = useRef<HTMLButtonElement>(null);
   function hideSidebar() {
@@ -369,7 +390,6 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
     sidebar.setOpen(true);
     requestAnimationFrame(() => hideThreadsRef.current?.focus());
   }
-  const [threadsReload, setThreadsReload] = useState(0);
   const threadRef = useRef<Thread | null>(null);
   const [chatKey, setChatKey] = useState(0);  // a new segment of today's chat: its Think harder is read again
   const loadThink = useCallback(() => {
@@ -440,7 +460,7 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
     if (!sawFirstPick.current) { sawFirstPick.current = true; return; }
     streamAbort.current?.abort();
     setThread(null); setMsgs([]); setEarlier(0); setPickThread(null); setInput("");
-    setThreadsReload((n) => n + 1);
+    reloadList();
     setChatKey((n) => n + 1);
   }, [pick]);  // eslint-disable-line react-hooks/exhaustive-deps
   const loadHistory = useCallback(async () => {
@@ -502,10 +522,20 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
     if (!bubble || !move || wantsLessMotion(window) || !bubble.animate) return;  // the plain rise stays
     const row = bubble.closest<HTMLElement>(".msg-rise");
     if (row) row.style.animation = "none";  // the grow replaces the rise
-    bubble.animate([
+    const flight = bubble.animate([
       { transformOrigin: "top left", transform: `translate(${move.x}px, ${move.y}px) scale(${move.sx}, ${move.sy})`, opacity: 0.4 },
       { transformOrigin: "top left", transform: "none", opacity: 1 },
     ], { duration: 350, easing: "cubic-bezier(0.19, 1, 0.22, 1)" });
+    // The copy and time row under the bubble waits, hidden, until the bubble has landed, then fades in over
+    // --dur-fast; it would otherwise show in place behind the bubble while it flies.
+    const under = bubble.nextElementSibling as HTMLElement | null;
+    if (!under) return;
+    under.style.opacity = "0";
+    const land = () => {
+      under.style.opacity = "";
+      under.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: "ease-out" });
+    };
+    flight.finished.then(land, land);  // cancelled (the chat changed): shown at once rather than left hidden
   }, [msgs]);
 
   // The header and composer gain a hairline only while content is scrolled under them (motion.ts edgeLines).
@@ -630,6 +660,7 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
     void check();
   }
 
+  useNewChatHandler(() => void newChat());  // the wide sidebar's New chat button runs this one
   async function newChat() {
     if (busy) return;
     setPlusOpen(false); setInput("");
@@ -638,7 +669,7 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
     await loadHistory();
     loadCtx();
     setChatKey((n) => n + 1);
-    setThreadsReload((n) => n + 1);
+    reloadList();
     bottom.current?.scrollIntoView({ behavior: "smooth" });
   }
 
@@ -703,7 +734,7 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
     }
     setBusy(false); setOrb(askedApproval ? "approval" : "idle");
     loadCtx();
-    setThreadsReload((n) => n + 1);
+    reloadList();
   }
 
   // A line the app sends for the user (odie:send), as if typed: "I'm signed in to amazon.in." after the live view's
@@ -946,12 +977,48 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
               </Tooltip>
             )}</>
   );
+  // The header's round actions, in either header: the conversation's fill ring (today's chat, when worth showing) and Refresh.
+  const headerActions = (
+    <>
+      {ctx && ctxKnown && !thread && ctxWorthShowing(ctx.used, ctx.limit) && (
+        <Tooltip label={ctxText}>
+          <button onClick={() => { setCtxNote(true); setTimeout(() => setCtxNote(false), 4000); }} aria-label={`Conversation ${ctxText}`}
+            className="pill h-11 px-2.5 text-caption font-bold"><ContextRing used={ctx.used} limit={ctx.limit} /></button>
+        </Tooltip>
+      )}
+      <Tooltip label="Refresh">
+        <button onClick={refreshApp} aria-label="Refresh" className="pill w-11 px-0">
+          <span className={`flex ${refreshing ? "animate-spin" : ""}`}><Icon name="refresh" size={20} /></span>
+        </button>
+      </Tooltip>
+    </>
+  );
+  // Crisp on a wide screen: the one sidebar (App) holds the chats, and the header here is slim (crispSidebar.ts).
+  const crispWide = crisp && wide;
+  // Renaming and pinning the open thread, from the thread bar (phone, Glass) or the slim header (Crisp, wide). Both
+  // tell the lists to load again, so the sidebar shows the new name or place.
+  function renameThread() {
+    if (!thread) return;
+    const typed = prompt("Name this thread", thread.title);
+    if (typed === null) return;
+    const opened = thread;
+    void postJSON(`/api/threads/${opened.id}/rename`, { title: typed }).then(() => {
+      setThread({ ...opened, title: typed.trim() || opened.title });
+      reloadList();
+    });
+  }
+  function togglePin() {
+    if (!thread) return;
+    const pinned = !thread.pinned;
+    setThread({ ...thread, pinned });
+    void postJSON(`/api/threads/${thread.id}/pin`, { pinned }).then(() => reloadList());
+  }
   const composerGlass = "chat-composer surface relative z-20 mx-3 mb-[max(env(safe-area-inset-bottom),12px)] rounded-card pt-3 pb-2.5 pl-4 pr-2.5";
   const composerCrisp = "chat-composer relative z-20 mx-3 mb-[max(env(safe-area-inset-bottom),12px)] pt-2";
 
   return (
     <div className="flex h-full">
-      {wide && <ThreadsSidebar open={sidebar.open} onHide={hideSidebar} hideRef={hideThreadsRef} current={thread?.id ?? null} pickThread={pickThread}
+      {wide && !crisp && <ThreadsSidebar open={sidebar.open} onHide={hideSidebar} hideRef={hideThreadsRef} current={thread?.id ?? null} pickThread={pickThread}
         onOpen={setThread} onNewChat={() => void newChat()} reload={threadsReload} />}
       <div className="relative flex flex-col h-full flex-1 min-w-0">
         <AnimatePresence>{talking && <TalkMode onClose={() => setTalking(false)} />}</AnimatePresence>
@@ -960,7 +1027,23 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
             replyId={newestReply?.id ?? null} replyText={newestReply?.text ?? ""} busy={busy} />
         )}</AnimatePresence>
         <Switcher open={switcherOpen} onClose={() => setSwitcherOpen(false)} />
-        <header data-edge={edges.top} className="chat-head chat-col sticky top-0 z-10 grid grid-cols-[auto_1fr_auto] items-center gap-2.5 px-[18px] pb-4 safe-top bg-overlay backdrop-blur-xl backdrop-saturate-150 [mask-image:linear-gradient(180deg,#000_82%,transparent)]">
+        {crispWide && (
+          // Crisp on a wide screen: the sidebar has the face, Pulse and the chats, so the header is slim: the chat's
+          // icon and title (tap to rename a thread; the star pins it), and the round actions at the right.
+          <header data-edge={edges.top} data-shifted={!sidebar.open} className="chat-head-wide sticky top-0 z-10 flex items-center gap-2.5 h-14 px-5">
+            <span className="shrink-0 flex text-ink-2"><Icon name="chat" size={16} /></span>
+            {thread ? (
+              <Tooltip label="Rename">
+                <button type="button" onClick={renameThread} className="chat-head-title min-w-0 text-left truncate">{thread.title}</button>
+              </Tooltip>
+            ) : <h1 className="chat-head-title min-w-0 truncate">{pick ? "Current chat" : "Today's chat"}</h1>}
+            {thread && <IconButton icon="star" filled={thread.pinned} label={thread.pinned ? "Unpin" : "Pin"} size={16} onClick={togglePin}
+              className={`w-8 h-8 grid place-items-center shrink-0 ${thread.pinned ? "text-gold" : "text-dim"}`} />}
+            <div className="flex-1" />
+            {headerActions}
+          </header>
+        )}
+        {!crispWide && <header data-edge={edges.top} className="chat-head chat-col sticky top-0 z-10 grid grid-cols-[auto_1fr_auto] items-center gap-2.5 px-[18px] pb-4 safe-top bg-overlay backdrop-blur-xl backdrop-saturate-150 [mask-image:linear-gradient(180deg,#000_82%,transparent)]">
           {/* On a desktop the rail has Today; an empty span holds the back button's place in the header grid. */}
           {wide ? <span /> : (
             <a href="#today" aria-label={`Back to Pulse${needYou ? `, ${needYou} need you` : ""}`} className="pill w-11 px-0 relative">
@@ -988,28 +1071,17 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
           </button>
           <div className="flex items-center gap-1.5">
             <ThreadsPill wide={wide} sidebarOpen={sidebar.open} onPress={pressThreadsPill} pillRef={threadsPillRef} />
-            {ctx && ctxKnown && !thread && ctxWorthShowing(ctx.used, ctx.limit) && (
-              <Tooltip label={ctxText}>
-                <button onClick={() => { setCtxNote(true); setTimeout(() => setCtxNote(false), 4000); }} aria-label={`Conversation ${ctxText}`}
-                  className="pill h-11 px-2.5 text-caption font-bold"><ContextRing used={ctx.used} limit={ctx.limit} /></button>
-              </Tooltip>
-            )}
-            <Tooltip label="Refresh">
-              <button onClick={refreshApp} aria-label="Refresh" className="pill w-11 px-0">
-                <span className={`flex ${refreshing ? "animate-spin" : ""}`}><Icon name="refresh" size={20} /></span>
-              </button>
-            </Tooltip>
+            {headerActions}
           </div>
-        </header>
-        {thread && (
+        </header>}
+        {thread && !crispWide && (
           <div className="chat-col-edge mx-[18px] -mt-2 mb-1 flex items-center gap-2 px-3 py-2 rounded-tile surface">
             <button onClick={() => setThread(null)} className="text-small font-semibold text-ember-text shrink-0">{pick ? "‹ Current chat" : "‹ Today"}</button>
             <Tooltip label="Rename">
-              <button onClick={() => { const t = prompt("Name this thread", thread.title); if (t !== null) void postJSON(`/api/threads/${thread.id}/rename`, { title: t }).then(() => setThread({ ...thread, title: t.trim() || thread.title })); }}
-                className="flex-1 min-w-0 text-left text-ui font-semibold truncate">{thread.title}</button>
+              <button onClick={renameThread} className="flex-1 min-w-0 text-left text-ui font-semibold truncate">{thread.title}</button>
             </Tooltip>
             <IconButton icon="star" filled={thread.pinned} label={thread.pinned ? "Unpin" : "Pin"} size={20}
-              onClick={() => { const p = !thread.pinned; setThread({ ...thread, pinned: p }); void postJSON(`/api/threads/${thread.id}/pin`, { pinned: p }); }}
+              onClick={togglePin}
               className={`w-8 h-8 grid place-items-center shrink-0 ${thread.pinned ? "text-gold" : "text-dim"}`} />
           </div>
         )}

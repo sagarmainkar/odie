@@ -25,7 +25,13 @@ import { useUpdate } from "./update";
 import { startFreshness } from "./freshness";
 import { NewVersionPill } from "./components/NewVersionPill";
 import { PRIVATE_EVENT, codeFromHash, needsPairing, type PairStatus } from "./devices";
-import { columnWidth, opensDuringSetup, showsRail, tabFromHash } from "./layout";
+import { columnWidth, opensDuringSetup, showsRail, tabFromHash, useWide } from "./layout";
+import { ThreadsProvider, useThreads } from "./threadsState";
+import { CrispSidebar } from "./components/CrispSidebar";
+import { drawsCrispSidebar } from "./crispSidebar";
+import { useStyle } from "./theme";
+import { Icon } from "./components/Icon";
+import { Tooltip } from "./components/Tooltip";
 
 export type Tab = "chat" | "today" | "settings" | "brain" | "voice" | "sample" | "money" | "setup";
 
@@ -89,15 +95,25 @@ function Main() {
   }, [loadPending, showTab]);
   // The Ask bar shows approvals waiting in Chat.
   useLive(useCallback((e: { type: string }) => { if (e.type === "approval" || e.type === "approval_done") loadPending(); }, [loadPending]), loadPending);
-  // On a phone and a tablet: one centred column. On a desktop (lg): the rail of tabs, then the column (layout.ts).
+  // On a phone and a tablet: one centred column. On a desktop (lg): the rail of tabs, then the column (layout.ts);
+  // Crisp draws one sidebar there instead (CrispSidebar), with the chats in it.
+  const style = useStyle();
+  const wide = useWide();
+  const crispSidebar = drawsCrispSidebar(style, wide, tab);
+  // Cmd+\ / Ctrl+\ folds the sidebar: Crisp's from any screen; the threads column of Glass and Newspaper while Chat shows.
+  const shortcutOn = wide && (crispSidebar || tab === "chat");
+  const updateReady = !!update.info?.behind;
   return (
+    <ThreadsProvider shortcutOn={shortcutOn}>
     <div className="h-full lg:flex text-ink">
       <Wash />
-      {showsRail(tab) && <Rail tab={tab} caps={caps} pending={pending} orb={orb} updateReady={!!update.info?.behind} />}
+      {crispSidebar && <CrispSidebar tab={tab} caps={caps} pending={pending} orb={orb} updateReady={updateReady} />}
+      {crispSidebar && <ShowSidebar />}
+      {!crispSidebar && showsRail(tab) && <Rail tab={tab} caps={caps} pending={pending} orb={orb} updateReady={updateReady} />}
       <div className={`h-full flex flex-col mx-auto w-full lg:flex-1 lg:min-w-0 ${columnWidth(tab)}`}>
         <div className="flex-1 min-h-0">
           {/* Chat stays mounted so a streaming answer survives a trip to Today. */}
-          <div className={tab === "chat" ? "h-full" : "hidden"}><Chat orb={orb} setOrb={setOrb} showing={tab === "chat"} /></div>
+          <div className={tab === "chat" ? "h-full" : "hidden"}><Chat orb={orb} setOrb={setOrb} /></div>
           {tab === "today" && <Today />}
           {tab === "settings" && <Settings />}
           {tab === "brain" && <Brain />}
@@ -111,5 +127,19 @@ function Main() {
       <ReminderCurtain />
       <NewVersionPill />
     </div>
+    </ThreadsProvider>
+  );
+}
+
+/** While Crisp's wide sidebar is collapsed: one round button at the top left that brings it back. */
+function ShowSidebar() {
+  const { sidebar } = useThreads();
+  if (sidebar.open) return null;
+  return (
+    <Tooltip label="Show sidebar">
+      <button type="button" onClick={() => sidebar.setOpen(true)} aria-label="Show sidebar" className="sidebar-show">
+        <Icon name="sidebar" size={16} />
+      </button>
+    </Tooltip>
   );
 }

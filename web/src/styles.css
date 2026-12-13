@@ -1221,10 +1221,13 @@ figure.chart:not(.chart-wide) { max-width: 720px; }
 @media (prefers-reduced-motion: reduce) { .skel-rows, .skel-done { animation: none; } .skel-block { animation: none; } }
 /* Crisp: the chat list's "Today's chat" tile is the well with second ink, like the blocks' tiles (colour = status). */
 :root[data-style="crisp"] .today-tile { background: var(--t-well); color: var(--t-ink-2); }
-/* While a reply streams, each new paragraph, list or block fades in over 120ms. React keeps the earlier ones mounted,
-   so only the newest piece animates, once; single words inside a paragraph come in as they are typed. */
-.md.is-streaming > * { animation: fade-only 120ms var(--ease-std) backwards; }
-@media (prefers-reduced-motion: reduce) { .md.is-streaming > * { animation: none; } }
+/* While a reply streams, a new block that isn't prose (a table, a code fence, a rule) fades in over 120ms. React keeps
+   the earlier ones mounted, so only the newest animates, once. Prose fades word by word instead (below). */
+.md.is-streaming > :not(p, ul, ol, h1, h2, h3, h4, blockquote) { animation: fade-only 120ms var(--ease-std) backwards; }
+/* Words: the newest words of the prose fade in (freshWords.ts wraps only the last 120ms of text, each piece's span
+   carrying its age as a negative delay, so a reused span carries on its fade). */
+.md .fresh { animation: fade-only 120ms linear backwards; }
+@media (prefers-reduced-motion: reduce) { .md.is-streaming > *, .md .fresh { animation: none; } }
 /* M4: a swipeable Pulse card (components/SwipeCard.tsx). Vertical panning stays the page's; the card follows a
    sideways finger with no transition, springs back over --dur with --ease-out, and slides out in 180ms. Under it a
    flat well-coloured strip says the move on the side being revealed. */
@@ -1236,3 +1239,42 @@ figure.chart:not(.chart-wide) { max-width: 720px; }
   gap: 8px; padding: 0 22px; font-size: 14px; font-weight: 600; }
 .swipe-strip[data-side="right"] { justify-content: flex-end; }
 @media (prefers-reduced-motion: reduce) { .swipe-wrap[data-moving] .swipe-card { transition: none; } }
+
+/* ---------- Crisp's one sidebar on a wide screen (components/CrispSidebar.tsx, crispSidebar.ts) ----------
+   300px on the side ground with a hairline on its right, full height. Collapsed, it folds to no width over --dur and
+   the screen beside it grows into the room (its list keeps 300px, so nothing in it reflows while it moves). Rows: a
+   40px tile, the title at 14px 500, the last line at 12.5px muted, the time at 12px; the open row is a card with the
+   ring, radius 14; hover is a slightly darker side ground. */
+.crisp-sidebar { --side-hover: color-mix(in srgb, var(--t-side) 94%, var(--t-ink)); width: 300px; overflow: hidden;
+  background: var(--t-side); box-shadow: inset -1px 0 0 var(--t-line); transition: width var(--dur) var(--ease-out); }
+.crisp-sidebar[data-open="false"] { width: 0; }
+@media (prefers-reduced-motion: reduce) { .crisp-sidebar { transition: none; } }
+.crisp-sidebar .side-name { font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -0.01em; }
+.crisp-sidebar .side-hoverable:hover, .crisp-sidebar .side-round:hover, .crisp-sidebar .side-foot:hover { background: var(--side-hover); }
+.crisp-sidebar .side-round { background: var(--t-surface); color: var(--t-ink-2); box-shadow: 0 0 0 0.5px var(--t-line); }
+.crisp-sidebar .crisp-search { background: var(--t-surface); box-shadow: 0 0 0 0.5px var(--t-line); }
+.crisp-sidebar .side-search-input { font-size: 14px; }
+.crisp-sidebar .side-group { font-size: 12.5px; line-height: 20px; font-weight: 600; color: var(--t-muted); }
+.crisp-sidebar .side-row { border-radius: 14px; color: var(--t-ink); }
+.crisp-sidebar .side-row:hover { background: var(--side-hover); }
+.crisp-sidebar .side-row.is-open { background: var(--t-raised); box-shadow: var(--t-ring); }
+.crisp-sidebar .side-tile { border-radius: 12px; background: var(--t-surface); color: var(--t-ink-2); box-shadow: 0 0 0 0.5px var(--t-line); }
+.crisp-sidebar .side-row.is-open .side-tile { background: var(--t-well); box-shadow: none; }
+.crisp-sidebar .side-title { font-size: 14px; line-height: 20px; font-weight: 500; }
+.crisp-sidebar .side-time { font-size: 12px; line-height: 16px; color: var(--t-muted); }
+.crisp-sidebar .side-line { font-size: 12.5px; line-height: 18px; color: var(--t-muted); }
+.crisp-sidebar .side-foot { color: var(--t-ink-2); }
+.crisp-sidebar .side-foot.is-on { background: var(--t-surface); color: var(--t-ink); box-shadow: 0 0 0 0.5px var(--t-line); }
+/* Collapsed: one round button at the main area's top left brings it back. */
+.sidebar-show { position: fixed; top: 14px; left: 14px; z-index: 30; width: 36px; height: 36px; border-radius: 999px; display: grid; place-items: center;
+  background: var(--t-surface); color: var(--t-ink-2); box-shadow: 0 0 0 0.5px var(--t-line); }
+/* Crisp's slim chat header on a wide screen (Chat.tsx, crispWide): the chat's icon and title at the left (15px 600),
+   the round actions at the right; it makes room for the Show sidebar button while the sidebar is collapsed, and
+   gains its hairline once the conversation scrolls under it. */
+.chat-head-wide { background: var(--t-ground); transition: padding-left var(--dur) var(--ease-out), box-shadow var(--dur-fast) var(--ease-std); }
+.chat-head-wide[data-shifted="true"] { padding-left: 62px; }
+.chat-head-wide[data-edge="true"] { box-shadow: 0 1px 0 var(--t-line); }
+.chat-head-wide .chat-head-title { font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -0.01em; }
+.chat-head-wide .pill { width: 36px; min-width: 36px; height: 36px; padding: 0; background: var(--t-raised); box-shadow: var(--t-ring); }
+@media (prefers-reduced-motion: reduce) { .chat-head-wide { transition: none; } }
+.crisp-sidebar .side-search-input::-webkit-search-cancel-button { -webkit-appearance: none; }

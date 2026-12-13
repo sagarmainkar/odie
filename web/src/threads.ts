@@ -1,7 +1,8 @@
 import { userLocale } from "./locale";
 export type Thread = { id: string; title: string; renamed: boolean; date: string; messages: number; started: number; updated: number; pinned: boolean; snippet: string | null };
 
-/** Pinned first, then by day: Today, Yesterday, This week, then by month. */
+/** Pinned first, then by day in the order the list gives them: Today, Yesterday, This week, then by month.
+ *  A list of [today's chat, a pinned one from last week, yesterday's] -> Pinned, Today, Yesterday. */
 export function groupThreads(list: Thread[], today: string): { label: string; items: Thread[] }[] {
   const out: { label: string; items: Thread[] }[] = [];
   const add = (label: string, t: Thread) => { const g = out.find((x) => x.label === label); if (g) g.items.push(t); else out.push({ label, items: [t] }); };
@@ -12,7 +13,9 @@ export function groupThreads(list: Thread[], today: string): { label: string; it
     add(ago <= 0 ? "Today" : ago === 1 ? "Yesterday" : ago < 7 ? "This week"
       : new Date(t.date + "T00:00:00").toLocaleDateString(userLocale(), { month: "long", year: "numeric" }), t);
   }
-  return out;
+  const pinned = out.filter((g) => g.label === "Pinned");
+  const byDay = out.filter((g) => g.label !== "Pinned");
+  return [...pinned, ...byDay];
 }
 
 const IMPORTED_FROM = 101;  // imported threads are chat-<date>-101 and up (odie/replay_threads.py FIRST_SEGMENT)
