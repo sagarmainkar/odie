@@ -4,7 +4,6 @@ import { dateParts, relative, sourceText, subline, timeText, type UpItem } from 
 import { EventArt, KIND_LABEL, kindVars } from "./EventArt";
 import { Icon } from "./Icon";
 import { SourceBadges } from "./SourceBadges";
-import { useStyle } from "../theme";
 
 const ask = (q: string) => { location.hash = `#chat?q=${encodeURIComponent(q)}`; };
 
@@ -102,31 +101,10 @@ function Mini({ it }: { it: UpItem }) {
   );
 }
 
-/** One row of Crisp's Up next: the weekday over the day's number at the left, the title over its time and place, and
- *  a chevron; a tap asks Odie about it. */
-function UpRow({ it }: { it: UpItem }) {
-  const d = dateParts(it.date);
-  const line = [timeText(it), subline(it)].filter(Boolean).join(" · ");
-  return (
-    <button type="button" onClick={() => ask(it.ask)} className="set-row w-full flex items-center gap-3 px-3.5 py-2.5 min-h-14 text-left">
-      <span className="w-10 shrink-0 flex flex-col items-center">
-        <span className="text-caption leading-4 text-muted">{d.short}</span>
-        <span className="text-[18px] leading-5 font-semibold tabular-nums">{d.day}</span>
-      </span>
-      <span className="flex-1 min-w-0 flex flex-col">
-        <span className="text-body leading-5 font-medium truncate">{it.title}</span>
-        <span className="text-small leading-[18px] text-muted truncate">{line}</span>
-      </span>
-      {it.done && <DoneStamp done={it.done} />}
-      <span className="flex shrink-0 text-muted"><Icon name="next" size={16} /></span>
-    </button>
-  );
-}
-
-/** Today: what's coming up in the next two weeks, from the calendar, SMS, mail and tasks. Crisp lists them as rows in
- *  one card (the first eight); Glass and Newspaper show the next one large and the rest as small cards. */
+/** Today: what's coming up in the next two weeks, from the calendar, SMS, mail and tasks: the next one large, the
+ *  rest as small cards to swipe through, in every style. (Crisp listed them as plain rows for a day; the owner missed
+ *  the cards, 13 Dec 2026.) */
 export function UpNext({ items, loading }: { items: UpItem[] | null; loading: boolean }) {
-  const crisp = useStyle() === "crisp";
   if (loading && !items) return <div className="h-[300px] rounded-card surface animate-pulse" aria-label="Loading" />;
   if (!items) return null;
   if (items.length === 0) {
@@ -135,16 +113,6 @@ export function UpNext({ items, loading }: { items: UpItem[] | null; loading: bo
         <EventArt kind="general" size={64} />
         <div><b className="text-body">Nothing coming up</b><div className="text-small text-muted">Nothing in the next two weeks. Reminders, and events from a connected calendar, show here.</div></div>
       </div>
-    );
-  }
-  if (crisp) {
-    return (
-      <section className="flex flex-col gap-2.5">
-        <div className="section-head section-head-small text-small font-bold text-muted px-1.5">Up next</div>
-        <div className="surface rounded-card overflow-hidden flex flex-col">
-          {items.slice(0, 8).map((it) => <UpRow key={it.id} it={it} />)}
-        </div>
-      </section>
     );
   }
   const [first, ...rest] = items;

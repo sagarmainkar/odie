@@ -920,10 +920,9 @@ figure.chart:not(.chart-wide) { max-width: 720px; }
 /* The chat's header: the page's own colour, no fade; the title centred between round buttons. */
 :root[data-style="crisp"] .chat-head { -webkit-mask-image: none; mask-image: none; background: var(--t-ground); }
 
-/* Up next: white cards with the ring; no coloured drawings, a photo keeps its veil. */
+/* Up next: white cards with the ring; the drawings stay (the owner's "beautiful calendar cards"), a photo keeps its veil. */
 :root[data-style="crisp"] .kind-card { background: var(--t-surface); border-color: transparent; box-shadow: var(--t-ring); }
 :root[data-style="crisp"] .kind-inner { background: var(--t-well); border-color: transparent; }
-:root[data-style="crisp"] .event-art { display: none; }
 :root[data-style="crisp"] .badge-mark { box-shadow: var(--t-ring); }
 :root[data-style="crisp"] .done-stamp { background: var(--t-good-tint); color: var(--t-good); }
 :root[data-style="crisp"] .done-stamp.done-cancelled { background: var(--t-well); color: var(--t-muted); }
