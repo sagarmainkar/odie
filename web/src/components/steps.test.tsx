@@ -17,6 +17,13 @@ describe("steps", () => {
     expect(toolLabel({ name: "find_clips", done: false })).toBe("Finding clips");
     expect(toolLabel({ name: "find_clips", done: true })).toBe("Found clips");
   });
+  it("says drawing calmly, and a board sent back to fix as a tidy-up, never an error", () => {
+    expect(toolLabel({ name: "show_blocks", done: false })).toBe("Drawing");
+    expect(toolLabel({ name: "show_blocks", done: true, result: 'Drawn. Now write your reply…\n::blocks{id="3f9a"}' })).toBe("Drew it");
+    const sentBack: Tool = { name: "show_blocks", done: true, result: "Not drawn. Fix these and call show_blocks again:\n- 0: …" };
+    expect(toolLabel(sentBack)).toBe("Tidied the drawing");
+    expect(stepsSummary([sentBack, { name: "show_blocks", done: true, result: "Drawn." }])).toBe("Tidied the drawing, drew it");
+  });
   it("summarises unique steps", () => {
     expect(stepsSummary([{ name: "gmail_search", done: true }, { name: "gmail_search", done: true }, { name: "calendar_list_events", done: true }]))
       .toBe("Searched mail, checked calendar");

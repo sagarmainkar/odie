@@ -14,7 +14,13 @@ evals/blocks/README.md is redrawn from every results file there.
 Each run records which block guide the model had (odie.blocks.GUIDE): "menu", the default (a short menu in the prompt
 and the block_guide tool), or "full" (the whole catalogue in the prompt), so the two can be compared side by side:
     ODIE_BLOCK_GUIDE=full scripts/blocks_eval.sh ollama/glm-5.3-flash:cloud
-A menu run's files end in "-menu"; a run saved before the menu existed had the full catalogue."""
+A menu run's files end in "-menu"; a run saved before the menu existed had the full catalogue.
+
+It also records how the model drew (odie.blocks.DRAW): "tool", the default since 13 Dec 2026 (show_blocks checks the
+board and hands back a tag the server expands), or "fence" (the model writes the fence itself):
+    ODIE_DRAW=fence scripts/blocks_eval.sh ollama/glm-5.3-flash:cloud
+A tool run's files end in "-tool"; a run saved before the tool existed wrote the fence itself. Each board show_blocks
+refused shows in the question's notes ("show_blocks refused: …"), so a run says how often the model had to fix one."""
 from __future__ import annotations
 
 import asyncio
@@ -44,6 +50,14 @@ class Question:
 
 
 # Only public or made-up facts: no mail, money, notes, calendar, memory or signed-in sites.
+MUSSOORIE = ("Draw a genui board for 3 day plan to Mussorie itenerary;\n\n- Include: an Up next strip with 7 sights;\n"
+             "-A calendar block for Saturday with 8 short events;\n- tabs for Day 1, Day 2 and Day 3, showing timeline "
+             "for each day sight seeing and weather and pictures in popover\n- A table of 4 hotels with 9 columns (name, "
+             "area, price, rating, wifi, breakfast, pool, checkout, distance);\n- A line chart of daily cost in INR for "
+             "the 3 days\n- A list 4 sections each for one hotel where each row has a url to its booking.com search "
+             "page, and explands to sshow pictures of the hotels and rooms\n- Below that, 3 suggestion buttons such as "
+             "'Plan day 2'.\n\nKeep text short.")
+
 QUESTIONS = [
     Question("phones", "Compare 3 good phones under ₹50,000 I can buy in India right now: price, camera and battery.",
              [["table"]], about="3 phones (table)"),
@@ -64,6 +78,10 @@ QUESTIONS = [
     # Two that need several answers before the model can help: a form, prefilled with its best guesses (26 Oct 2026).
     Question("weekend-trip", "Help me plan a weekend trip; ask me what you need to know first.", [["form"]], about="weekend trip (form)"),
     Question("story-video", "I want a short story video for my niece: ask me the choices.", [["form"]], about="story video (form)"),
+    # The owner's Mussoorie board (13 Dec 2026), word for word with its typos: the blocks brought from hermes-genui at
+    # once (upnext, calendar, tabs of timelines with details, a 9-column table, a list with links and photos, buttons).
+    Question("mussoorie", MUSSOORIE, [["upnext"], ["calendar"], ["tabs"], ["table"], ["chart"], ["list"], ["actions"]],
+             about="Mussoorie board (upnext/calendar/tabs/table/chart/list/actions)"),
     Question("capital", "What's the capital of Australia?", [], about="plain: capital"),
     Question("thanks", "Thanks, that's all for now!", [], about="plain: thanks"),
     Question("recursion", "Explain recursion in two lines.", [], about="plain: recursion"),
@@ -177,6 +195,8 @@ async def ask_in(runner, text: str, session_id: str, counter, thinking: bool = F
                 events.append(f"approval card: {item.get('tool')}")
             elif kind == "error":
                 events.append(f"error: {item.get('message')}")
+            elif kind == "tool_done" and item.get("tool") == "show_blocks" and refused_board(item.get("result") or ""):
+                events.append("show_blocks refused: " + first_problem(item.get("result") or ""))
             elif kind == "text":
                 pieces.append(item["text"])
             elif kind == "done":
@@ -260,8 +280,23 @@ async def run_questions(provider: str, model: str, questions: list[Question]) ->
         await runner.close()
         from odie.browser import close_shared
         await close_shared()
-    from odie.blocks import GUIDE
-    return {"provider": provider, "model": model, "visuals_in_prompt": True, "guide": GUIDE, "questions": answers}
+    from odie.blocks import DRAW, GUIDE
+    return {"provider": provider, "model": model, "visuals_in_prompt": True, "guide": GUIDE, "draw": DRAW,
+            "questions": answers}
+
+
+def refused_board(result: str) -> bool:
+    """Whether a show_blocks answer refused the board: "Not drawn. Fix these…" -> True; "Drawn. Now write…" -> False."""
+    return result.startswith("Not drawn")
+
+
+def first_problem(result: str) -> str:
+    """The first problem a refusal lists: "Not drawn. Fix these…:\n- 0: unknown type \"x\"…\n- 1: …" ->
+    '0: unknown type "x"…'; a refusal with no listed problem -> ""."""
+    for line in result.splitlines():
+        if line.startswith("- "):
+            return line[2:]
+    return ""
 
 
 def merged_run(saved: dict, fresh: dict) -> dict:
@@ -301,20 +336,35 @@ def guide_of(run: dict) -> str:
     return run.get("guide", "full")
 
 
+def draw_of(run: dict) -> str:
+    """How a run's model drew: its "draw", or "fence" for a run saved before show_blocks existed (13 Dec 2026), when
+    the model always wrote the fence itself. {"draw": "tool"} -> "tool";  {} -> "fence"."""
+    return run.get("draw", "fence")
+
+
 def run_label(run: dict) -> str:
-    """A run's name in the grid and its summary: the model and the block guide it had.
-    {"provider": "ollama", "model": "glm-5.3-flash:cloud", "guide": "menu"} -> "ollama/glm-5.3-flash:cloud · menu" """
-    return f"{run['provider']}/{run['model']} · {guide_of(run)}"
+    """A run's name in the grid and its summary: the model, the block guide it had, and how it drew.
+    {"provider": "ollama", "model": "glm-5.3-flash:cloud", "guide": "menu", "draw": "tool"}
+        -> "ollama/glm-5.3-flash:cloud · menu · tool"
+    a run saved before show_blocks ({"guide": "menu"}) -> "ollama/glm-5.3-flash:cloud · menu" (as it always read)"""
+    label = f"{run['provider']}/{run['model']} · {guide_of(run)}"
+    if draw_of(run) == "tool":
+        label += " · tool"
+    return label
 
 
-def run_stem(date: str, provider: str, model: str, guide: str) -> str:
-    """The results file's name for a run with this block guide: a menu run's ends in "-menu", a full run's keeps the
-    name runs had before the menu, so the two never overwrite each other.
-      ("2026-12-08", "ollama", "glm-5.3-flash:cloud", "menu") -> "2026-12-08-ollama-glm-5-3-flash-cloud-menu"
-      (the same, "full")                                       -> "2026-12-08-ollama-glm-5-3-flash-cloud" """
+def run_stem(date: str, provider: str, model: str, guide: str, draw: str = "fence") -> str:
+    """The results file's name for a run with this block guide and way of drawing: a menu run's ends in "-menu", a
+    full run's keeps the name runs had before the menu; a tool run's then ends in "-tool". So no two kinds of run ever
+    overwrite each other, and the files saved before keep their names.
+      ("2026-12-08", "ollama", "glm-5.3-flash:cloud", "menu")          -> "2026-12-08-ollama-glm-5-3-flash-cloud-menu"
+      (the same, "full")                                                -> "2026-12-08-ollama-glm-5-3-flash-cloud"
+      ("2026-12-13", "ollama", "glm-5.3-flash:cloud", "menu", "tool")  -> "…-glm-5-3-flash-cloud-menu-tool" """
     stem = file_stem(date, provider, model)
     if guide == "menu":
-        return stem + "-menu"
+        stem += "-menu"
+    if draw == "tool":
+        stem += "-tool"
     return stem
 
 
@@ -429,15 +479,16 @@ def main(argv: list[str]) -> int:
         return 1
 
     # Step 2: the questions, through the real runner.
-    from odie.blocks import GUIDE
-    print(f"Blocks eval: {provider}/{model}, {GUIDE} block guide, {len(questions)} questions, throwaway home {root}")
+    from odie.blocks import DRAW, GUIDE
+    print(f"Blocks eval: {provider}/{model}, {GUIDE} block guide, drawing with the {DRAW}, {len(questions)} questions, "
+          f"throwaway home {root}")
     run = asyncio.run(run_questions(provider, model, questions))
     date = datetime.now().strftime("%Y-%m-%d")
     run = {"date": date, "odie_commit": commit_of_repo(), **run}
 
     # Step 3: save, score with the app's parser, summarise.
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    stem = run_stem(date, provider, model, run["guide"])
+    stem = run_stem(date, provider, model, run["guide"], run["draw"])
     path = RESULTS_DIR / f"{stem}.json"
     if len(questions) < len(QUESTIONS) and path.exists():
         run = merged_run(json.loads(path.read_text()), run)

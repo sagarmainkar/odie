@@ -106,6 +106,7 @@ def list_threads(store: Store, q: str | None = None, personality: str = "") -> l
     messages: pinned first, then the most recent. Nobody's list ever holds another's thread, and a search reads only
     the threads listed."""
     from odie.app.runner import CHECK_PREFIX
+    from odie.blocks import boards
     s = config.settings
     path = s.sessions_db_path
     if not path.exists():
@@ -141,7 +142,7 @@ def list_threads(store: Store, q: str | None = None, personality: str = "") -> l
             continue  # dividers like (New chat.) and (Continuing from earlier today.), whichever agent wrote them
         else:
             t["messages"] += 1
-            clean = _clean(text)
+            clean = _clean(boards.expand(text, store))  # a board drawn with show_blocks, as the chat shows it
         if needle and t["snippet"] is None and needle in clean.lower():
             i = clean.lower().index(needle)
             t["snippet"] = ("…" if i > 40 else "") + clean[max(0, i - 40): i + 80]

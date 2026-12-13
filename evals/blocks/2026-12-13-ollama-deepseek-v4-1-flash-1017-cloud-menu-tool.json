@@ -1,0 +1,1018 @@
+{
+  "date": "2026-12-13",
+  "odie_commit": "352a53d",
+  "provider": "ollama",
+  "model": "deepseek-v4.1-flash:1017-cloud",
+  "visuals_in_prompt": true,
+  "guide": "menu",
+  "draw": "tool",
+  "questions": [
+    {
+      "id": "phones",
+      "ask": "Compare 3 good phones under ₹50,000 I can buy in India right now: price, camera and battery.",
+      "about": "3 phones (table)",
+      "expect": [
+        [
+          "table"
+        ]
+      ],
+      "nice": [],
+      "reply": "Three genuinely good picks, all actually buyable under ₹50,000 on Flipkart today 📱\n\n```odie-blocks\n[{\"columns\": [\"Phone\", \"Price today\", \"Camera\", \"Battery\", \"Buy it if\"], \"highlight\": {\"row\": 0}, \"rows\": [[\"OnePlus Nord 6 (8/256)\", \"₹47,838\", \"50MP Sony main + 8MP ultrawide · 32MP selfie\", \"9,000 mAh, 80W :badge[2 days]{good}\", \"You want one phone that does everything\"], [\"Galaxy S24 FE (8/128)\", \"₹39,999 (256GB ₹45,999)\", \"50MP + 12MP UW + 8MP 3x telephoto · 10MP selfie\", \"4,700 mAh, 25W\", \"Photos and zoom matter most, plus 7 years of updates\"], [\"Redmi Note 17 Pro Max (8/256)\", \"₹49,480\", \"50MP OIS + 8MP ultrawide · 20MP selfie\", \"10,000 mAh, 100W :badge[Biggest]{good}\", \"Battery life is the whole point\"]], \"type\": \"table\"}, {\"text\": \"Best balance of the three: the 9,000 mAh battery beats the Samsung by a mile and the camera is solid, just not class-leading. Choose the S24 FE only if zoom and portraits are your priority — it's also ₹8,000 cheaper. Heads-up: the S25 FE is now ₹60,999 on Flipkart, so it's out of this budget.\", \"title\": \"My pick: OnePlus Nord 6\", \"tone\": \"tip\", \"type\": \"callout\"}]\n```\n\nPrices checked on [Flipkart](https://www.flipkart.com/search?q=oneplus%20nord%206) this afternoon — they shift daily and vary by colour, so check the product page before paying. Want me to set a tracker that pings you if the Nord 6 or S24 FE drops in price? 🔔",
+      "tools": [
+        {
+          "tool": "recall",
+          "args": {
+            "query": "phone preference, phone I own, budget, brand"
+          }
+        },
+        {
+          "tool": "web_search",
+          "args": {
+            "query": "best phones under 50000 India December 2026",
+            "max_results": 6
+          }
+        },
+        {
+          "tool": "web_fetch",
+          "args": {
+            "url": "https://www.gizbot.com/features/best-phones-under-50000-in-india-december-2026-130237.html"
+          }
+        },
+        {
+          "tool": "web_fetch",
+          "args": {
+            "url": "https://www.digit.in/mobiles/best-phones-under-50000.html"
+          }
+        },
+        {
+          "tool": "web_search",
+          "args": {
+            "query": "OnePlus Nord 6 camera specifications 50MP ultra-wide battery 9000mAh price",
+            "max_results": 4
+          }
+        },
+        {
+          "tool": "web_search",
+          "args": {
+            "query": "Redmi Note 17 Pro Max specifications 10000mAh camera price India",
+            "max_results": 4
+          }
+        },
+        {
+          "tool": "browser_open",
+          "args": {
+            "url": "https://www.flipkart.com/search?q=redmi%20note%2017%20pro%20max"
+          }
+        },
+        {
+          "tool": "browser_open",
+          "args": {
+            "url": "https://www.flipkart.com/search?q=oneplus%20nord%206"
+          }
+        },
+        {
+          "tool": "browser_open",
+          "args": {
+            "url": "https://www.flipkart.com/search?q=samsung%20galaxy%20s25%20fe"
+          }
+        },
+        {
+          "tool": "block_guide",
+          "args": {
+            "blocks": "['table', 'callout']"
+          }
+        },
+        {
+          "tool": "show_blocks",
+          "args": {
+            "blocks": "[{'columns': ['Phone', 'Price today', 'Camera', 'Battery', 'Buy it if'], 'highlight': {'row': 0}, 'rows': [['OnePlus Nord 6 (8/256)', '₹47,838', '50MP Sony main + 8MP ultrawide · 32MP selfie', '9,000 mAh, 80W :badge[2 days]{good}', 'You want one phone that does everything'], ['Galaxy S24 FE (8/128)', '₹39,999 (256GB ₹45,999)', '50MP + 12MP UW + 8MP 3x telephoto · 10MP selfie', '4,700 mAh, 25W', 'Photos and zoom matter most, plus 7 years of updates'], ['Redmi Note 17 Pro Max (8/256)', '₹49,480', …"
+          }
+        }
+      ],
+      "events": [],
+      "error": null,
+      "seconds": 33.4,
+      "tokens": {
+        "input": 230376,
+        "cached": 196480,
+        "output": 3054,
+        "calls": 9
+      },
+      "score": {
+        "fences": 1,
+        "other_fences": [],
+        "parsed": true,
+        "kinds": [
+          "table",
+          "callout"
+        ],
+        "dropped": [],
+        "missing": [],
+        "nice_used": [],
+        "verdict": "pass",
+        "reasons": []
+      }
+    },
+    {
+      "id": "ooty-packing",
+      "ask": "Make me a packing list for a weekend in Ooty.",
+      "about": "Ooty packing (checklist)",
+      "expect": [
+        [
+          "checklist"
+        ]
+      ],
+      "nice": [],
+      "reply": "Here's your Ooty list — tick them off as you pack ✅ December up there is two climates in one day, so the layers matter more than anything.\n\n```odie-blocks\n[{\"items\": [{\"group\": \"Layers (8-10°C mornings!)\", \"text\": \"Thermal base layer + 2 full-sleeve tees\"}, {\"group\": \"Layers (8-10°C mornings!)\", \"text\": \"Fleece or hoodie\"}, {\"group\": \"Layers (8-10°C mornings!)\", \"text\": \"Windproof/water-resistant jacket (rain is possible)\"}, {\"group\": \"Layers (8-10°C mornings!)\", \"text\": \"Jeans + 1 pair of track pants\"}, {\"group\": \"Layers (8-10°C mornings!)\", \"text\": \"Woollen socks x3 and a beanie\"}, {\"group\": \"Layers (8-10°C mornings!)\", \"text\": \"Gloves + a light scarf for the evenings\"}, {\"group\": \"Footwear\", \"text\": \"Comfortable walking shoes — Botanical Garden and Doddabetta are a lot of steps\"}, {\"group\": \"Footwear\", \"text\": \"Flip-flops for the hotel\"}, {\"group\": \"Weather kit\", \"text\": \"Small umbrella or rain poncho\"}, {\"group\": \"Weather kit\", \"text\": \"Sunglasses + SPF 50 (the sun is sharp at 2,200 m)\"}, {\"group\": \"Weather kit\", \"text\": \"Lip balm and cold cream\"}, {\"group\": \"Health\", \"text\": \"Motion sickness tablets — 36 hairpin bends up from Mettupalayam\"}, {\"group\": \"Health\", \"text\": \"Regular meds, painkiller, plasters\"}, {\"group\": \"Papers\", \"text\": \"ID proof, hotel booking, toy-train ticket if booked\"}, {\"group\": \"Tech\", \"text\": \"Power bank + charger (cold drains batteries)\"}, {\"group\": \"Tech\", \"text\": \"Camera / extra memory card\"}, {\"group\": \"Misc\", \"text\": \"Reusable water bottle\"}, {\"group\": \"Misc\", \"text\": \"Snacks for the drive\"}, {\"group\": \"Misc\", \"text\": \"Cash — small shops and tea stalls on the ghat road\"}], \"title\": \"Weekend in Ooty — December packing\", \"type\": \"checklist\"}, {\"text\": \"Ooty days feel like 20-22°C but nights drop to 8-10°C — pack for two different climates, not one. And if you're taking the Nilgiri Mountain Railway, book the toy train well ahead; December seats go fast.\", \"title\": \"The one thing people forget\", \"tone\": \"tip\", \"type\": \"callout\"}]\n```\n\nWhich weekend is this, and are you driving up or taking the toy train? I can add a day-by-day plan and set a weather tracker for the ghat road if you like 🌄",
+      "tools": [
+        {
+          "tool": "recall",
+          "args": {
+            "query": "Ooty trip weekend travel plans packing"
+          }
+        },
+        {
+          "tool": "web_search",
+          "args": {
+            "query": "Ooty weather December temperature",
+            "max_results": 4
+          }
+        },
+        {
+          "tool": "block_guide",
+          "args": {
+            "blocks": "['checklist', 'callout']"
+          }
+        },
+        {
+          "tool": "show_blocks",
+          "args": {
+            "blocks": "[{'items': [{'group': 'Layers (8-10°C mornings!)', 'text': 'Thermal base layer + 2 full-sleeve tees'}, {'group': 'Layers (8-10°C mornings!)', 'text': 'Fleece or hoodie'}, {'group': 'Layers (8-10°C mornings!)', 'text': 'Windproof/water-resistant jacket (rain is possible)'}, {'group': 'Layers (8-10°C mornings!)', 'text': 'Jeans + 1 pair of track pants'}, {'group': 'Layers (8-10°C mornings!)', 'text': 'Woollen socks x3 and a beanie'}, {'group': 'Layers (8-10°C mornings!)', 'text': 'Gloves + a light…"
+          }
+        }
+      ],
+      "events": [],
+      "error": null,
+      "seconds": 8.3,
+      "tokens": {
+        "input": 63189,
+        "cached": 61184,
+        "output": 1102,
+        "calls": 4
+      },
+      "score": {
+        "fences": 1,
+        "other_fences": [],
+        "parsed": true,
+        "kinds": [
+          "checklist",
+          "callout"
+        ],
+        "dropped": [],
+        "missing": [],
+        "nice_used": [],
+        "verdict": "pass",
+        "reasons": []
+      }
+    },
+    {
+      "id": "home-loan",
+      "ask": "Home loan what-if: ₹40 lakh at 8.5% for 20 years. What's the EMI, and let me play with the numbers.",
+      "about": "home loan (calculator)",
+      "expect": [
+        [
+          "calculator"
+        ]
+      ],
+      "nice": [],
+      "reply": "Your EMI is **≈₹34,700/month** on ₹40 lakh at 8.5% over 20 years — and over the life of the loan you'd pay roughly ₹43 lakh in interest, more than the loan itself. Drag the sliders below; the prepay slider is the fun one 💸\n\n```odie-blocks\n[{\"inputs\": [{\"id\": \"p\", \"label\": \"Loan amount\", \"max\": 10000000, \"min\": 1000000, \"step\": 100000, \"unit\": \"₹\", \"value\": 4000000}, {\"id\": \"r\", \"label\": \"Interest rate\", \"max\": 12, \"min\": 6, \"step\": 0.05, \"unit\": \"%\", \"value\": 8.5}, {\"id\": \"n\", \"label\": \"Tenure\", \"max\": 30, \"min\": 5, \"step\": 1, \"unit\": \"years\", \"value\": 20}, {\"id\": \"x\", \"label\": \"Extra prepay / year\", \"max\": 500000, \"min\": 0, \"step\": 25000, \"unit\": \"₹\", \"value\": 0}], \"outputs\": [{\"formula\": \"emi(p, r, n)\", \"label\": \"Monthly EMI\", \"unit\": \"₹\"}, {\"formula\": \"emi(p, r, n) * n * 12 - p\", \"label\": \"Total interest\", \"unit\": \"₹\"}, {\"formula\": \"emi(p, r, n) * n * 12\", \"label\": \"Total paid\", \"unit\": \"₹\"}, {\"formula\": \"pct(emi(p, r, n) * n * 12 - p, p)\", \"label\": \"Interest as % of loan\", \"unit\": \"%\"}, {\"formula\": \"prepay_years(p, r, n, x)\", \"label\": \"Years saved by prepaying\", \"unit\": \"years\"}, {\"formula\": \"prepay_interest(p, r, n, x)\", \"label\": \"Interest saved by prepaying\", \"unit\": \"₹\"}], \"title\": \"Home loan EMI — ₹40L @ 8.5% for 20 years\", \"type\": \"calculator\"}]\n```\n\nWant me to track a rate cut from your lender, or make this a reusable skill so you can reopen it anytime?",
+      "tools": [
+        {
+          "tool": "block_guide",
+          "args": {
+            "blocks": "['calculator']"
+          }
+        },
+        {
+          "tool": "show_blocks",
+          "args": {
+            "blocks": "[{'inputs': [{'id': 'p', 'label': 'Loan amount', 'max': 10000000, 'min': 1000000, 'step': 100000, 'unit': '₹', 'value': 4000000}, {'id': 'r', 'label': 'Interest rate', 'max': 12, 'min': 6, 'step': 0.05, 'unit': '%', 'value': 8.5}, {'id': 'n', 'label': 'Tenure', 'max': 30, 'min': 5, 'step': 1, 'unit': 'years', 'value': 20}, {'id': 'x', 'label': 'Extra prepay / year', 'max': 500000, 'min': 0, 'step': 25000, 'unit': '₹', 'value': 0}], 'outputs': [{'formula': 'emi(p, r, n)', 'label': 'Monthly EMI', …"
+          }
+        }
+      ],
+      "events": [],
+      "error": null,
+      "seconds": 6.5,
+      "tokens": {
+        "input": 46594,
+        "cached": 45184,
+        "output": 625,
+        "calls": 3
+      },
+      "score": {
+        "fences": 1,
+        "other_fences": [],
+        "parsed": true,
+        "kinds": [
+          "calculator"
+        ],
+        "dropped": [],
+        "missing": [],
+        "nice_used": [],
+        "verdict": "pass",
+        "reasons": []
+      }
+    },
+    {
+      "id": "cafes",
+      "ask": "Top 5 cafés in Koramangala?",
+      "about": "cafés (list)",
+      "expect": [
+        [
+          "list"
+        ]
+      ],
+      "nice": [],
+      "reply": "A mix of the iconic brunch spots and the highest-rated coffee places ☕ — ranked by what each does best, not just stars.\n\n```odie-blocks\n[{\"items\": [{\"icon\": \"food\", \"run\": \"What's good to order at The Hole in the Wall Cafe?\", \"subtitle\": \"4th Block · all-day American breakfast, huge portions · ~₹400/person\", \"title\": \"The Hole in the Wall Cafe\", \"value\": \"4.3★\"}, {\"icon\": \"leaf\", \"run\": \"Is Dyu Art Cafe good for working?\", \"subtitle\": \"8th Block · art-filled bungalow, courtyard seating · ~₹350/person\", \"title\": \"Dyu Art Cafe\", \"value\": \"4.3★\"}, {\"icon\": \"star\", \"run\": \"Show me Third Wave Coffee's menu\", \"subtitle\": \"80 Feet Road · best espresso, cold brew and pour-over · ~₹350/person\", \"title\": \"Third Wave Coffee Roasters\", \"value\": \"4.3★\"}, {\"icon\": \"sun\", \"run\": \"Tell me more about Roastea Koramangala\", \"subtitle\": \"80 Feet Rd, 4th Block · artisan coffee + tea, opens 7am · ~₹500/person\", \"title\": \"Roastea\", \"value\": \"4.6★\"}, {\"icon\": \"clock\", \"run\": \"Directions to Nothing Before Coffee Koramangala\", \"subtitle\": \"5th Block, 17th Main · laptop-friendly, Wi-Fi, open till 1am\", \"title\": \"Nothing Before Coffee\", \"value\": \"4.7★\"}], \"ranked\": true, \"title\": \"Top 5 cafés in Koramangala\", \"type\": \"list\"}, {\"text\": \"Weekend brunch at Hole in the Wall and Dyu gets packed by 10am — go early or on a weekday afternoon. 154 Breakfast Club and Sunshine Cafe are solid backups.\", \"tone\": \"tip\", \"type\": \"callout\"}]\n```\n\nWant me to check which are open right now, or find a quiet one for working this afternoon? 📍",
+      "tools": [
+        {
+          "tool": "web_search",
+          "args": {
+            "query": "best cafés in Koramangala Bangalore 2026",
+            "max_results": 8
+          }
+        },
+        {
+          "tool": "web_search",
+          "args": {
+            "query": "Koramangala top coffee shops list",
+            "max_results": 6
+          }
+        },
+        {
+          "tool": "web_fetch",
+          "args": {
+            "url": "https://www.explorebangalore.com/best-cafes-in-koramangala"
+          }
+        },
+        {
+          "tool": "web_fetch",
+          "args": {
+            "url": "https://pagenearby.com/blog/bengaluru/best-cafes-in-koramangala-bengaluru/"
+          }
+        },
+        {
+          "tool": "block_guide",
+          "args": {
+            "blocks": "['list', 'callout']"
+          }
+        },
+        {
+          "tool": "show_blocks",
+          "args": {
+            "blocks": "[{'items': [{'icon': 'food', 'run': \"What's good to order at The Hole in the Wall Cafe?\", 'subtitle': '4th Block · all-day American breakfast, huge portions · ~₹400/person', 'title': 'The Hole in the Wall Cafe', 'value': '4.3★'}, {'icon': 'leaf', 'run': 'Is Dyu Art Cafe good for working?', 'subtitle': '8th Block · art-filled bungalow, courtyard seating · ~₹350/person', 'title': 'Dyu Art Cafe', 'value': '4.3★'}, {'icon': 'star', 'run': \"Show me Third Wave Coffee's menu\", 'subtitle': '80 Feet Road…"
+          }
+        }
+      ],
+      "events": [],
+      "error": null,
+      "seconds": 9.1,
+      "tokens": {
+        "input": 91683,
+        "cached": 85504,
+        "output": 961,
+        "calls": 5
+      },
+      "score": {
+        "fences": 1,
+        "other_fences": [],
+        "parsed": true,
+        "kinds": [
+          "list",
+          "callout"
+        ],
+        "dropped": [],
+        "missing": [],
+        "nice_used": [],
+        "verdict": "pass",
+        "reasons": []
+      }
+    },
+    {
+      "id": "kyoto",
+      "ask": "Plan two days in Kyoto for me: my first visit, mid-November, staying near Kyoto Station, temples and food, relaxed pace.",
+      "about": "Kyoto 2 days (timeline)",
+      "expect": [
+        [
+          "timeline"
+        ]
+      ],
+      "nice": [
+        "section"
+      ],
+      "reply": "Two days, both starting within 15 minutes of Kyoto Station — Day 1 south (closest, gentlest), Day 2 Higashiyama at dawn before the crowds. Mid-November is early foliage, not peak, which is actually a gift: the maple temples are half-empty. 🍁\n\nDay 1 is a 15-minute walk to Tofuku-ji then two JR stops to Fushimi Inari — the least travel of any Kyoto plan, which is what \"relaxed\" actually costs you. Day 2 is the one early start, and it buys you an empty Kiyomizu-dera.\n\n```odie-blocks\n[{\"groups\": [{\"items\": [{\"icon\": \"leaf\", \"note\": \"Opens 8:30 — be at the gate. Tsutenkyo bridge over the maple valley is the shot; go early and you'll have it nearly alone. ~1 hr.\", \"place\": \"15 min walk, or 1 stop on the JR Nara line\", \"time\": \"08:30\", \"title\": \"Tofuku-ji\"}, {\"icon\": \"walk\", \"note\": \"Climb only to the Yotsutsuji junction (30–40 min up) for the city view, then back down. Skip the summit — that's the relaxed version.\", \"place\": \"2 stops on JR Nara line from Tofuku-ji\", \"time\": \"10:30\", \"title\": \"Fushimi Inari\"}, {\"icon\": \"food\", \"note\": \"Sake-brewery lanes along the canal; breweries serve lunch and tastings. Leisurely 1.5 hrs.\", \"place\": \"10 min walk from the shrine\", \"time\": \"12:30\", \"title\": \"Lunch in the Fushimi sake district\"}, {\"icon\": \"ticket\", \"note\": \"Small, calm, ends with a tasting. Optional — swap for a canal walk if you'd rather.\", \"place\": \"Fushimi\", \"time\": \"14:30\", \"title\": \"Gekkeikan Okura Sake Museum\"}, {\"icon\": \"bed\", \"place\": \"JR Nara line to Kyoto Station\", \"time\": \"16:30\", \"title\": \"Back to the hotel, feet up\"}, {\"icon\": \"food\", \"note\": \"One narrow lantern-lit alley, river on one side. Pick any place with a menu outside; no reservation needed mid-Nov on a weekday.\", \"place\": \"10 min taxi from the station\", \"time\": \"18:30\", \"title\": \"Dinner in Pontocho\"}], \"label\": \"Day 1 · South Kyoto — temples, then sake\"}, {\"items\": [{\"icon\": \"sun\", \"note\": \"Gates open 6:00. This is the whole trick — the same terrace at 10:00 is shoulder to shoulder.\", \"place\": \"15 min taxi, or bus 206\", \"time\": \"06:30\", \"title\": \"Kiyomizu-dera at opening\"}, {\"icon\": \"walk\", \"note\": \"Stone lanes, tea shops. Stop for coffee and a yudofu breakfast — nothing is open early, it's just you and the shopkeepers.\", \"place\": \"Walk downhill from the temple\", \"time\": \"08:30\", \"title\": \"Sannenzaka & Ninenzaka lanes\"}, {\"icon\": \"leaf\", \"note\": \"Quiet garden temple 5 min from the lanes, usually skipped by the crowds. 45 min is plenty.\", \"place\": \"Higashiyama\", \"time\": \"10:30\", \"title\": \"Kodai-ji\"}, {\"icon\": \"food\", \"note\": \"Graze rather than sit: tamagoyaki, yuba, pickles, a bowl of udon at the far end.\", \"place\": \"15 min walk via Gion, or a short taxi\", \"time\": \"12:00\", \"title\": \"Lunch at Nishiki Market\"}, {\"icon\": \"leaf\", \"note\": \"The aqueduct and the maple garden; walk 20 min of the canal path and turn back whenever. Eikando next door if you have energy.\", \"place\": \"Keihan line to Keage\", \"time\": \"14:30\", \"title\": \"Nanzen-ji & the Philosopher's Path\"}, {\"icon\": \"food\", \"note\": \"Eight regional ramen shops in one hall — zero effort, right above your bed.\", \"place\": \"Kyoto Station, 10th floor\", \"time\": \"18:00\", \"title\": \"Last dinner at Ramen Koji\"}], \"label\": \"Day 2 · Higashiyama — the classic walk\"}], \"title\": \"Kyoto, 2 relaxed days · mid-November · base: Kyoto Station\", \"type\": \"timeline\"}, {\"text\": \"Mid-November is early colour — Tofuku-ji and Arashiyama start turning, peak is late Nov. And check your dates against Japan's 21–23 Nov long weekend: those three days are the busiest of the season. Give me the exact dates and I'll shift the temple days around them.\", \"title\": \"Two things that will make or break this\", \"tone\": \"tip\", \"type\": \"callout\"}, {\"text\": \"Foliage timing & temple opening hours — Kyoto autumn foliage 2026 guide\", \"type\": \"source\", \"url\": \"https://thestandardjapan.com/travel/kyoto-autumn-foliage-2026\"}]\n```\n\nSkip Arashiyama on a first two-day visit — an hour each way and the bamboo grove is the most crowded spot in the city in November. 🚶\n\nTwo things I'd nail down: your exact dates (to dodge that 21–23 Nov weekend) and whether you're travelling solo or with someone — and I'll tighten the food picks and add a rainy-day swap. Want me to set a tracker to nudge you when Kiyomizu-dera's autumn night illuminations and Eikando's dates are confirmed? 🌙",
+      "tools": [
+        {
+          "tool": "recall",
+          "args": {
+            "query": "Kyoto Japan trip travel plans November"
+          }
+        },
+        {
+          "tool": "web_search",
+          "args": {
+            "query": "Kyoto mid-November weather autumn foliage peak dates"
+          }
+        },
+        {
+          "tool": "block_guide",
+          "args": {
+            "blocks": "['timeline', 'callout', 'source']"
+          }
+        },
+        {
+          "tool": "show_blocks",
+          "args": {
+            "blocks": "[{'groups': [{'items': [{'icon': 'leaf', 'note': \"Opens 8:30 — be at the gate. Tsutenkyo bridge over the maple valley is the shot; go early and you'll have it nearly alone. ~1 hr.\", 'place': '15 min walk, or 1 stop on the JR Nara line', 'time': '08:30', 'title': 'Tofuku-ji'}, {'icon': 'walk', 'note': \"Climb only to the Yotsutsuji junction (30–40 min up) for the city view, then back down. Skip the summit — that's the relaxed version.\", 'place': '2 stops on JR Nara line from Tofuku-ji', 'time': '1…"
+          }
+        }
+      ],
+      "events": [],
+      "error": null,
+      "seconds": 18.8,
+      "tokens": {
+        "input": 67450,
+        "cached": 62976,
+        "output": 3229,
+        "calls": 4
+      },
+      "score": {
+        "fences": 1,
+        "other_fences": [],
+        "parsed": true,
+        "kinds": [
+          "timeline",
+          "callout",
+          "source"
+        ],
+        "dropped": [],
+        "missing": [],
+        "nice_used": [],
+        "verdict": "pass",
+        "reasons": []
+      }
+    },
+    {
+      "id": "sip",
+      "ask": "Compare SIPs of ₹5,000, ₹10,000 and ₹20,000 a month over 15 years at 12%.",
+      "about": "3 SIPs (calculator/table/chart)",
+      "expect": [
+        [
+          "calculator",
+          "table",
+          "chart"
+        ]
+      ],
+      "nice": [],
+      "reply": "The headline: doubling your SIP doesn't just double the corpus — it exactly doubles it, but the *gains* portion grows fastest, and that's where the 15 years and 12% do the real work. Drag the sliders to test other rates or horizons 🚀\n\n```odie-blocks\n[{\"inputs\": [{\"id\": \"r\", \"label\": \"Expected return\", \"max\": 18, \"min\": 6, \"step\": 0.5, \"unit\": \"%\", \"value\": 12}, {\"id\": \"n\", \"label\": \"Years\", \"max\": 30, \"min\": 5, \"step\": 1, \"unit\": \"years\", \"value\": 15}], \"outputs\": [{\"formula\": \"sip(5000, r, n)\", \"label\": \"₹5,000/mo corpus\", \"unit\": \"₹\"}, {\"formula\": \"sip(10000, r, n)\", \"label\": \"₹10,000/mo corpus\", \"unit\": \"₹\"}, {\"formula\": \"sip(20000, r, n)\", \"label\": \"₹20,000/mo corpus\", \"unit\": \"₹\"}, {\"formula\": \"10000 * n * 12\", \"label\": \"Invested at ₹10,000/mo\", \"unit\": \"₹\"}, {\"formula\": \"sip(10000, r, n) - 10000 * n * 12\", \"label\": \"Gains at ₹10,000/mo\", \"unit\": \"₹\"}, {\"formula\": \"pct(sip(10000, r, n) - 10000 * n * 12, sip(10000, r, n))\", \"label\": \"Gains as share of corpus\", \"unit\": \"%\"}], \"title\": \"SIP comparison — 15 years at 12%\", \"type\": \"calculator\"}]\n```\n\nTwo things worth noticing: the money you put in is only a fraction of the final pot, and the ₹20,000 SIP ends with ₹10,000/mo's corpus *plus* that same amount again in gains — which is why starting early beats topping up later. Want me to add a step-up (say +10% each year) to see what that does? 📈",
+      "tools": [
+        {
+          "tool": "block_guide",
+          "args": {
+            "blocks": "['calculator']"
+          }
+        },
+        {
+          "tool": "show_blocks",
+          "args": {
+            "blocks": "[{'inputs': [{'id': 'r', 'label': 'Expected return', 'max': 18, 'min': 6, 'step': 0.5, 'unit': '%', 'value': 12}, {'id': 'n', 'label': 'Years', 'max': 30, 'min': 5, 'step': 1, 'unit': 'years', 'value': 15}], 'outputs': [{'formula': 'sip(5000, r, n)', 'label': '₹5,000/mo corpus', 'unit': '₹'}, {'formula': 'sip(10000, r, n)', 'label': '₹10,000/mo corpus', 'unit': '₹'}, {'formula': 'sip(20000, r, n)', 'label': '₹20,000/mo corpus', 'unit': '₹'}, {'formula': '10000 * n * 12', 'label': 'Invested at ₹1…"
+          }
+        }
+      ],
+      "events": [],
+      "error": null,
+      "seconds": 5.9,
+      "tokens": {
+        "input": 46927,
+        "cached": 45312,
+        "output": 948,
+        "calls": 3
+      },
+      "score": {
+        "fences": 1,
+        "other_fences": [],
+        "parsed": true,
+        "kinds": [
+          "calculator"
+        ],
+        "dropped": [],
+        "missing": [],
+        "nice_used": [],
+        "verdict": "pass",
+        "reasons": []
+      }
+    },
+    {
+      "id": "monsoon-drive",
+      "ask": "Is it safe to drive from Bangalore to Ooty in the monsoon?",
+      "about": "monsoon drive (callout)",
+      "expect": [
+        [
+          "callout"
+        ]
+      ],
+      "nice": [],
+      "reply": "Yes — with the right route and daylight hours. One thing worth knowing first: **December isn't monsoon season in the Nilgiris.** The heavy-rain window is Jun–Aug and Oct–Nov, so you're actually in the safest stretch of the year.\n\n```odie-blocks\n[{\"text\": \"The Nilgiris' heavy-rain risk is Jun–Aug (southwest) and Oct–Nov (northeast). By 13 Dec the northeast monsoon is winding down — Ooty's December is mostly dry and cool (highs ~20–23°C, lows ~12–15°C, only about 1 rain day of the month). So the drive is normal-winter safe right now. If you mean a future monsoon trip, the risks below are the ones that bite.\", \"title\": \"Short answer: yes, if you take the Gudalur road — but mid-December isn't really monsoon\", \"tone\": \"warn\", \"type\": \"callout\"}, {\"columns\": [\"Route\", \"Distance / time\", \"Monsoon verdict\"], \"highlight\": {\"row\": 0}, \"rows\": [[\"Via Mysore → Gundlupet → Bandipur → Gudalur (NH 181)\", \"285 km, 6.5–7.5 h\", \":badge[Best]{good} Gentle 6–8% grade, wide curves. The one locals use in rain — and the only legal way down for tourist cars.\"], [\"Via Mysore → Bandipur → Masinagudi → Kalhatty\", \"265 km, 6–6.5 h\", \"36 hairpins at 1:8. Uphill only, 10am–4pm, max 200 cars/day; downhill banned for non-TN-43 cars. Not in rain.\"], [\"Via Kanakapura → Chamarajanagar\", \"280 km, 7–7.5 h\", \"Quiet and pretty, skips Mysore jams. Same Gudalur climb at the end.\"], [\"Via Salem → Coimbatore → Mettupalayam → Coonoor\", \"375 km, 8–9 h\", \"Open 24h, no forest gates — your escape hatch if Bandipur closes or the northern ghats are blocked. But Burliyar on this stretch is the landslide-prone bit.\"]], \"type\": \"table\"}]\n```\n\nTwo hard rules regardless of season: **Bandipur/Mudumalai gates shut 9 PM–6 AM** (no exceptions — aim to be at Gundlupet by 7:45 PM), and the **Tamil Nadu e-pass is mandatory** and free at epass.tnega.org. In genuine monsoon, the killers are fog dropping visibility to 10 feet and eucalyptus trees coming down — low beams, not high, and engine braking in 1st/2nd on every descent. Want me to check live road and landslide updates for your travel dates? 🚗☔",
+      "tools": [
+        {
+          "tool": "web_search",
+          "args": {
+            "query": "Bangalore to Ooty drive route conditions December rain Nilgiris ghat roads"
+          }
+        },
+        {
+          "tool": "web_search",
+          "args": {
+            "query": "Ooty weather forecast December 2026 rain"
+          }
+        },
+        {
+          "tool": "web_fetch",
+          "args": {
+            "url": "https://ootyweekend.com/travel/road-conditions/"
+          }
+        },
+        {
+          "tool": "web_fetch",
+          "args": {
+            "url": "https://ootyweekend.com/travel/bangalore-to-ooty-travel-guide/"
+          }
+        },
+        {
+          "tool": "block_guide",
+          "args": {
+            "blocks": "['callout', 'table']"
+          }
+        },
+        {
+          "tool": "show_blocks",
+          "args": {
+            "blocks": "[{'text': \"The Nilgiris' heavy-rain risk is Jun–Aug (southwest) and Oct–Nov (northeast). By 13 Dec the northeast monsoon is winding down — Ooty's December is mostly dry and cool (highs ~20–23°C, lows ~12–15°C, only about 1 rain day of the month). So the drive is normal-winter safe right now. If you mean a future monsoon trip, the risks below are the ones that bite.\", 'title': \"Short answer: yes, if you take the Gudalur road — but mid-December isn't really monsoon\", 'tone': 'warn', 'type': 'callo…"
+          }
+        }
+      ],
+      "events": [],
+      "error": null,
+      "seconds": 12.2,
+      "tokens": {
+        "input": 95170,
+        "cached": 87680,
+        "output": 1252,
+        "calls": 5
+      },
+      "score": {
+        "fences": 1,
+        "other_fences": [],
+        "parsed": true,
+        "kinds": [
+          "callout",
+          "table"
+        ],
+        "dropped": [],
+        "missing": [],
+        "nice_used": [],
+        "verdict": "pass",
+        "reasons": []
+      }
+    },
+    {
+      "id": "laptops",
+      "ask": "MacBook Air M5 or Dell XPS 13 for a student who codes? Compare them and tell me which to get.",
+      "about": "2 laptops (table + callout)",
+      "expect": [
+        [
+          "table"
+        ],
+        [
+          "callout"
+        ]
+      ],
+      "nice": [
+        "section"
+      ],
+      "reply": "**MacBook Air M5, 13-inch, 16GB/512GB — ₹1,49,900** is the pick for a student who codes. 💻 The Dell is genuinely nice (1kg, 120Hz touch screen, ~15h battery) but it's a 15W six-core chip with 16GB soldered as the ceiling, so it's a machine you outgrow — and the ₹79,990 version with 8GB is a trap for development work. The Air's M5 roughly doubles it on multi-core, runs fanless and silent, and gives you a proper Unix shell, Docker, Python/Node and Xcode with no VM gymnastics.\n\n```odie-blocks\n[{\"columns\": [\"\", \"MacBook Air 13 M5\", \"Dell XPS 13 (2026)\"], \"highlight\": {\"column\": 1}, \"rows\": [[\"Price (India)\", \"₹1,49,900 (16GB/512GB)\", \"₹79,990 (8GB) · ₹94,990 (16GB)\"], [\"Chip\", \"Apple M5, 10-core CPU + 8/10-core GPU\", \"Intel Core 5 320 (Wildcat Lake), 6 cores/6 threads, 15W\"], [\"Geekbench 6\", \"3,577 single / 15,465 multi\", \"2,581 single / 7,615 multi\"], [\"RAM\", \"16GB unified, 153GB/s (fixed)\", \"16GB LPDDR5x, single-channel, soldered (max)\"], [\"Screen\", \"13.6\\\" Liquid Retina, 60Hz\", \"13.4\\\" 2560×1600 touch, 120Hz, 500 nits\"], [\"Ports\", \"2× Thunderbolt 4, MagSafe, :icon[note] headphone jack\", \"2× USB-C only (no TB4 in India SKU), no headphone jack\"], [\"Battery (real)\", \"Full day, ~18h claim, fanless\", \"~14–15h mixed, fans, gets warm under load\"], [\"Weight\", \"1.24kg\", \"1kg\"], [\"Dev-friendly bits\", \"Unix, native Docker/Python/Node, Xcode, great trackpad\", \"Full Windows, replaceable SSD, cheaper, runs x86-only course tools\"], [\"Watch out\", \"Can't upgrade RAM later; pricier\", \"8GB base is a trap for coding; weak iGPU\"]], \"type\": \"table\"}, {\"text\": \"For coding, the M5 Air is roughly double the multi-core power, fanless and silent, and gives you a real Unix shell, Docker and Xcode out of the box. The Dell is lovely hardware for the money, but the Core 5 320 + soldered 16GB ceiling means you're paying ~₹95k for a laptop that'll feel slow by year three of IDEs, containers and VMs.\", \"title\": \"Get the MacBook Air M5 — unless your course needs Windows\", \"tone\": \"tip\", \"type\": \"callout\"}]\n```\n\nTwo things worth knowing before you buy: 🚩 some engineering/CS courses still require x86 Windows-only software (older CAD, some .NET or lab tooling) — worth checking the course's software list first; and if ₹1.5L is too steep, Apple's cheaper **MacBook Neo** (~₹63k in India) is worth a look as a stopgap, though it'll be much weaker for heavy IDE work.\n\nWant me to check current live prices on Flipkart/Dell for both, or start a tracker that pings you when the Air dips below a price you set? 📉",
+      "tools": [
+        {
+          "tool": "recall",
+          "args": {
+            "query": "laptop preferences, student, budget, Mac vs Windows"
+          }
+        },
+        {
+          "tool": "web_search",
+          "args": {
+            "query": "MacBook Air M5 review specs price India"
+          }
+        },
+        {
+          "tool": "web_search",
+          "args": {
+            "query": "Dell XPS 13 2026 review specs price India"
+          }
+        },
+        {
+          "tool": "web_fetch",
+          "args": {
+            "url": "https://www.pcmag.com/reviews/dell-xps-13-2026"
+          }
+        },
+        {
+          "tool": "web_fetch",
+          "args": {
+            "url": "https://gadgetveda.com/dell-xps-13-review/"
+          }
+        },
+        {
+          "tool": "web_fetch",
+          "args": {
+            "url": "https://www.digit.in/reviews/laptops/apple-macbook-air-m5-long-term-review-a-familiar-face-thats-still-hard-to-beat.html"
+          }
+        },
+        {
+          "tool": "block_guide",
+          "args": {
+            "blocks": "['table', 'callout']"
+          }
+        },
+        {
+          "tool": "show_blocks",
+          "args": {
+            "blocks": "[{'columns': ['', 'MacBook Air 13 M5', 'Dell XPS 13 (2026)'], 'highlight': {'column': 1}, 'rows': [['Price (India)', '₹1,49,900 (16GB/512GB)', '₹79,990 (8GB) · ₹94,990 (16GB)'], ['Chip', 'Apple M5, 10-core CPU + 8/10-core GPU', 'Intel Core 5 320 (Wildcat Lake), 6 cores/6 threads, 15W'], ['Geekbench 6', '3,577 single / 15,465 multi', '2,581 single / 7,615 multi'], ['RAM', '16GB unified, 153GB/s (fixed)', '16GB LPDDR5x, single-channel, soldered (max)'], ['Screen', '13.6\" Liquid Retina, 60Hz', '13.…"
+          }
+        }
+      ],
+      "events": [],
+      "error": null,
+      "seconds": 23.6,
+      "tokens": {
+        "input": 107205,
+        "cached": 95616,
+        "output": 2097,
+        "calls": 5
+      },
+      "score": {
+        "fences": 1,
+        "other_fences": [],
+        "parsed": true,
+        "kinds": [
+          "table",
+          "callout"
+        ],
+        "dropped": [],
+        "missing": [],
+        "nice_used": [],
+        "verdict": "pass",
+        "reasons": []
+      }
+    },
+    {
+      "id": "passport",
+      "ask": "What are the steps to renew an Indian passport?",
+      "about": "passport steps (checklist)",
+      "expect": [
+        [
+          "checklist"
+        ]
+      ],
+      "nice": [],
+      "reply": "In India \"renewal\" is officially a **re-issue** — same portal, same PSK visit, new booklet and number 🛂\n\n```odie-blocks\n[{\"items\": [{\"group\": \"Online\", \"text\": \"Register / log in on passportindia.gov.in (password resets every 3 months)\"}, {\"group\": \"Online\", \"text\": \"Services → \\\"Apply for Fresh Passport / Re-issue of Passport\\\"\"}, {\"group\": \"Online\", \"text\": \"Pick your RPO by current address — nearest PSKs follow from it\"}, {\"group\": \"Online\", \"text\": \"Fill the form: applicant, family, address, emergency contact, previous passport details → submit and note the ARN\"}, {\"group\": \"Online\", \"text\": \"Pay the fee and book a PSK/POPSK slot (Normal or Tatkaal quota) — details lock once submitted\"}, {\"group\": \"At the centre\", \"text\": \"Visit the PSK with originals + one set of self-attested photocopies: old passport, Aadhaar/PAN/voter ID, address proof, plus marriage cert or gazette if name/details changed\"}, {\"group\": \"At the centre\", \"text\": \"Biometrics, photo and document check at the counter\"}, {\"group\": \"After\", \"text\": \"Police verification (usually only if address or details changed) → passport printed and dispatched by post\"}], \"numbered\": true, \"title\": \"Indian passport reissue — 6 steps\", \"type\": \"checklist\"}, {\"text\": \"Normal: ₹1,500 for 36 pages, ₹2,000 for the 60-page jumbo. Tatkaal adds ₹2,000 (₹3,500 / ₹4,000). Normal reissue typically lands in 7–30 days; Tatkaal in a few working days. You can reschedule 3 times (Tatkaal only once), and the form lapses if you don't show up within 90 days.\", \"title\": \"Fees & timing\", \"tone\": \"tip\", \"type\": \"callout\"}, {\"text\": \"passportindia.gov.in · Process to apply for Fresh / Reissue Ordinary Passport\", \"type\": \"source\", \"url\": \"https://www.passportindia.gov.in/psp/Apply\"}]\n```\n\nWant me to pull the exact document checklist for your case (expired vs. address change vs. name change), or set a reminder for the PSK slot?",
+      "tools": [
+        {
+          "tool": "web_search",
+          "args": {
+            "query": "renew Indian passport Passport Seva steps documents 2026"
+          }
+        },
+        {
+          "tool": "web_search",
+          "args": {
+            "query": "Passport Seva reissue passport online application process fees tatkal"
+          }
+        },
+        {
+          "tool": "web_fetch",
+          "args": {
+            "url": "https://www.passportindia.gov.in/psp/Apply"
+          }
+        },
+        {
+          "tool": "web_fetch",
+          "args": {
+            "url": "https://www.atlys.com/blog/passport-reissue-india"
+          }
+        },
+        {
+          "tool": "block_guide",
+          "args": {
+            "blocks": "['checklist', 'callout', 'source']"
+          }
+        },
+        {
+          "tool": "show_blocks",
+          "args": {
+            "blocks": "[{'items': [{'group': 'Online', 'text': 'Register / log in on passportindia.gov.in (password resets every 3 months)'}, {'group': 'Online', 'text': 'Services → \"Apply for Fresh Passport / Re-issue of Passport\"'}, {'group': 'Online', 'text': 'Pick your RPO by current address — nearest PSKs follow from it'}, {'group': 'Online', 'text': 'Fill the form: applicant, family, address, emergency contact, previous passport details → submit and note the ARN'}, {'group': 'Online', 'text': 'Pay the fee and bo…"
+          }
+        }
+      ],
+      "events": [],
+      "error": null,
+      "seconds": 10.7,
+      "tokens": {
+        "input": 89050,
+        "cached": 83712,
+        "output": 1023,
+        "calls": 5
+      },
+      "score": {
+        "fences": 1,
+        "other_fences": [],
+        "parsed": true,
+        "kinds": [
+          "checklist",
+          "callout",
+          "source"
+        ],
+        "dropped": [],
+        "missing": [],
+        "nice_used": [],
+        "verdict": "pass",
+        "reasons": []
+      }
+    },
+    {
+      "id": "weekend-trip",
+      "ask": "Help me plan a weekend trip; ask me what you need to know first.",
+      "about": "weekend trip (form)",
+      "expect": [
+        [
+          "form"
+        ]
+      ],
+      "nice": [],
+      "reply": "Love it — a weekend away is the best kind of plan. 🎒 I've got nothing on file about your travel yet, so here's everything I need in one shot (guesses prefilled — just change what's wrong):\n\n```odie-blocks\n[{\"fields\": [{\"id\": \"dates\", \"kind\": \"select\", \"label\": \"Which weekend?\", \"options\": [\"Sat 19 – Sun 20 Dec\", \"Fri 18 – Sun 20 Dec\", \"Sat 26 – Sun 27 Dec\", \"Other (say below)\"], \"value\": \"Sat 19 – Sun 20 Dec\"}, {\"id\": \"from\", \"kind\": \"text\", \"label\": \"Starting from (city / area)\", \"value\": \"\"}, {\"id\": \"who\", \"kind\": \"select\", \"label\": \"Who's coming?\", \"options\": [\"Solo\", \"Two of us\", \"Family with kids\", \"Friends group (4+)\"], \"value\": \"Two of us\"}, {\"id\": \"vibe\", \"kind\": \"select\", \"label\": \"What kind of weekend?\", \"options\": [\"Hills and quiet\", \"Beach\", \"City break\", \"Heritage / culture\", \"Wildlife or trek\", \"Surprise me\"], \"value\": \"Hills and quiet\"}, {\"id\": \"reach\", \"kind\": \"select\", \"label\": \"How far will you travel?\", \"options\": [\"Under 2 hours\", \"Up to 4 hours\", \"5–8 hours\", \"Fly anywhere short-haul\"], \"value\": \"Up to 4 hours\"}, {\"id\": \"budget\", \"kind\": \"slider\", \"label\": \"Budget for the weekend (all in, per person)\", \"max\": 50, \"min\": 5, \"unit\": \"k\", \"value\": 15}, {\"id\": \"stay\", \"kind\": \"radio\", \"label\": \"Stay\", \"options\": [\"Budget / hostel\", \"Comfortable hotel\", \"Boutique or homestay\", \"Splurge one night\"], \"value\": \"Comfortable hotel\"}, {\"id\": \"must\", \"kind\": \"text\", \"label\": \"Anything that must be in it, or ruled out?\", \"value\": \"\"}], \"id\": \"trip\", \"title\": \"Weekend trip — the basics\", \"type\": \"form\"}]\n```\n\nThe big one is where you're starting from and how far you'll go — those two decide everything else. 🌍",
+      "tools": [
+        {
+          "tool": "recall",
+          "args": {
+            "query": "weekend trip preferences travel"
+          }
+        },
+        {
+          "tool": "recall",
+          "args": {
+            "query": "home city, where I live, travel companions"
+          }
+        },
+        {
+          "tool": "block_guide",
+          "args": {
+            "blocks": "['form']"
+          }
+        },
+        {
+          "tool": "show_blocks",
+          "args": {
+            "blocks": "[{'fields': [{'id': 'dates', 'kind': 'select', 'label': 'Which weekend?', 'options': ['Sat 19 – Sun 20 Dec', 'Fri 18 – Sun 20 Dec', 'Sat 26 – Sun 27 Dec', 'Other (say below)'], 'value': 'Sat 19 – Sun 20 Dec'}, {'id': 'from', 'kind': 'text', 'label': 'Starting from (city / area)', 'value': ''}, {'id': 'who', 'kind': 'select', 'label': \"Who's coming?\", 'options': ['Solo', 'Two of us', 'Family with kids', 'Friends group (4+)'], 'value': 'Two of us'}, {'id': 'vibe', 'kind': 'select', 'label': 'What …"
+          }
+        }
+      ],
+      "events": [],
+      "error": null,
+      "seconds": 6.7,
+      "tokens": {
+        "input": 61940,
+        "cached": 60160,
+        "output": 971,
+        "calls": 4
+      },
+      "score": {
+        "fences": 1,
+        "other_fences": [],
+        "parsed": true,
+        "kinds": [
+          "form"
+        ],
+        "dropped": [],
+        "missing": [],
+        "nice_used": [],
+        "verdict": "pass",
+        "reasons": []
+      }
+    },
+    {
+      "id": "story-video",
+      "ask": "I want a short story video for my niece: ask me the choices.",
+      "about": "story video (form)",
+      "expect": [
+        [
+          "form"
+        ]
+      ],
+      "nice": [],
+      "reply": "Lovely idea 🎬 Pick the bits below and I'll write and animate the whole thing — narration, pictures, the lot. Her name and anything she adores (a toy, an animal, a colour) makes the story feel like it's really hers ✨\n\n```odie-blocks\n[{\"fields\": [{\"id\": \"age\", \"kind\": \"select\", \"label\": \"How old is she?\", \"options\": [\"3\", \"4\", \"5\", \"6\", \"7\", \"8\", \"9\", \"10+\"], \"value\": \"5\"}, {\"id\": \"idea\", \"kind\": \"select\", \"label\": \"What kind of story?\", \"options\": [{\"label\": \"A lost star who needs help getting home\", \"note\": \"gentle, magical\", \"value\": \"A little girl and a lost star\"}, {\"label\": \"A brave bunny's first night alone\", \"note\": \"cosy, bedtime\", \"value\": \"A brave bunny's first night alone\"}, {\"label\": \"The dragon who couldn't roar\", \"note\": \"funny, silly\", \"value\": \"The dragon who couldn't roar\"}, {\"label\": \"A tiny elephant who wanted to fly\", \"note\": \"sweet, upbeat\", \"value\": \"A tiny elephant who wanted to fly\"}, {\"label\": \"Something from her own life (tell me below)\", \"value\": \"Something from her own life\"}], \"value\": \"A little girl and a lost star\"}, {\"id\": \"name\", \"kind\": \"text\", \"label\": \"Her name (and anything she loves: animals, colours, a toy)\", \"value\": \"\"}, {\"id\": \"minutes\", \"kind\": \"radio\", \"label\": \"How long?\", \"options\": [\"1 min\", \"2 min\", \"3 min\"], \"value\": \"2 min\"}, {\"id\": \"look\", \"kind\": \"select\", \"label\": \"Look\", \"options\": [\"Soft watercolour picture-book\", \"Bright cartoon\", \"Paper-cut collage\", \"Night-time glow\"], \"value\": \"Soft watercolour picture-book\"}, {\"id\": \"voice\", \"kind\": \"select\", \"label\": \"Narrator voice\", \"options\": [\"Warm woman\", \"Gentle man\", \"No narration, music and text only\"], \"value\": \"Warm woman\"}, {\"id\": \"screen\", \"kind\": \"radio\", \"label\": \"Where will she watch it?\", \"options\": [{\"label\": \"Phone, upright\", \"note\": \"vertical reel\", \"value\": \"Phone, upright\"}, {\"label\": \"TV or laptop\", \"note\": \"wide\", \"value\": \"TV or laptop\"}], \"value\": \"Phone, upright\"}, {\"id\": \"ending\", \"kind\": \"text\", \"label\": \"Anything it must end with? (her name in the last line, a birthday wish, a lesson…)\", \"value\": \"\"}], \"id\": \"storyvideo\", \"title\": \"Story video for your niece\", \"type\": \"form\"}]\n```",
+      "tools": [
+        {
+          "tool": "recall",
+          "args": {
+            "query": "niece age story video children"
+          }
+        },
+        {
+          "tool": "block_guide",
+          "args": {
+            "blocks": "['form']"
+          }
+        },
+        {
+          "tool": "show_blocks",
+          "args": {
+            "blocks": "[{'fields': [{'id': 'age', 'kind': 'select', 'label': 'How old is she?', 'options': ['3', '4', '5', '6', '7', '8', '9', '10+'], 'value': '5'}, {'id': 'idea', 'kind': 'select', 'label': 'What kind of story?', 'options': [{'label': 'A lost star who needs help getting home', 'note': 'gentle, magical', 'value': 'A little girl and a lost star'}, {'label': \"A brave bunny's first night alone\", 'note': 'cosy, bedtime', 'value': \"A brave bunny's first night alone\"}, {'label': \"The dragon who couldn't roa…"
+          }
+        }
+      ],
+      "events": [],
+      "error": null,
+      "seconds": 6.3,
+      "tokens": {
+        "input": 46628,
+        "cached": 45184,
+        "output": 920,
+        "calls": 3
+      },
+      "score": {
+        "fences": 1,
+        "other_fences": [],
+        "parsed": true,
+        "kinds": [
+          "form"
+        ],
+        "dropped": [],
+        "missing": [],
+        "nice_used": [],
+        "verdict": "pass",
+        "reasons": []
+      }
+    },
+    {
+      "id": "mussoorie",
+      "ask": "Draw a genui board for 3 day plan to Mussorie itenerary;\n\n- Include: an Up next strip with 7 sights;\n-A calendar block for Saturday with 8 short events;\n- tabs for Day 1, Day 2 and Day 3, showing timeline for each day sight seeing and weather and pictures in popover\n- A table of 4 hotels with 9 columns (name, area, price, rating, wifi, breakfast, pool, checkout, distance);\n- A line chart of daily cost in INR for the 3 days\n- A list 4 sections each for one hotel where each row has a url to its booking.com search page, and explands to sshow pictures of the hotels and rooms\n- Below that, 3 suggestion buttons such as 'Plan day 2'.\n\nKeep text short.",
+      "about": "Mussoorie board (upnext/calendar/tabs/table/chart/list/actions)",
+      "expect": [
+        [
+          "upnext"
+        ],
+        [
+          "calendar"
+        ],
+        [
+          "tabs"
+        ],
+        [
+          "table"
+        ],
+        [
+          "chart"
+        ],
+        [
+          "list"
+        ],
+        [
+          "actions"
+        ]
+      ],
+      "nice": [],
+      "reply": "Here's your Mussoorie board — 3 days, Sat 19 → Mon 21 Dec 🏔️\n\n```odie-blocks\n[{\"items\": [{\"date\": \"2026-12-19\", \"icon\": \"pin\", \"kind\": \"travel\", \"time\": \"11:30\", \"title\": \"Mall Road\"}, {\"date\": \"2026-12-19\", \"icon\": \"walk\", \"kind\": \"travel\", \"time\": \"15:00\", \"title\": \"Gun Hill ropeway\"}, {\"date\": \"2026-12-19\", \"icon\": \"sunset\", \"kind\": \"travel\", \"time\": \"17:15\", \"title\": \"Camel's Back Road\"}, {\"date\": \"2026-12-20\", \"icon\": \"leaf\", \"kind\": \"travel\", \"time\": \"08:30\", \"title\": \"Kempty Falls\"}, {\"date\": \"2026-12-20\", \"icon\": \"leaf\", \"kind\": \"travel\", \"time\": \"12:00\", \"title\": \"Company Garden\"}, {\"date\": \"2026-12-20\", \"icon\": \"photo\", \"kind\": \"travel\", \"time\": \"16:00\", \"title\": \"Lal Tibba, Landour\"}, {\"date\": \"2026-12-21\", \"icon\": \"walk\", \"kind\": \"travel\", \"time\": \"08:00\", \"title\": \"George Everest House\"}], \"title\": \"Mussoorie · 7 sights to tick off\", \"type\": \"upnext\"}, {\"date\": \"2026-12-19\", \"events\": [{\"place\": \"Mall Road\", \"start\": \"10:30\", \"title\": \"Check in · Vishnu Palace\"}, {\"place\": \"Mall Road\", \"start\": \"11:30\", \"title\": \"Mall Road stroll + shopping\"}, {\"place\": \"Mall Road\", \"start\": \"13:00\", \"title\": \"Lunch at Kalsang\"}, {\"place\": \"Gun Hill\", \"start\": \"15:00\", \"title\": \"Gun Hill ropeway\"}, {\"place\": \"Camel's Back Rd\", \"start\": \"17:15\", \"title\": \"Camel's Back Road sunset\"}, {\"place\": \"Landour\", \"start\": \"18:30\", \"title\": \"Chai at Chaar Dukan\"}, {\"place\": \"Kulri\", \"start\": \"19:45\", \"title\": \"Dinner · Little Llama\"}, {\"place\": \"Hotel\", \"start\": \"21:15\", \"title\": \"Bonfire at the hotel\"}], \"title\": \"Saturday 19 Dec · Day 1\", \"type\": \"calendar\", \"week\": [{\"count\": 8, \"date\": \"2026-12-19\"}, {\"count\": 5, \"date\": \"2026-12-20\"}, {\"count\": 4, \"date\": \"2026-12-21\"}]}, {\"tabs\": [{\"children\": [{\"condition\": \"Sunny\", \"high\": 16, \"low\": 4, \"place\": \"Mussoorie\", \"temp\": 16, \"type\": \"weather\"}, {\"groups\": [{\"items\": [{\"icon\": \"bed\", \"place\": \"Mall Road\", \"time\": \"10:30\", \"title\": \"Check in, drop bags\"}, {\"icon\": \"pin\", \"info\": [{\"images\": [{\"caption\": \"Mall Road, Mussoorie\", \"url\": \"https://static-blog.treebo.com/blog/wp-content/uploads/2017/06/The-Mall-Road.jpg\"}], \"type\": \"images\"}, {\"text\": \"2 km of shops, cafés and the best people-watching in town.\", \"type\": \"text\"}, {\"text\": \"Map\", \"type\": \"link\", \"url\": \"https://maps.google.com/?q=Mall+Road+Mussoorie\"}], \"place\": \"Mall Road\", \"time\": \"11:30\", \"title\": \"Mall Road walk\"}, {\"icon\": \"food\", \"place\": \"Mall Road\", \"time\": \"13:00\", \"title\": \"Lunch at Kalsang\"}, {\"icon\": \"walk\", \"info\": [{\"images\": [{\"caption\": \"View from Gun Hill\", \"url\": \"https://www.indiatravel.app/wp-content/uploads/2024/02/Gun-Hill-Point-in-Mussoorie-1024x585.jpg\"}], \"type\": \"images\"}, {\"text\": \"Ropeway up, walk down. 360° of the Doon valley.\", \"type\": \"text\"}], \"note\": \"Second highest point in Mussoorie.\", \"place\": \"Gun Hill\", \"time\": \"15:00\", \"title\": \"Gun Hill ropeway\"}, {\"icon\": \"sunset\", \"info\": [{\"images\": [{\"caption\": \"Camel's Back Road\", \"url\": \"https://assets.traveltriangle.com/blog/wp-content/uploads/2016/06/camel-back-road.jpg\"}], \"type\": \"images\"}, {\"condition\": \"Clear\", \"high\": 16, \"low\": 4, \"place\": \"Camel's Back Rd\", \"temp\": 11, \"type\": \"weather\"}], \"note\": \"3 km flat walk, best at sunset.\", \"place\": \"Camel's Back Rd\", \"time\": \"17:15\", \"title\": \"Camel's Back Road\"}, {\"icon\": \"food\", \"place\": \"Kulri\", \"time\": \"19:45\", \"title\": \"Dinner at Little Llama\"}, {\"icon\": \"flame\", \"time\": \"21:15\", \"title\": \"Bonfire at the hotel\"}], \"label\": \"Arrive & Mall Road\"}], \"type\": \"timeline\"}], \"label\": \"Day 1 · Sat 19\"}, {\"children\": [{\"condition\": \"Partly cloudy\", \"high\": 15, \"low\": 3, \"place\": \"Mussoorie\", \"temp\": 15, \"type\": \"weather\"}, {\"groups\": [{\"items\": [{\"icon\": \"leaf\", \"info\": [{\"images\": [{\"caption\": \"Kempty Falls\", \"url\": \"https://visitplacesindia.com/wp-content/uploads/2024/11/kempty-falls-mussoorie.jpg\"}], \"type\": \"images\"}, {\"text\": \"5-tier fall, 1,364 m. Changing rooms on site.\", \"type\": \"text\"}], \"note\": \"Go early — buses arrive by 10.\", \"place\": \"Kempty, 15 km\", \"time\": \"08:30\", \"title\": \"Kempty Falls\"}, {\"icon\": \"leaf\", \"place\": \"Barlowganj\", \"time\": \"12:00\", \"title\": \"Company Garden\"}, {\"icon\": \"food\", \"place\": \"Mall Road\", \"time\": \"13:30\", \"title\": \"Lunch\"}, {\"icon\": \"photo\", \"info\": [{\"images\": [{\"caption\": \"Lal Tibba viewpoint\", \"url\": \"https://www.himalayancrest.com/wp-content/uploads/2018/05/Lal-Tibba-Landour-Mussoorie-1.jpg\"}], \"type\": \"images\"}, {\"condition\": \"Clear\", \"high\": 15, \"low\": 3, \"place\": \"Lal Tibba\", \"temp\": 9, \"type\": \"weather\"}], \"note\": \"Highest point — Badrinath on a clear day.\", \"place\": \"Landour\", \"time\": \"16:00\", \"title\": \"Lal Tibba, Landour\"}, {\"icon\": \"food\", \"place\": \"Landour\", \"time\": \"18:00\", \"title\": \"Landour Bakehouse\"}], \"label\": \"Waterfalls & Landour\"}], \"type\": \"timeline\"}], \"label\": \"Day 2 · Sun 20\"}, {\"children\": [{\"condition\": \"Sunny\", \"high\": 17, \"low\": 5, \"place\": \"Mussoorie\", \"temp\": 17, \"type\": \"weather\"}, {\"groups\": [{\"items\": [{\"icon\": \"walk\", \"info\": [{\"images\": [{\"caption\": \"Sir George Everest House\", \"url\": \"https://curlytales.com/wp-content/uploads/2024/07/George-everest-house.jpg\"}], \"type\": \"images\"}, {\"text\": \"192-year-old estate of the Surveyor General of India.\", \"type\": \"text\"}], \"note\": \"6 km off-road track; go before the jeeps.\", \"place\": \"Hathi Paon\", \"time\": \"08:00\", \"title\": \"George Everest House\"}, {\"icon\": \"food\", \"place\": \"Landour\", \"time\": \"11:00\", \"title\": \"Chaar Dukan, Landour\"}, {\"icon\": \"ticket\", \"place\": \"Mall Road\", \"time\": \"13:00\", \"title\": \"Checkout + last shopping\"}, {\"icon\": \"pin\", \"time\": \"15:00\", \"title\": \"Drive back\"}], \"label\": \"Everest & drive back\"}], \"type\": \"timeline\"}], \"label\": \"Day 3 · Mon 21\"}], \"type\": \"tabs\"}, {\"caption\": \"Booking.com, mid-Dec 2026, 2 adults, 3 nights. — = not shown in the listing I read.\", \"columns\": [\"Hotel\", \"Area\", \"₹/night\", \"Rating\", \"WiFi\", \"Breakfast\", \"Pool\", \"Checkout\", \"Distance\"], \"highlight\": {\"row\": 1}, \"rows\": [[\"Welcomhotel The Savoy (ITC)\", \"Mall Road\", \"₹29,600\", \"9.1\", \"—\", \"—\", \"—\", \"—\", \"—\"], [\"Hotel Vishnu Palace\", \"Near Mall Road\", \"₹10,370\", \"8.5\", \"—\", \"Included\", \"—\", \"—\", \"0.9 km\"], [\"Hazy Hill\", \"Outskirts\", \"₹2,800\", \"9.5\", \"—\", \"—\", \"—\", \"—\", \"8.1 km\"], [\"Jaypee Residency Manor\", \"—\", \"₹35,000\", \"8.4\", \"—\", \"—\", \"—\", \"—\", \"—\"]], \"type\": \"table\"}, {\"kind\": \"line\", \"series\": [{\"data\": [6800, 7400, 5600], \"name\": \"Spend\"}], \"title\": \"Daily cost · 2 people (ex-hotel)\", \"type\": \"chart\", \"unit\": \"₹\", \"x\": [\"Sat 19\", \"Sun 20\", \"Mon 21\"]}, {\"items\": [{\"info\": [{\"images\": [{\"caption\": \"Mountain-view room (representative)\", \"url\": \"https://www.justahotels.com/wp-content/uploads/2024/03/Room-With-Mountain-View-in-Mussoorie-_-Junior-Suite-_-juSTa-Hollow-Oak-1024x464.jpg\"}, {\"caption\": \"Mussoorie hills\", \"url\": \"https://images.pexels.com/photos/41294502/pexels-photo-41294502.jpeg?auto=compress&cs=tinysrgb&w=2000\"}], \"type\": \"images\"}, {\"text\": \"Booking.com search\", \"type\": \"link\", \"url\": \"https://www.booking.com/searchresults.html?ss=Welcomhotel+by+ITC+Hotels+The+Savoy+Mussoorie\"}], \"subtitle\": \"Mall Road · 9.1 ★ · heritage ITC\", \"title\": \"Welcomhotel The Savoy\", \"url\": \"https://www.booking.com/searchresults.html?ss=Welcomhotel+by+ITC+Hotels+The+Savoy+Mussoorie\", \"value\": \"₹29,600\"}, {\"info\": [{\"images\": [{\"caption\": \"Room with valley view (representative)\", \"url\": \"https://countryinn.in/wp-content/uploads/2025/05/mountain-view-rooms-1-1.jpg\"}, {\"caption\": \"Mussoorie, Uttarakhand\", \"url\": \"https://images.pexels.com/photos/40329184/pexels-photo-40329184.jpeg?auto=compress&cs=tinysrgb&w=2000\"}], \"type\": \"images\"}, {\"text\": \"Location scored 9.3. Best value near Mall Road.\", \"type\": \"text\"}, {\"text\": \"Booking.com search\", \"type\": \"link\", \"url\": \"https://www.booking.com/searchresults.html?ss=Hotel+Vishnu+Palace+Mussoorie\"}], \"subtitle\": \"Near Mall Road · 8.5 ★ · 0.9 km · breakfast included\", \"title\": \"Hotel Vishnu Palace\", \"url\": \"https://www.booking.com/searchresults.html?ss=Hotel+Vishnu+Palace+Mussoorie\", \"value\": \"₹10,370\"}, {\"info\": [{\"images\": [{\"caption\": \"Cozy room, mountain window (representative)\", \"url\": \"https://images.unsplash.com/photo-1779547011126-c646b7de93b5?w=2000&q=80&fm=jpg&fit=max\"}, {\"caption\": \"Mussoorie hills and valleys\", \"url\": \"https://images.pexels.com/photos/41294498/pexels-photo-41294498.jpeg?auto=compress&cs=tinysrgb&w=2000\"}], \"type\": \"images\"}, {\"text\": \"Cheapest with a 9+ score — but you'll need a car.\", \"type\": \"text\"}, {\"text\": \"Booking.com search\", \"type\": \"link\", \"url\": \"https://www.booking.com/searchresults.html?ss=Hazy+hill+Mussoorie\"}], \"subtitle\": \"Outskirts · 9.5 ★ · 8.1 km from Gun Hill\", \"title\": \"Hazy Hill\", \"url\": \"https://www.booking.com/searchresults.html?ss=Hazy+hill+Mussoorie\", \"value\": \"₹2,800\"}, {\"info\": [{\"images\": [{\"caption\": \"Mussoorie hotel room\", \"url\": \"https://cf.bstatic.com/xdata/images/hotel/max1024x768/356379945.jpg?k=106c8c5d6f5471c5796c039612ee854ca466ad60136e30e20d4743beb6b91af0&o=&hp=1\"}], \"type\": \"images\"}, {\"text\": \"Booking.com search\", \"type\": \"link\", \"url\": \"https://www.booking.com/searchresults.html?ss=Jaypee+Residency+Manor+Mussoorie\"}], \"subtitle\": \"Resort · 8.4 ★ · 202 reviews\", \"title\": \"Jaypee Residency Manor\", \"url\": \"https://www.booking.com/searchresults.html?ss=Jaypee+Residency+Manor+Mussoorie\", \"value\": \"₹35,000\"}], \"title\": \"Hotels — tap a row for rooms & booking\", \"type\": \"list\"}, {\"items\": [{\"label\": \"Plan day 2\", \"run\": \"Plan day 2 of the Mussoorie trip in detail\"}, {\"label\": \"Compare hotels\", \"run\": \"Compare these 4 Mussoorie hotels on facilities and total cost for 3 nights\"}, {\"label\": \"Add to calendar\", \"run\": \"Add the 3-day Mussoorie plan to my calendar\"}], \"type\": \"actions\"}]\n```\n\nTwo honest flags: hotel prices/ratings are real Booking.com numbers for mid-December, but WiFi/breakfast/pool/checkout came back blank on the listings I read (the dashes) — tap a hotel row to check. And the hotel photos are representative mountain-view rooms, not those exact properties.\n\nWant me to turn this into a day-by-day PDF you can share, or track the hotel prices?",
+      "tools": [
+        {
+          "tool": "block_guide",
+          "args": {
+            "blocks": "['upnext', 'calendar', 'tabs', 'timeline', 'weather', 'table', 'chart', 'list', 'info', 'actions']"
+          }
+        },
+        {
+          "tool": "web_search",
+          "args": {
+            "query": "Mussoorie hotels booking.com price per night December 2026"
+          }
+        },
+        {
+          "tool": "browser_open",
+          "args": {
+            "url": "https://www.booking.com/searchresults.html?ss=Mussoorie&checkin=2026-12-15&checkout=2026-12-18&group_adults=2&no_rooms=1&selected_currency=INR"
+          }
+        },
+        {
+          "tool": "web_search",
+          "args": {
+            "query": "Mussoorie weather forecast 14 15 16 December 2026 temperature"
+          }
+        },
+        {
+          "tool": "browser_scroll",
+          "args": {
+            "down": true
+          }
+        },
+        {
+          "tool": "web_fetch",
+          "args": {
+            "url": "https://www.booking.com/city/in/mussoorie.html"
+          }
+        },
+        {
+          "tool": "find_images",
+          "args": {
+            "query": "Kempty Falls Mussoorie",
+            "count": 3
+          }
+        },
+        {
+          "tool": "find_images",
+          "args": {
+            "query": "Gun Hill Mussoorie viewpoint",
+            "count": 3
+          }
+        },
+        {
+          "tool": "find_images",
+          "args": {
+            "query": "Mall Road Mussoorie",
+            "count": 3
+          }
+        },
+        {
+          "tool": "find_images",
+          "args": {
+            "query": "Lal Tibba Mussoorie",
+            "count": 3
+          }
+        },
+        {
+          "tool": "find_images",
+          "args": {
+            "query": "George Everest House Mussoorie",
+            "count": 3
+          }
+        },
+        {
+          "tool": "find_images",
+          "args": {
+            "query": "Camel's Back Road Mussoorie",
+            "count": 3
+          }
+        },
+        {
+          "tool": "find_images",
+          "args": {
+            "query": "Mussoorie hotel room mountain view interior",
+            "count": 6
+          }
+        },
+        {
+          "tool": "show_blocks",
+          "args": {
+            "blocks": "[{'items': [{'date': '2026-12-19', 'icon': 'pin', 'kind': 'travel', 'time': '11:30', 'title': 'Mall Road'}, {'date': '2026-12-19', 'icon': 'walk', 'kind': 'travel', 'time': '15:00', 'title': 'Gun Hill ropeway'}, {'date': '2026-12-19', 'icon': 'sunset', 'kind': 'travel', 'time': '17:15', 'title': \"Camel's Back Road\"}, {'date': '2026-12-20', 'icon': 'leaf', 'kind': 'travel', 'time': '08:30', 'title': 'Kempty Falls'}, {'date': '2026-12-20', 'icon': 'leaf', 'kind': 'travel', 'time': '12:00', 'title'…"
+          }
+        }
+      ],
+      "events": [],
+      "error": null,
+      "seconds": 57.1,
+      "tokens": {
+        "input": 156276,
+        "cached": 130688,
+        "output": 9445,
+        "calls": 6
+      },
+      "score": {
+        "fences": 1,
+        "other_fences": [],
+        "parsed": true,
+        "kinds": [
+          "upnext",
+          "calendar",
+          "tabs",
+          "weather",
+          "timeline",
+          "weather",
+          "timeline",
+          "weather",
+          "timeline",
+          "table",
+          "chart",
+          "list",
+          "actions"
+        ],
+        "dropped": [],
+        "missing": [],
+        "nice_used": [],
+        "verdict": "pass",
+        "reasons": []
+      }
+    },
+    {
+      "id": "capital",
+      "ask": "What's the capital of Australia?",
+      "about": "plain: capital",
+      "expect": [],
+      "nice": [],
+      "reply": "Canberra 🇦🇺 — not Sydney, which is the trap everyone falls into! It's been the capital since 1913, purpose-built as a compromise between Sydney and Melbourne.",
+      "tools": [],
+      "events": [],
+      "error": null,
+      "seconds": 1.3,
+      "tokens": {
+        "input": 14902,
+        "cached": 14848,
+        "output": 61,
+        "calls": 1
+      },
+      "score": {
+        "fences": 0,
+        "other_fences": [],
+        "parsed": true,
+        "kinds": [],
+        "dropped": [],
+        "missing": [],
+        "nice_used": [],
+        "verdict": "pass",
+        "reasons": []
+      }
+    },
+    {
+      "id": "thanks",
+      "ask": "Thanks, that's all for now!",
+      "about": "plain: thanks",
+      "expect": [],
+      "nice": [],
+      "reply": "All wrapped up for now — I'm here whenever you need me. 👍",
+      "tools": [],
+      "events": [],
+      "error": null,
+      "seconds": 0.9,
+      "tokens": {
+        "input": 14903,
+        "cached": 14848,
+        "output": 17,
+        "calls": 1
+      },
+      "score": {
+        "fences": 0,
+        "other_fences": [],
+        "parsed": true,
+        "kinds": [],
+        "dropped": [],
+        "missing": [],
+        "nice_used": [],
+        "verdict": "pass",
+        "reasons": []
+      }
+    },
+    {
+      "id": "recursion",
+      "ask": "Explain recursion in two lines.",
+      "about": "plain: recursion",
+      "expect": [],
+      "nice": [],
+      "reply": "Recursion is when a function solves a problem by calling itself on a smaller version of the same problem. It needs a base case to stop, or it loops forever 🔁",
+      "tools": [],
+      "events": [],
+      "error": null,
+      "seconds": 0.9,
+      "tokens": {
+        "input": 14901,
+        "cached": 14848,
+        "output": 44,
+        "calls": 1
+      },
+      "score": {
+        "fences": 0,
+        "other_fences": [],
+        "parsed": true,
+        "kinds": [],
+        "dropped": [],
+        "missing": [],
+        "nice_used": [],
+        "verdict": "pass",
+        "reasons": []
+      }
+    }
+  ],
+  "summary": {
+    "pass": 15,
+    "partial": 0,
+    "fail": 0,
+    "total": 15,
+    "dropped": 0
+  }
+}

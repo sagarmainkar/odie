@@ -194,7 +194,7 @@
     {
       "kind": "suggestions",
       "for": "Proposed changes to accept or skip, each with a reason.",
-      "use_when": "You propose, the reader decides: a short list of changes, each accepted or skipped in one tap. Follow-up questions: actions.",
+      "use_when": "You propose, the reader decides: a short list of changes, each accepted or skipped in one tap. Follow-up questions and next-step (\"suggestion\") buttons: actions.",
       "fields": "title (optional). items 1-20: [{text, reason, accept: message sent on tap, skip: message sent on tap}].",
       "example": {"type": "suggestions", "title": "Suggested", "items": [{"text": "Move the deadline to Friday", "reason": "two plans slipped", "accept": "Move the deadline to Friday", "skip": "Keep the deadline"}]}
     },

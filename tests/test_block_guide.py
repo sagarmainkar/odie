@@ -14,6 +14,13 @@ from odie.blocks import catalog_text, kinds, menu, spec, visuals_prompt
 NOW = datetime(2026, 12, 8, 8, 0, tzinfo=ZoneInfo("Asia/Kolkata"))
 
 
+@pytest.fixture(autouse=True)
+def fence_drawing(monkeypatch):
+    """These tests are about the guide; the model writes the fence itself here (ODIE_DRAW=fence), as before show_blocks.
+    tests/test_show_blocks.py has the same guide with show_blocks."""
+    monkeypatch.setattr(blocks, "DRAW", "fence")
+
+
 @pytest.fixture
 def full_guide(monkeypatch):
     monkeypatch.setattr(blocks, "GUIDE", "full")

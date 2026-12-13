@@ -44,7 +44,7 @@ async def test_an_announced_plan_without_the_plan_gets_one_nudge(isolated_settin
             yield _ev("Here it is.\n```odie-blocks\n[{\"type\": \"timeline\"}]\n```")
     r.runner.run_async = fake_run
     events = [e async for e in r.chat("Make an itinerary for Coorg", session_id="t-1")]
-    assert len(sent) == 2 and sent[1].startswith(CHECK_PREFIX) and "odie-blocks" in sent[1]
+    assert len(sent) == 2 and sent[1].startswith(CHECK_PREFIX) and "show_blocks" in sent[1]  # the default way to draw (odie.blocks.DRAW)
     assert words[0] == "Make an itinerary for Coorg"  # tools see the user's own words, not the appended context
     assert "odie-blocks" in events[-1]["text"]
     from odie.agent import turn
