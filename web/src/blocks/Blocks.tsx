@@ -5,7 +5,10 @@ import { Badge, Bar, Button, Callout, Divider, Heading, LinkLine, Picture, Text 
 import { Calculator } from "./Calculator";
 import { ChatActions } from "./ChatActions";
 import { Checklist } from "./Checklist";
-import { Grid, Row, Section } from "./Containers";
+import { Columns, Grid, Row, Section, Tabs } from "./Containers";
+import { DetailPhotos } from "./Details";
+import { useDetails } from "./useDetails";
+import { DrawBlocks } from "./detailsContext";
 import { fenceAsText } from "./fenceText";
 import { Flip } from "./Flip";
 import { Form } from "./Form";
@@ -35,10 +38,23 @@ function Source({ text, url }: { text: string; url?: string }) {
   return <div className="text-caption text-dim my-1.5"><a href={url} target="_blank" rel="noreferrer" className="underline underline-offset-2">{text}</a></div>;
 }
 
+/** A chart, with its ⓘ in the top-right corner when it carries details. */
+function ChartWithDetails({ block }: { block: Extract<Block, { type: "chart" }> }) {
+  const title = block.spec.title ?? "Chart";
+  const details = useDetails({ info: block.info, infoTitle: block.infoTitle, title });
+  if (!details.has) return <ChartBlock spec={block.spec} />;
+  return (
+    <div className="relative chart-with-details">
+      <ChartBlock spec={block.spec} />
+      <div className="absolute top-2 right-2">{details.mark}</div>
+    </div>
+  );
+}
+
 // Each kind and how it is drawn. Containers draw their children with drawAll, which comes back through this map.
 type Drawers = { [K in Block["type"]]: (block: Extract<Block, { type: K }>) => ReactNode };
 const DRAW: Drawers = {
-  chart: (b) => <ChartBlock spec={b.spec} />,
+  chart: (b) => <ChartWithDetails block={b} />,
   kpis: (b) => <Kpis items={b.items} />,
   actions: (b) => <Actions items={b.items} />,
   source: (b) => <Source text={b.text} url={b.url} />,
@@ -66,6 +82,9 @@ const DRAW: Drawers = {
   row: (b) => <Row kinds={b.children.map((c) => c.type)}>{drawAll(b.children)}</Row>,
   section: (b) => <Section title={b.title} collapsed={b.collapsed}>{drawAll(b.children)}</Section>,
   grid: (b) => <Grid>{drawAll(b.children)}</Grid>,
+  columns: (b) => <Columns>{drawAll(b.children)}</Columns>,
+  tabs: (b) => <Tabs labels={b.tabs.map((t) => t.label)} panel={(i) => drawAll(b.tabs[i].children)} />,
+  images: (b) => <DetailPhotos images={b.images} />,
 };
 
 function BlockView({ block }: { block: Block }) {
@@ -81,7 +100,13 @@ function drawAll(blocks: Block[]): ReactNode[] {
  *  a small note says so, and `source` (the fence's text) can be read as plain lines instead. */
 export function Blocks({ blocks, source }: { blocks: Block[]; source?: string }) {
   if (!blocks.length) return <CouldNotDraw source={source} />;
-  return <ValuesOfFence blocks={blocks}><div className="blocks">{drawAll(blocks)}</div></ValuesOfFence>;
+  return (
+    <ValuesOfFence blocks={blocks}>
+      <DrawBlocks.Provider value={drawAll}>
+        <div className="blocks">{drawAll(blocks)}</div>
+      </DrawBlocks.Provider>
+    </ValuesOfFence>
+  );
 }
 
 /** The fence's shared values: each calculator input starts at the model's value; a slider the user moved keeps its

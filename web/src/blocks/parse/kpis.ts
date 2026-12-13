@@ -1,10 +1,12 @@
 import { keepFirst, num, str, type Trail } from "./fields";
+import type { ReadChild } from "./containers";
+import { readItemInfo, type ItemInfo } from "./info";
 
 export type KpiItem = {
   label: string; value: number | string | null; unit?: string; change?: number | null; change_unit?: "%" | "pt";
   /** A small line under the number (Kpis.tsx), oldest first. */
   trend?: number[];
-};
+} & ItemInfo;
 
 // A trend needs 2 points to be a line, and more than 60 would not show in a card's width.
 const TREND_FEWEST = 2;
@@ -43,9 +45,10 @@ function readTrend(v: unknown): number[] | undefined {
 /**
  * kpis: up to 4 headline numbers in cards. Items without a text label are dropped.
  *   {type: "kpis", items: [{label: "Steps", value: 8200}, {value: 3}]} → {type: "kpis", items: [{label: "Steps", value: 8200, …}]}
+ * A card may carry details (info: up to 6 small blocks shown on tap, parse/info.ts).
  * Dropped: no items list, or no item with a label.
  */
-export function readKpis(raw: any, here: Trail): KpisBlock | null {
+export function readKpis(raw: any, here: Trail, readChild: ReadChild): KpisBlock | null {
   if (!Array.isArray(raw.items)) return here.drop("kpis needs items");
   const items: KpiItem[] = [];
   raw.items.forEach((item: any, i: number) => {
@@ -53,7 +56,7 @@ export function readKpis(raw: any, here: Trail): KpisBlock | null {
       here.at("items").at(i).drop("item has no label");
       return;
     }
-    items.push(readKpi(item));
+    items.push({ ...readKpi(item), ...readItemInfo(item, here.at("items").at(i), readChild) });
   });
   if (!items.length) return here.drop("kpis has no item with a label");
   return { type: "kpis", items: keepFirst(items, 4, here, "items") };

@@ -1,7 +1,9 @@
 import { clean, firstList, firstText, icon, keepFirst, str, type Trail } from "./fields";
 import type { IconName } from "../../components/Icon";
+import type { ReadChild } from "./containers";
+import { capDetails, readItemInfo, type ItemInfo } from "./info";
 
-export type Stop = { time?: string; title: string; place?: string; note?: string; icon?: IconName };
+export type Stop = { time?: string; title: string; place?: string; note?: string; icon?: IconName } & ItemInfo;
 export type TimelineBlock = { type: "timeline"; title?: string; groups: { label: string; items: Stop[] }[] };
 
 const TIME_MAX = 12;  // characters the time column has room for ("09:00", "Sat 10:30")
@@ -14,9 +16,11 @@ const TIME_MAX = 12;  // characters the time column has room for ("09:00", "Sat 
  *   → {type: "timeline", groups: [{label: "Day 1", items: [{time: "09:00", title: "Fushimi Inari"}]}]}
  *   {type: "timeline", title: "Day 1", events: [{time: "09:00", title: "Check in", text: "Let parents settle"}]}
  *   → {type: "timeline", title: "Day 1", groups: [{label: "", items: [{time: "09:00", title: "Check in", note: "Let parents settle"}]}]}
+ * A stop may carry details (info: up to 6 small blocks shown on tap, parse/info.ts); at most 12 stops in the timeline
+ * keep theirs.
  * Dropped: no groups and no flat list, or no group with a stop.
  */
-export function readTimeline(raw: any, here: Trail): TimelineBlock | null {
+export function readTimeline(raw: any, here: Trail, readChild: ReadChild): TimelineBlock | null {
   const found = groupsOf(raw, here);
   if (!found) return here.drop("timeline needs groups");
   const groups: { label: string; items: Stop[] }[] = [];
@@ -28,12 +32,13 @@ export function readTimeline(raw: any, here: Trail): TimelineBlock | null {
     }
     const stops: Stop[] = [];
     list.forEach((it: any, i: number) => {
+      const stopAt = at.at("items").at(i);
       const stop = readStop(it);
       if (!stop) {
-        at.at("items").at(i).drop("stop has no title");
+        stopAt.drop("stop has no title");
         return;
       }
-      stops.push(stop);
+      stops.push({ ...stop, ...readItemInfo(it, stopAt, readChild) });
     });
     if (!stops.length) {
       at.drop("group has no stop with a title");
@@ -42,7 +47,20 @@ export function readTimeline(raw: any, here: Trail): TimelineBlock | null {
     groups.push({ label: str(g.label, 50) ?? "", items: keepFirst(stops, 12, at, "stops") });
   });
   if (!groups.length) return here.drop("timeline has no group with a stop");
-  return clean({ type: "timeline" as const, title: str(raw.title, 60), groups: keepFirst(groups, 14, here, "groups") });
+  const kept = keepFirst(groups, 14, here, "groups");
+  const capped = capTimelineDetails(kept, here);
+  return clean({ type: "timeline" as const, title: str(raw.title, 60), groups: capped });
+}
+
+/** The groups with details kept on the first 12 stops of the whole timeline (capDetails across every group). */
+function capTimelineDetails(groups: { label: string; items: Stop[] }[], here: Trail): { label: string; items: Stop[] }[] {
+  const all = capDetails(groups.flatMap((g) => g.items), here);
+  let next = 0;
+  return groups.map((g) => {
+    const items = all.slice(next, next + g.items.length);
+    next += g.items.length;
+    return { ...g, items };
+  });
 }
 
 /**

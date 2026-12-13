@@ -14,7 +14,7 @@ describe("parseChart", () => {
     expect(parseChart('{"x":["a"],"series":[{"data":["oops"]}]}')).toBeNull();
   });
   it("defaults unknown types to line and keeps at most three series", () => {
-    const s = parseChart('{"type":"scatter","x":["a","b"],"series":[{"data":[1,2]},{"data":[1,2]},{"data":[1,2]},{"data":[1,2]}]}')!;
+    const s = parseChart('{"type":"sankey","x":["a","b"],"series":[{"data":[1,2]},{"data":[1,2]},{"data":[1,2]},{"data":[1,2]}]}')!;
     expect(s.type).toBe("line"); expect(s.series.length).toBe(3);
   });
 });

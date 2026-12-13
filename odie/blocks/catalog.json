@@ -1,6 +1,6 @@
 {
   "about": "Blocks the Odie app draws: a JSON list in a ```odie-blocks fence, drawn in order (photos use their own ```odie-images fence). Unknown kinds and broken items are skipped, never shown as code. Only https image URLs a tool returned.",
-  "containers": "row, section and grid hold blocks in `children`, one level deep: a section may hold a row or grid, nothing deeper (deeper ones are drawn flat).",
+  "containers": "row, section, grid and columns hold blocks in `children`, one level deep: a section may hold a row or grid, nothing deeper (deeper ones are drawn flat). tabs go at the top level only; a tab's children may be any blocks but tabs.",
   "atoms": "Small pieces for inside containers (or on their own) when no block above fits.",
   "inline": "In any block text and in normal reply text: :badge[Best value] draws a pill (:badge[Sold out]{warn}, :badge[Open]{good}; braces hold only good or warn); :icon[plane] draws an icon (names below). Emoji are fine.",
   "shared_values": "A calculator's input ids work in any text of the same fence: {n} or {round(emi(p, r, n) * n * 12)} shows the live value as sliders move.",
@@ -8,12 +8,23 @@
                                                        {"id": "y", "label": "Years", "min": 1, "max": 30, "step": 1, "value": 10, "unit": "years"}],
                       "outputs": [{"label": "Worth at 12%", "formula": "sip(m, 12, y)", "unit": "₹"}]},
                      {"type": "callout", "tone": "tip", "text": "You put in ₹{m * y * 12}; the rest, ₹{round(sip(m, 12, y) - m * y * 12)}, is growth."}],
+  "info": {
+    "for": "Details behind a small ⓘ: on a timeline stop, a list row, a table row, a tile, a kpi card, or a chart (on the chart itself); shown on tap.",
+    "use_when": "A fact or two, photos or a link people would tap for, without crowding the item. Only where a tap helps, never on every row.",
+    "fields": "info: 1-6 blocks: images {images: [{url: https a tool returned, caption}]}, image, text, heading, table (columns [\"\", \"\"]: label and value lines), list, kpis, stat, chart, callout, badge, link, button, actions, source, divider, row or section; no info inside info. info_title (optional, max 60) names the panel; it shows the item's title otherwise, so no heading repeating it. At most 12 items with info in a block. A table row with info is an object: {cells: [...], info: [...]}.",
+    "example": {"type": "timeline", "groups": [{"label": "Day 1", "items": [
+      {"time": "07:00", "title": "Fushimi Inari", "icon": "walk", "info": [
+        {"type": "images", "images": [{"url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/16/KyotoFushimiInariLarge.jpg/960px-KyotoFushimiInariLarge.jpg", "caption": "The gates at dawn"}]},
+        {"type": "table", "columns": ["", ""], "rows": [["Entry", "Free"], ["Open", "24 hours"]]},
+        {"type": "link", "text": "Directions", "url": "https://maps.google.com/?q=Fushimi+Inari+Taisha"}]},
+      {"time": "12:30", "title": "Lunch at Nishiki Market", "icon": "food"}]}]}
+  },
   "blocks": [
     {
       "kind": "chart",
       "for": "A trend, a comparison, or parts of a whole.",
-      "use_when": "line: trends. bar: periods or items. pie, donut: parts of a whole (budget split, portfolio mix). stacked: a total and its parts over time. area: growth that builds up (a SIP). combo: two related measures (revenue and margin %).",
-      "fields": "kind: line | bar | pie | donut | stacked | hbar | area | combo. title. x: labels. series: [{name, data: numbers (null for a gap)}], 1-3 series (stacked, area: up to 6; pie, donut: 1). combo: bars for the first series, lines for the rest; a line in another unit adds its own unit: \"%\". unit: \"%\", \"₹\", \"₹Cr\", \"$M\", \"pts\" or a short word. source: optional site name. tone: \"change\": one line green above its start, orange below. figure: false: no big number.",
+      "use_when": "line: trends. bar: periods or items. pie, donut: parts of a whole (budget split, portfolio mix). stacked: a total and its parts over time. area: growth that builds up (a SIP). combo: two related measures (revenue and margin %). scatter, bubble: two measures per item. waterfall: steps to a total. histogram: a spread of values. range: low to high per item. gauge, bullet: a value against a goal. funnel: stages that narrow. pareto: the few causes that matter most. radar: items scored on 3-8 axes. control: readings against their normal band. box: spreads compared. treemap: parts of a whole by size, coloured by move.",
+      "fields": "kind: line | bar | pie | donut | stacked | hbar | area | combo. title. x: labels. series: [{name, data: numbers (null for a gap)}], 1-3 series (stacked, area: up to 6; pie, donut: 1). combo: bars for the first series, lines for the rest; a line in another unit adds its own unit: \"%\". unit: \"%\", \"₹\", \"₹Cr\", \"$M\", \"pts\" or a short word. source: optional site name. tone: \"change\": one line green above its start, orange below. figure: false: no big number. info: details on tap (see info). More kinds, each with fields of its own: scatter, waterfall, histogram, range, gauge, bullet, funnel, pareto, radar, control, bubble, box, treemap.",
       "example": {"type": "chart", "kind": "bar", "title": "Revenue vs net profit", "x": ["Sep 2025", "Dec 2025", "Mar 2026", "Jun 2026"], "unit": "₹Cr",
                   "series": [{"name": "Revenue", "data": [65799, 67087, 70698, 72275]}, {"name": "Net profit", "data": [12131, 10720, 13784, 13420]}]},
       "more_examples": [
@@ -205,6 +216,24 @@
       "fields": "children: 2-6 small blocks.",
       "example": {"type": "grid", "children": [{"type": "bar", "label": "Food", "value": 7200, "max": 8000, "unit": "₹"}, {"type": "bar", "label": "Travel", "value": 2100, "max": 4000, "unit": "₹"}]}
     },
+    {
+      "kind": "columns",
+      "group": "container",
+      "for": "2-3 big blocks side by side; they stack on a phone.",
+      "use_when": "A dashboard: a chart beside a table, two lists compared.",
+      "fields": "children: 2-3 blocks (no section, columns or tabs).",
+      "example": {"type": "columns", "children": [{"type": "chart", "kind": "bar", "title": "Revenue, ₹Cr", "x": ["Mar 2026", "Jun 2026"], "series": [{"name": "Revenue", "data": [70698, 72275]}]},
+                                                  {"type": "table", "columns": ["Quarter", "Margin"], "rows": [["Mar 2026", "19.5%"], ["Jun 2026", "18.6%"]]}]}
+    },
+    {
+      "kind": "tabs",
+      "group": "container",
+      "for": "2-6 labelled tabs, one view shown at a time. Top level only.",
+      "use_when": "A view per option, stock or scenario: rent or buy, this plan or that.",
+      "fields": "tabs: [{label (max 30), children: any blocks but tabs}], 2-6.",
+      "example": {"type": "tabs", "tabs": [{"label": "Rent", "children": [{"type": "stat", "label": "Monthly rent", "value": 45000, "unit": "₹"}]},
+                                           {"label": "Buy", "children": [{"type": "stat", "label": "Monthly EMI", "value": 52000, "unit": "₹"}]}]}
+    },
     {"kind": "heading", "group": "atom", "for": "A title line between blocks.", "use_when": "Labelling a part of the reply.", "fields": "text.",
      "example": {"type": "heading", "text": "Day 1 · Ooty"}},
     {"kind": "text", "group": "atom", "for": "A short paragraph.", "use_when": "A line of explanation in a section.", "fields": "text (inline syntax, **bold** and [links](https://…) work).",
@@ -223,6 +252,34 @@
      "example": {"type": "bar", "label": "Budget used", "value": 62}},
     {"kind": "divider", "group": "atom", "for": "A thin line.", "use_when": "Separating parts of a section.", "fields": "none.",
      "example": {"type": "divider"}}
+  ],
+  "chart_kinds": [
+    {"kind": "scatter", "fields": "title: \"Price against mileage\" names the axes (up the side, then along the bottom). series ≤2: [{name, points: [{x, y, label}]}], ≤200 points; a point needs both numbers. unit: of y. No x labels.",
+     "example": {"type": "chart", "kind": "scatter", "title": "Price against mileage", "unit": "₹L", "series": [{"name": "Hatchbacks", "points": [{"x": 24, "y": 5.6, "label": "Swift"}, {"x": 21, "y": 7.1, "label": "i20"}, {"x": 26, "y": 4.3, "label": "Alto"}]}]}},
+    {"kind": "waterfall", "fields": "title. series: 1, [{points: [{label, value: signed step} or {label, total: true}]}]; an opening total carries its value, a closing total is worked out; a step with null stops the bars after it. unit.",
+     "example": {"type": "chart", "kind": "waterfall", "title": "Revenue to profit", "unit": "₹Cr", "series": [{"points": [{"label": "Revenue", "value": 120, "total": true}, {"label": "Costs", "value": -70}, {"label": "Tax", "value": -12}, {"label": "Other income", "value": 6}, {"label": "Profit", "total": true}]}]}},
+    {"kind": "histogram", "fields": "title. x: bins, low to high (\"0-50\"). series: 1, [{name, data: counts}]; null: not counted. unit.",
+     "example": {"type": "chart", "kind": "histogram", "title": "Delivery times", "unit": "min", "x": ["0-15", "15-30", "30-45", "45-60", "60+"], "series": [{"name": "Orders", "data": [4, 18, 11, 5, 2]}]}},
+    {"kind": "range", "fields": "title. x: labels. series: 1, [{name, low: [..], high: [..], now: [..] (the dot, optional)}], one per x; or points [{label, low, high, now}] with no x. unit.",
+     "example": {"type": "chart", "kind": "range", "title": "Temperature this week", "unit": "°C", "x": ["Mon", "Tue", "Wed", "Thu"], "series": [{"name": "Low to high", "low": [18, 19, 17, 20], "high": [31, 33, 30, 34], "now": [26, 29, 24, 33]}]}},
+    {"kind": "gauge", "fields": "title. series: [{data: [value]}] (one number). min (default 0), max (default 100), target: a goal mark. bands: range ends worst to best, drawn as quiet bands. unit.",
+     "example": {"type": "chart", "kind": "gauge", "title": "Savings goal", "unit": "%", "series": [{"data": [68]}], "min": 0, "max": 100, "target": 75}},
+    {"kind": "bullet", "fields": "title. x: row labels. series: [{name, data: actual}, {name, data: target}] (target optional; reaching it turns the bar green), one shared scale. bands: range ends. unit.",
+     "example": {"type": "chart", "kind": "bullet", "title": "Savings goals", "unit": "₹", "x": ["Emergency fund", "Trip", "New phone"], "series": [{"name": "Saved", "data": [72000, 30000, 45000]}, {"name": "Goal", "data": [100000, 40000, 40000]}]}},
+    {"kind": "funnel", "fields": "title. x: stage labels in order. series: 1, [{name, data: counts}] (a null stage is skipped). Each step's conversion is drawn. unit.",
+     "example": {"type": "chart", "kind": "funnel", "title": "Sign-ups", "x": ["Visits", "Sign-ups", "Paid"], "series": [{"name": "People", "data": [1000, 200, 40]}]}},
+    {"kind": "pareto", "fields": "title. x: category names. series: 1, [{name, data: counts}]; drawn largest first with the running share. Zero and negative values are dropped. unit.",
+     "example": {"type": "chart", "kind": "pareto", "title": "Why orders came back", "x": ["Late", "Damaged", "Wrong item", "Other"], "series": [{"name": "Returns", "data": [50, 30, 12, 8]}]}},
+    {"kind": "radar", "fields": "title. x: the axes (3-8 read best). series: 1-3, [{name, data: one value per axis}], all on one scale. unit.",
+     "example": {"type": "chart", "kind": "radar", "title": "Phones compared", "x": ["Camera", "Battery", "Screen", "Speed", "Price"], "series": [{"name": "Pixel 10a", "data": [9, 7, 8, 7, 7]}, {"name": "Galaxy A76", "data": [7, 9, 8, 6, 8]}]}},
+    {"kind": "control", "fields": "title. x: time labels. series: 1, [{name, data: readings in time order}]. Draws the mean and 3-sigma limits and marks any reading outside them. unit.",
+     "example": {"type": "chart", "kind": "control", "title": "Morning commute", "unit": "min", "x": ["Mon", "Tue", "Wed", "Thu", "Fri", "Mon", "Tue", "Wed"], "series": [{"name": "Minutes", "data": [32, 35, 31, 34, 33, 36, 30, 34]}]}},
+    {"kind": "bubble", "fields": "title. x: numbers place the dots (words are spaced evenly and name them). labels: [names], one per x. series: [{name, data: y}, {name, data: bubble size}] (size optional). xLabel, yLabel name the axes. unit.",
+     "example": {"type": "chart", "kind": "bubble", "title": "Funds: risk and return", "xLabel": "Risk", "x": [8, 12, 18], "labels": ["Debt", "Hybrid", "Small cap"], "series": [{"name": "Return %", "data": [7, 11, 19]}, {"name": "Size ₹Cr", "data": [500, 1200, 300]}]}},
+    {"kind": "box", "fields": "title. series: one per group (1-8), [{name, data: that group's raw numbers}]; x labels name the groups (a series name stands in). Draws median, quartiles, whiskers and a value scale. unit.",
+     "example": {"type": "chart", "kind": "box", "title": "Commute by route", "unit": "min", "x": ["Ring road", "Old city"], "series": [{"data": [28, 31, 33, 35, 36, 42]}, {"data": [24, 26, 30, 38, 45, 51]}]}},
+    {"kind": "treemap", "fields": "title. x: part names. series: 1, [{name, data: sizes}] (zero or negative dropped). change: [signed move per x, null for none] colours it: green up, red down, deeper for a bigger move. With change and no series the size is the move. changeUnit (default \"%\"). unit.",
+     "example": {"type": "chart", "kind": "treemap", "title": "Sectors today", "x": ["IT", "Banks", "Auto", "Pharma"], "series": [{"name": "Weight %", "data": [30, 40, 20, 10]}], "change": [1.8, -2.3, 0.4, -0.6]}}
   ],
   "icons": ["mail", "rupee", "bell", "cal", "check", "clock", "chart", "photo", "spark", "chat", "brain", "sun", "moon", "sunset", "note", "globe", "search",
             "heart", "plane", "bed", "food", "walk", "pin", "trophy", "lock", "star", "leaf", "flame", "ticket", "info", "alert"]

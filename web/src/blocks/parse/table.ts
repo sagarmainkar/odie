@@ -1,8 +1,14 @@
 import { clean, firstList, firstText, keepFirst, num, str, textOrNumber, type Trail } from "./fields";
 import { plainInline } from "../inlineSyntax";
+import type { ReadChild } from "./containers";
+import { capDetails, readItemInfo, type ItemInfo } from "./info";
 
 export type Highlight = { row: number } | { column: number };
-export type TableBlock = { type: "table"; columns: string[]; rows: string[][]; highlight?: Highlight; caption?: string };
+export type TableBlock = {
+  type: "table"; columns: string[]; rows: string[][]; highlight?: Highlight; caption?: string;
+  /** Each row's details, by row (only when some row has them): rowInfo[r] belongs to rows[r]. */
+  rowInfo?: ItemInfo[];
+};
 
 const MAX_COLUMNS = 8;
 const MAX_ROWS = 30;
@@ -16,11 +22,14 @@ const MAX_ROWS = 30;
  * - highlight: {row: n} or {column: n}, counting from 0; a bare number means a row, and text matching a row's first cell
  *   or a column name picks that one. Out of range: ignored, with a note.
  * - caption: optional (also `title`).
+ * - A row may carry details (info: up to 6 small blocks shown on tap, parse/info.ts) when it is an object: its cells in
+ *   `cells` ({cells: ["Pixel", "₹44,999"], info: [...]}), or keyed by column name with `info` beside them (unless a
+ *   column is named "info", which is then a cell). At most 12 rows keep theirs.
  *   {type: "table", headers: ["Phone", "Price"], data: [["Pixel", 44999], {Phone: "Galaxy", Price: "₹42,999"}], highlight: 0}
  *   → {type: "table", columns: ["Phone", "Price"], rows: [["Pixel", "44999"], ["Galaxy", "₹42,999"]], highlight: {row: 0}}
  * Dropped: no columns, or no rows left.
  */
-export function readTable(raw: any, here: Trail): TableBlock | null {
+export function readTable(raw: any, here: Trail, readChild: ReadChild): TableBlock | null {
   const rawRows = firstList([raw.rows, raw.data]) ?? [];
   let columns = readColumns(firstList([raw.columns, raw.headers, raw.header]));
   let rowsToRead = rawRows;
@@ -30,24 +39,45 @@ export function readTable(raw: any, here: Trail): TableBlock | null {
     if (Array.isArray(first)) {
       columns = readColumns(first);
       rowsToRead = rawRows.slice(1);
+    } else if (first && typeof first === "object" && Array.isArray((first as any).cells)) {
+      columns = readColumns((first as any).cells);
+      rowsToRead = rawRows.slice(1);
     } else if (first && typeof first === "object") {
-      columns = readColumns(Object.keys(first));
+      columns = readColumns(Object.keys(first).filter((k) => k !== "info" && k !== "info_title"));
     }
   }
   if (!columns.length) return here.drop("table needs columns");
   columns = keepFirst(columns, MAX_COLUMNS, here.at("columns"), "columns");
 
   const rows: string[][] = [];
+  const details: ItemInfo[] = [];
+  const infoIsAColumn = columns.some((c) => c.toLowerCase() === "info");
   rowsToRead.forEach((row, i) => {
-    const cells = readRow(row, columns, here.at("rows").at(i));
-    if (cells) rows.push(cells);
+    const rowAt = here.at("rows").at(i);
+    const cells = readRow(row, columns, rowAt);
+    if (!cells) return;
+    rows.push(cells);
+    details.push(rowDetails(row, infoIsAColumn, rowAt, readChild));
   });
   if (!rows.length) return here.drop("table has no rows");
   const kept = keepFirst(rows, MAX_ROWS, here.at("rows"), "rows");
+  const keptDetails = capDetails(details.slice(0, kept.length), here);
+  const rowInfo = keptDetails.some((d) => d.info) ? keptDetails : undefined;
 
   const highlight = readHighlight(raw.highlight, columns, kept, here.at("highlight"));
   const caption = firstText([raw.caption, raw.title], 100);
-  return clean({ type: "table" as const, columns, rows: kept, highlight, caption });
+  return clean({ type: "table" as const, columns, rows: kept, highlight, caption, rowInfo });
+}
+
+/**
+ * A row's details: an object row's `info` (and info_title), unless a column is named "info" (then it is that cell).
+ * A list of cells has none.
+ *   {cells: ["Pixel", "₹44,999"], info: [text]} → {info: [text]};  ["Pixel", "₹44,999"] → {}
+ *   {Phone: "Pixel", Info: "Dual SIM"} with a column "Info" → {}
+ */
+function rowDetails(row: unknown, infoIsAColumn: boolean, here: Trail, readChild: ReadChild): ItemInfo {
+  if (infoIsAColumn || !row || typeof row !== "object" || Array.isArray(row)) return {};
+  return readItemInfo(row, here, readChild);
 }
 
 /** Column names as text: ["Phone", {label: "Price"}, 3] → ["Phone", "Price", "3"]. Unusable entries become "". */
@@ -64,6 +94,8 @@ function readRow(row: unknown, columns: string[], here: Trail): string[] | null 
   let cells: unknown[];
   if (Array.isArray(row)) {
     cells = row;
+  } else if (row && typeof row === "object" && Array.isArray((row as any).cells)) {
+    cells = (row as any).cells;
   } else if (row && typeof row === "object") {
     cells = cellsByColumnName(row as Record<string, unknown>, columns);
   } else {

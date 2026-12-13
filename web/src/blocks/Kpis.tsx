@@ -1,13 +1,16 @@
 // Headline numbers: a kpis row of cards, or one stat card. A card holds its label, the big number (shortened from
 // 100,000 up, every digit in its title), a change chip and, when given a trend, a small line of it.
 import { partColour } from "../components/chartData";
+import { useDetails } from "./useDetails";
 import { InlineText } from "./InlineText";
 import { kpiValue, sparkPath, SPARK_H, SPARK_W } from "./kpiValue";
 import { formatChange, type KpiItem } from "./parse";
 import { wideColumns } from "./wideColumns";
 
-/** One card. `trendColour` colours its trend line; without one the line takes the first chart colour. */
+/** One card. `trendColour` colours its trend line; without one the line takes the first chart colour. A card with
+ *  details has an ⓘ beside its label. */
 export function KpiCard({ item, trendColour }: { item: KpiItem; trendColour?: string }) {
+  const details = useDetails({ info: item.info, infoTitle: item.infoTitle, title: item.label });
   const change = formatChange(item.change, item.change_unit);
   const isText = typeof item.value === "string";
   const shown = kpiValue(item);
@@ -15,7 +18,10 @@ export function KpiCard({ item, trendColour }: { item: KpiItem; trendColour?: st
   const valueSize = isText ? "text-body leading-snug" : "text-display-sm leading-tight tabular-nums";
   return (
     <div className="surface rounded-tile px-3.5 py-3 flex flex-col">
-      <div className="text-caption font-semibold text-muted">{item.label}</div>
+      <div className="flex items-start gap-1">
+        <div className="flex-1 min-w-0 text-caption font-semibold text-muted">{item.label}</div>
+        {details.has && <span className="-mt-2 -mr-2 -mb-3">{details.mark}</span>}
+      </div>
       <div className={`${valueSize} font-extrabold tracking-[-0.02em] mt-0.5 [overflow-wrap:anywhere]`} title={full !== shown ? full : undefined}>
         {isText ? <InlineText text={shown} /> : shown}
       </div>

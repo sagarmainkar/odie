@@ -29,8 +29,11 @@ GUIDE = guide_from_env()
 
 # The chart block's kinds (CHART_KINDS in web/src/components/chartData.ts). An ```odie-chart fence names its kind as
 # "type", so these are allowed there though they aren't blocks. A chart's more_examples (one per kind) document the
-# kinds; the prompt carries its one example.
-CHART_KINDS = {"line", "bar", "area", "stacked", "hbar", "combo", "pie", "donut"}
+# first eight; the kinds added on 13 Dec 2026 (from hermes-genui) have their own fields and example in the
+# catalogue's chart_kinds, which block_guide hands over by the kind's name.
+CHART_KINDS = {"line", "bar", "area", "stacked", "hbar", "combo", "pie", "donut",
+               "scatter", "waterfall", "histogram", "range", "gauge", "bullet", "funnel", "pareto", "radar", "control",
+               "bubble", "box", "treemap"}
 
 
 @cache
@@ -74,6 +77,9 @@ def catalog_text() -> str:
             out += _entry_text(b)
     out += ["## Atoms", c["atoms"]]
     out += [_atom_line(b) for b in c["blocks"] if _group(b) == "atom"]
+    out += ["", "## Details", _info_text(), ""]
+    out += ["## More chart kinds", "Each is a chart block with its own fields:"]
+    out += [f"- {k['kind']}: {k['fields']}" for k in c.get("chart_kinds", [])]
     out += ["", "## Inline", c["inline"], c["shared_values"], ""]
     out.append("Icon names: " + ", ".join(c["icons"]))
     return "\n".join(out)
@@ -103,6 +109,22 @@ def _example(b: dict) -> str:
     return json.dumps(b["example"], ensure_ascii=False)
 
 
+def _chart_kind(kind: str) -> dict | None:
+    """The catalogue's entry for a chart kind with fields of its own (chart_kinds): "gauge" -> its entry;
+    "line" (its fields are chart's own) or "radar2" -> None."""
+    for k in load_catalog().get("chart_kinds", []):
+        if k["kind"] == kind:
+            return k
+    return None
+
+
+def _info_text() -> str:
+    """Details (info) as block_guide hands them over: which items carry them, when, the fields and an example."""
+    info = load_catalog()["info"]
+    return "\n".join([f"info: {info['for']}", f"Use when: {info['use_when']}", f"Fields: {info['fields']}",
+                      "Example: " + _example(info)])
+
+
 def spec(kind: str) -> str | None:
     """How to write one block, as block_guide hands it to the model: where it goes, when to use it, its fields and an
     example. None for a kind the catalogue doesn't have.
@@ -111,7 +133,15 @@ def spec(kind: str) -> str | None:
       spec("images")  -> 'images: in its own ```odie-images fence, not in the ```odie-blocks list. …' (the example
                           inside that fence)
       spec("calculator") -> as callout, then how its input ids work in the other blocks' text
-      spec("radar")   -> None"""
+      spec("info")    -> 'info: Details behind a small ⓘ: …' (the items that carry details, their fields, an example)
+      spec("gauge")   -> 'gauge: a chart kind: write {"type": "chart", "kind": "gauge", ...} …' (its own fields)
+      spec("weather") -> None"""
+    if kind == "info":
+        return _info_text()
+    chart_kind = _chart_kind(kind)
+    if chart_kind is not None:
+        head = f'{kind}: a chart kind: write {{"type": "chart", "kind": "{kind}", ...}} in the ```odie-blocks list.'
+        return "\n".join([head, f"Fields: {chart_kind['fields']}", "Example: " + _example(chart_kind)])
     b = _entry(kind)
     if b is None:
         return None

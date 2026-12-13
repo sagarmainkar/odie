@@ -13,7 +13,8 @@ import { readChecklist, type ChecklistBlock } from "./parse/checklist";
 import { readFlip, type FlipBlock } from "./parse/flip";
 import { readForm, type FormBlock } from "./parse/form";
 import { readHeatmap, type HeatmapBlock } from "./parse/heatmap";
-import { CONTAINER_KINDS, readContainer, type ContainerBlock } from "./parse/containers";
+import { CONTAINER_KINDS, readContainer, type ContainerBlock, type ReadChild } from "./parse/containers";
+import { readImages, type ImagesBlock } from "./parse/info";
 import { Trail, type Diagnostic } from "./parse/fields";
 import { readKpis, type KpisBlock } from "./parse/kpis";
 import { readJson } from "./parse/lenientJson";
@@ -38,23 +39,27 @@ export type { ChecklistItem } from "./parse/checklist";
 export type { CalcInput, CalcOutput } from "./parse/calculator";
 export type { FormField, FormOption } from "./parse/form";
 export type { Diagnostic } from "./parse/fields";
+export type { ItemInfo } from "./parse/info";
+export type { Tab } from "./parse/containers";
 
 export type Block =
   | ChartBlock | KpisBlock | ActionsBlock | SourceBlock | TilesBlock | ProgressBlock | StreakBlock | TimelineBlock | FlipBlock | HeatmapBlock
   | CalloutBlock | TableBlock | ListBlock | ChecklistBlock | CalculatorBlock | FormBlock
   | HeadingBlock | TextBlock | BadgeBlock | ButtonBlock | LinkBlock | ImageBlock | StatBlock | BarBlock | DividerBlock
-  | ContainerBlock;
+  | ImagesBlock | ContainerBlock;
 
 // Every kind that isn't a container, and the function that reads it. A kind missing here is unknown (dropped, noted).
-// "ranked", "ranked list" and "ranking" are names models guess for a ranked list when they draw from memory.
-const READERS: Record<string, (raw: any, here: Trail) => Block | null> = {
+// "ranked", "ranked list" and "ranking" are names models guess for a ranked list when they draw from memory. A kind
+// whose items may carry details (info) reads them with readChild, the reader of any one block. images is for inside
+// details (a reply's photos have their own ```odie-images fence), but a stray one in a reply is drawn too.
+const READERS: Record<string, (raw: any, here: Trail, readChild: ReadChild) => Block | null> = {
   chart: readChart, kpis: readKpis, actions: readActions, source: readSource, tiles: readTiles,
   progress: readProgress, streak: readStreak, timeline: readTimeline, flip: readFlip, heatmap: readHeatmap,
   callout: readCallout, table: readTable, list: readList, checklist: readChecklist,
   ranked: readRankedList, "ranked list": readRankedList, ranking: readRankedList,
   calculator: readCalculator, form: readForm,
   heading: readHeading, text: readText, badge: readBadge, button: readButton, link: readLink, image: readImage,
-  stat: readStat, bar: readBar, divider: readDivider,
+  stat: readStat, bar: readBar, divider: readDivider, images: readImages,
 };
 
 /** Every block kind the app draws, containers included: "chart", "checklist", "callout", …, "row", "section", "grid". */
@@ -102,9 +107,18 @@ function readOne(raw: unknown, here: Trail, depth: number): Block[] {
     here.drop(`unknown type "${kind}"`);
     return [];
   }
-  const block = read(raw, here);
+  const block = read(raw, here, readOne);
   if (!block) return [];
   return [block];
+}
+
+/** The blocks a container holds, for code that walks every block: a row's, section's, grid's or columns' children,
+ *  and every tab's blocks in order; none for any other block (details are not walked: they hold no calculator).
+ *  {type: "tabs", tabs: [{label: "A", children: [x]}, {label: "B", children: [y]}]} → [x, y];  a callout → [] */
+export function innerBlocks(block: Block): Block[] {
+  if (block.type === "tabs") return block.tabs.flatMap((t) => t.children);
+  if ("children" in block) return block.children;
+  return [];
 }
 
 export function formatChange(change: number | null | undefined, unit: "%" | "pt" = "%"): string {

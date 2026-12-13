@@ -1,7 +1,11 @@
 import { clean, firstList, firstText, firstTextOrNumber, https, icon, keepFirst, type Trail } from "./fields";
 import type { IconName } from "../../components/Icon";
+import type { ReadChild } from "./containers";
+import { capDetails, readItemInfo, type ItemInfo } from "./info";
 
-export type ListItem = { title: string; subtitle?: string; value?: string; icon?: IconName; image?: string; run?: string; url?: string };
+export type ListItem = {
+  title: string; subtitle?: string; value?: string; icon?: IconName; image?: string; run?: string; url?: string;
+} & ItemInfo;
 export type ListBlock = { type: "list"; title?: string; ranked: boolean; items: ListItem[] };
 
 const MAX_ITEMS = 12;
@@ -15,24 +19,27 @@ const MAX_ITEMS = 12;
  * - ranked: true numbers the rows (also `numbered`). title: optional heading over the list.
  *   {type: "list", numbered: true, items: ["Third Wave", {name: "Dyu Art Café", description: "Garden seats", rating: 4.6}]}
  *   → {type: "list", ranked: true, items: [{title: "Third Wave"}, {title: "Dyu Art Café", subtitle: "Garden seats", value: "4.6"}]}
+ * A row may carry details (info: up to 6 small blocks shown on tap, parse/info.ts); at most 12 rows keep theirs.
  * Dropped: no item with a title.
  */
-export function readList(raw: any, here: Trail): ListBlock | null {
+export function readList(raw: any, here: Trail, readChild: ReadChild): ListBlock | null {
   const list = firstList([raw.items, raw.rows]);
   if (!list) return here.drop("list needs items");
   const items: ListItem[] = [];
   list.forEach((item, i) => {
+    const rowAt = here.at("items").at(i);
     const row = readListItem(item);
     if (!row) {
-      here.at("items").at(i).drop("row has no title");
+      rowAt.drop("row has no title");
       return;
     }
-    items.push(row);
+    items.push({ ...row, ...readItemInfo(item, rowAt, readChild) });
   });
   if (!items.length) return here.drop("list has no row with a title");
   const ranked = raw.ranked === true || raw.numbered === true;
   const title = firstText([raw.title], 60);
-  return clean({ type: "list" as const, title, ranked, items: keepFirst(items, MAX_ITEMS, here, "rows") });
+  const kept = capDetails(keepFirst(items, MAX_ITEMS, here, "rows"), here);
+  return clean({ type: "list" as const, title, ranked, items: kept });
 }
 
 /**
@@ -41,8 +48,8 @@ export function readList(raw: any, here: Trail): ListBlock | null {
  *   {type: "ranked", items: [{rank: 1, name: "Vidyarthi Bhavan", detail: "MG Road"}]}
  *   → {type: "list", ranked: true, items: [{title: "Vidyarthi Bhavan", subtitle: "MG Road"}]}
  */
-export function readRankedList(raw: any, here: Trail): ListBlock | null {
-  return readList({ ...raw, ranked: true }, here);
+export function readRankedList(raw: any, here: Trail, readChild: ReadChild): ListBlock | null {
+  return readList({ ...raw, ranked: true }, here, readChild);
 }
 
 /**

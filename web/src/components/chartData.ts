@@ -3,12 +3,36 @@
 import { formatAmount } from "../blocks/parse";
 import { userLocale, usesLakhCrore } from "../locale";
 
-/** Every kind the chart block draws. line and bar are the originals; the rest came on 2026-10-12. */
-export const CHART_KINDS = ["line", "bar", "area", "stacked", "hbar", "combo", "pie", "donut"] as const;
+/** Every kind the chart block draws. line and bar are the originals; area to donut came on 2026-10-12; scatter to
+ *  treemap on 2026-12-13, from the sister project's charts (heatmap is treemap's other name). */
+export const CHART_KINDS = ["line", "bar", "area", "stacked", "hbar", "combo", "pie", "donut",
+  "scatter", "waterfall", "histogram", "range", "gauge", "bullet", "funnel", "pareto", "radar", "control", "bubble",
+  "box", "treemap"] as const;
 export type ChartKind = (typeof CHART_KINDS)[number];
 
-/** One series: its values (null for a gap), and for a combo's line its own unit and whether it has the right scale. */
-export type ChartSeries = { name?: string; data: (number | null)[]; unit?: string; right?: boolean };
+/** One point of a scatter, or one bar of a waterfall: a scatter reads x and y, a waterfall reads value and total. */
+export type ChartPoint = {
+  /** scatter: the number along the bottom scale. */
+  x?: number;
+  /** scatter: the number up the side; null is unknown, so the point isn't drawn. */
+  y?: number | null;
+  /** waterfall: the signed step from the bar before it. */
+  value?: number | null;
+  /** the point's name: the hover card's title, a waterfall bar's label. */
+  label?: string;
+  /** waterfall: a bar pinned from zero to the running balance, not a step. Only true counts. */
+  total?: boolean;
+};
+
+/** A range chart's window at one x: its bottom, its top, and the optional dot; each may be unknown (null). */
+export type ChartSpan = { low: number | null; high: number | null; now: number | null };
+
+/** One series: its values (null for a gap), and for a combo's line its own unit and whether it has the right scale.
+ *  Scatter and waterfall series carry points instead (their data is empty); a range series carries its windows in
+ *  `span`, its `data` holding each window's middle (or the dot when the window is unknown), so the scale, the layout
+ *  and the pick read it like any other column. */
+export type ChartSeries = { name?: string; data: (number | null)[]; unit?: string; right?: boolean;
+  points?: ChartPoint[]; span?: ChartSpan[] };
 
 /** A chart ready to draw (parseChart in ChartBlock.tsx makes one). */
 export type ChartSpec = {
@@ -18,13 +42,33 @@ export type ChartSpec = {
   figure?: boolean;
   /** "change": a one-series line is green above its first value and orange below it, with the start marked. */
   tone?: "change";
+  /** gauge: the ends of its scale (default 0-100) and the target to read the value against; bullet: the target is
+   *  its second series, and min/max are unused. */
+  min?: number; max?: number; target?: number;
+  /** gauge and bullet: the range ends behind the track, worst to best, drawn as quiet bands. */
+  bands?: number[];
+  /** treemap (also named heatmap): each tile's signed move, parallel to x (null: none). Green up, red down. */
+  change?: (number | null)[];
+  /** The unit of `change`; a percentage unless the chart says otherwise. */
+  changeUnit?: string;
+  /** treemap: the tiles' size is the absolute move, because no weight was given. */
+  sizeBy?: "move";
+  /** bubble: each bubble's name, parallel to x (x itself names them when it is not numbers). */
+  labels?: string[];
+  /** bubble: the names of the two axes, written beside them. */
+  xLabel?: string; yLabel?: string;
 };
 
 // Other names models use for the same kinds, written without spaces, dashes or underscores.
-const KIND_ALIASES: Record<string, ChartKind> = { doughnut: "donut", stackedbar: "stacked", horizontalbar: "hbar", barh: "hbar" };
+const KIND_ALIASES: Record<string, ChartKind> = {
+  doughnut: "donut", stackedbar: "stacked", horizontalbar: "hbar", barh: "hbar",
+  hist: "histogram", rangebar: "range", floatingbar: "range", dial: "gauge", speedometer: "gauge", bulletgraph: "bullet",
+  heatmap: "treemap",
+};
 
 /** The kind to draw for the name the model wrote: a known name (any case) or an alias is that kind, anything else is a
- *  line. "pie" -> pie; "Donut" -> donut; "stacked_bar" -> stacked; "scatter" -> line; undefined -> line. */
+ *  line. "pie" -> pie; "Donut" -> donut; "stacked_bar" -> stacked; "hist" -> histogram; "heatmap" -> treemap;
+ *  "sankey" -> line; undefined -> line. */
 export function chartKind(name: unknown): ChartKind {
   if (typeof name !== "string") return "line";
   const plain = name.toLowerCase().replace(/[\s_-]/g, "");
@@ -33,9 +77,16 @@ export function chartKind(name: unknown): ChartKind {
   return KIND_ALIASES[plain] ?? "line";
 }
 
-/** How many series a kind draws: stacked bars and areas show up to 6 parts (a budget's categories), the rest 3. */
+/** How many series a kind draws: stacked bars and areas show up to 6 parts (a budget's categories), a box plot 8
+ *  groups; a scatter keeps two groups of points, a bullet its actual and its target, a bubble its height and its size;
+ *  a waterfall, histogram, range, funnel, pareto, control chart, treemap and gauge read one; the rest 3.
+ *    "stacked" -> 6;  "box" -> 8;  "bullet" -> 2;  "funnel" -> 1;  "line" -> 3 */
 export function maxSeries(kind: ChartKind): number {
   if (kind === "stacked" || kind === "area") return 6;
+  if (kind === "box") return 8;
+  if (kind === "scatter" || kind === "bullet" || kind === "bubble") return 2;
+  const one: ChartKind[] = ["waterfall", "histogram", "range", "funnel", "pareto", "control", "treemap", "gauge"];
+  if (one.includes(kind)) return 1;
   return 3;
 }
 
@@ -141,16 +192,28 @@ type Scale = { min: number; max: number };
 /** The scales an up-and-down chart (not a pie or hbar) is drawn against. Stacked bars and areas: one, from zero to the
  *  tallest pile. Otherwise the left one fits every series without the right scale (from zero for bars and a combo's
  *  bars) and the right one, only in a combo, fits the series that have it.
+ *  A scatter also gets `x`, the scale of the numbers along the bottom; a range fits its windows' ends and dots; a
+ *  histogram's counts start at zero like bars.
  *  Combo of revenue (₹Cr, 65799-72275) and margin (%, 18.2-19.6) -> left 0 to ~78000, right ~18.1 to ~19.7;
- *  a line chart -> left fits the values, right null. */
-export function chartScales(spec: ChartSpec, bands: (Band | null)[][] | null): { left: Scale; right: Scale | null } {
+ *  a line chart -> left fits the values, right null;  a scatter of mileage 9-62 against price 1.2-24.6 -> x ~4.8 to
+ *  ~66.2, left ~-0.7 to ~26.5. */
+export function chartScales(spec: ChartSpec, bands: (Band | null)[][] | null): { left: Scale; right: Scale | null; x?: Scale } {
+  if (spec.type === "scatter") {
+    const drawn = scatterPoints(spec.series);
+    return { left: scaleFor(drawn.map((p) => p.y), false), right: null, x: scaleFor(drawn.map((p) => p.x), false) };
+  }
   if (bands) {
     const ends = bands.flat().flatMap((b) => (b === null ? [] : [b.from, b.to]));
     return { left: scaleFor(ends, true), right: null };
   }
+  if (spec.type === "range") {
+    const edges = spec.series.flatMap((s) => (s.span ?? []).flatMap((w) => numbersOf([w.low, w.high, w.now])));
+    const values = edges.length ? edges : numbersOf(spec.series[0].data);
+    return { left: scaleFor(values, false), right: null };
+  }
   const leftValues = spec.series.filter((s) => !s.right).flatMap((s) => numbersOf(s.data));
   const rightValues = spec.series.filter((s) => s.right).flatMap((s) => numbersOf(s.data));
-  const fromZero = spec.type === "bar" || spec.type === "combo";
+  const fromZero = spec.type === "bar" || spec.type === "combo" || spec.type === "histogram";
   const right = rightValues.length ? scaleFor(rightValues, false) : null;
   return { left: scaleFor(leftValues, fromZero), right };
 }
@@ -296,4 +359,124 @@ export function kindToDraw(spec: ChartSpec): ChartKind {
   const longRanking = spec.series.length === 1 && x.length >= LONG_RANKING;
   if (longLabel || fewItems || longRanking) return "hbar";
   return "bar";
+}
+
+/** A range's window as text: both ends with the unit on each, the one end that is known, or a dash when neither is.
+ *  (18, 34, "min") → "18 min–34 min";  (18, 34, "%") → "18%–34%";  (null, 34, "min") → "34 min";  (null, null) → "–" */
+export function fmtSpan(low: number | null, high: number | null, unit?: string, { full = false }: { full?: boolean } = {}): string {
+  if (low === null || high === null) {
+    const one = low ?? high;
+    if (one === null) return "–";
+    return fmt(one, unit, { full });
+  }
+  return `${fmt(low, unit, { full })}–${fmt(high, unit, { full })}`;
+}
+
+/** A scatter point that has a place on the drawing: its series, its point and its two numbers. */
+export type DrawnPoint = { series: number; point: ChartPoint; x: number; y: number };
+
+/** The points a scatter draws, in reading order: left to right along x, then top to bottom along y. A point whose x
+ *  or y isn't a number has no place on the drawing, so it isn't one of these.
+ *  [{points: [{x: 62, y: 1.2}, {x: 9, y: 24.6}, {x: 30, y: null}]}] -> (9, 24.6) then (62, 1.2) */
+export function scatterPoints(series: ChartSeries[]): DrawnPoint[] {
+  const drawn: DrawnPoint[] = [];
+  series.forEach((s, k) => {
+    for (const point of s.points ?? []) {
+      if (!isFiniteNumber(point.x) || !isFiniteNumber(point.y)) continue;
+      drawn.push({ series: k, point, x: point.x, y: point.y });
+    }
+  });
+  return drawn.sort((a, b) => a.x - b.x || a.y - b.y || a.series - b.series);
+}
+
+/** Whether a value is a finite number: 3 → true;  NaN → false;  "3" → false;  null → false */
+export function isFiniteNumber(v: unknown): v is number {
+  return typeof v === "number" && isFinite(v);
+}
+
+/** Whether an x label reads as a number: 12 → true;  "1e3" → true;  "Q1" → false;  "" → false */
+export function isNumeric(x: string | number): boolean {
+  if (typeof x === "number") return true;
+  return x.trim() !== "" && isFinite(Number(x));
+}
+
+/** Each bubble's name as drawn, parallel to x: its label, else its x when the x labels are words (numbers place a
+ *  bubble, they don't name it); undefined when it has neither (its hover card then reads "Point N").
+ *  x [1, 5], labels ["Alpha"] → ["Alpha", undefined];  x ["Acme", "Beta"] → ["Acme", "Beta"] */
+export function bubbleNames(spec: ChartSpec): (string | undefined)[] {
+  const numericX = spec.x.length > 0 && spec.x.every(isNumeric);
+  return spec.x.map((x, i) => {
+    const label = spec.labels?.[i];
+    if (label) return label;
+    if (numericX) return undefined;
+    return String(x) || undefined;
+  });
+}
+
+/** One bar of a bridge: the band it covers, its label, whether it is a total, and the balance after it (its `to`). */
+export type WaterfallBar = { label?: string; from: number; to: number; total: boolean };
+
+/** A waterfall's bars, in the points' order. A step moves the balance by its value; a total pins its bar from zero to
+ *  the balance, and an opening total (with a value, before any step) sets that balance. A step with no number is
+ *  unknown: it draws nothing and stops the run, so the bars after it draw nothing either (null). A total's value after
+ *  the first step is ignored: the bars say what the steps came to.
+ *  [{value: 120, total}, {value: -8}, {total}] -> 0-120, 112-120, 0-112;
+ *  [{value: 120, total}, {value: null}, {total}] -> 0-120, null, null;  [{value: 5}, {value: -2}] -> 0-5, 3-5 */
+export function waterfallBars(points: ChartPoint[]): (WaterfallBar | null)[] {
+  let balance = 0;
+  let broken = false;
+  let moved = false;  // whether a step has moved the balance yet
+  return points.map((point) => {
+    if (broken) return null;
+    if (point.total === true) {
+      if (!moved && isFiniteNumber(point.value)) balance = point.value;
+      return { label: point.label, from: 0, to: balance, total: true };
+    }
+    if (!isFiniteNumber(point.value)) {
+      broken = true;
+      return null;
+    }
+    const bar = { label: point.label, from: balance, to: balance + point.value, total: false };
+    balance += point.value;
+    moved = true;
+    return bar;
+  });
+}
+
+// A title that puts one measure against another names a scatter's two axes: everything before "against", "by" or
+// "vs" is the measure up the side, everything after it the one along the bottom.
+const AGAINST = /^(.+?)\s+(?:against|by|vs\.?)\s+(.+)$/i;
+
+/** The names of a scatter's axes, read from a title like "Price against mileage": y is "price" and x "mileage".
+ *  "Range by price" -> {x: "price", y: "range"};  "Revenue" -> {};  undefined -> {} */
+export function axisNames(title: string | undefined): { x?: string; y?: string } {
+  const match = typeof title === "string" ? AGAINST.exec(title.trim()) : null;
+  if (!match) return {};
+  const y = axisWord(match[1]);
+  const x = axisWord(match[2]);
+  if (!x || !y) return {};
+  return { x, y };
+}
+
+/** "Price " -> "price";  "Mileage (km/l)" -> "mileage (km/l)" */
+function axisWord(text: string): string | undefined {
+  const word = text.trim().toLowerCase().replace(/[\s:,.?!]+$/, "");
+  return word || undefined;
+}
+
+/** How many values a histogram counted, and which bin holds the most (the first of a tie; -1 for none counted).
+ *  [4, 12, 9, null, 0] → {total: 25, tallest: 1} */
+export function binTotals(data: (number | null)[]): { total: number; tallest: number } {
+  let total = 0;
+  let tallest = -1;
+  let most = -1;
+  data.forEach((v, i) => {
+    if (v === null) return;
+    total += v;
+    if (v > most) {
+      most = v;
+      tallest = i;
+    }
+  });
+  return { total, tallest };
 }

@@ -1,11 +1,12 @@
 import { useContext, useState } from "react";
+import { useDetails } from "./useDetails";
 import { InCard } from "./InCard";
 import { InlineText } from "./InlineText";
-import type { Highlight } from "./parse";
+import type { Highlight, ItemInfo } from "./parse";
 import { bigNumber, changeOf, isChangeColumn, miniBar } from "./tableCells";
 import { cellNumber, isNumberColumn, nextSort, sortedOrder, type SortState } from "./tableSort";
 
-type Props = { columns: string[]; rows: string[][]; highlight?: Highlight; caption?: string };
+type Props = { columns: string[]; rows: string[][]; highlight?: Highlight; caption?: string; rowInfo?: ItemInfo[] };
 
 // Mini bars need a few rows to compare; with 2 the coloured numbers say it all.
 const MINI_BARS_FROM = 3;
@@ -13,8 +14,9 @@ const MINI_BARS_FROM = 3;
 /** Options compared side by side. Tap a header to sort (up, down, back); the highlighted row or column is tinted
  *  and badged "Best"; a wide table scrolls sideways inside its card, never the page. In a change column (tableCells.ts,
  *  isChangeColumn) rises are green and falls orange, with a mini bar from 3 rows up; a big amount is shortened, every
- *  digit kept in its title. */
-export function Table({ columns, rows, highlight, caption }: Props) {
+ *  digit kept in its title. A row with details has an ⓘ after its first cell (the row's name), so it never scrolls
+ *  out of sight with the columns. */
+export function Table({ columns, rows, highlight, caption, rowInfo }: Props) {
   const inCard = useContext(InCard);
   const [sort, setSort] = useState<SortState>(null);
   const order = sortedOrder(rows, sort);
@@ -47,24 +49,45 @@ export function Table({ columns, rows, highlight, caption }: Props) {
           </thead>
           <tbody className="[&>tr:last-child>td]:border-b-0">
             {order.map((r) => (
-              <tr key={r} className={r === bestRow ? "bg-ember-tint" : ""}>
-                {rows[r].map((cell, c) => {
-                  const big = bigNumber(cell);
-                  const direction = change[c] ? changeOf(cell) : null;
-                  return (
-                    <td key={c} className={cellClass(cell, c, columns.length, inCard, numeric[c], c === bestColumn, direction)} title={big?.full}>
-                      {change[c] && withBars && <MiniBar value={cellNumber(cell) ?? 0} largest={largest[c]} />}
-                      {big ? big.short : <InlineText text={cell} />}
-                      {c === 0 && r === bestRow && <> <span className="chip chip-inline chip-good">Best</span></>}
-                    </td>
-                  );
-                })}
-              </tr>
+              <TableRow key={r} cells={rows[r]} details={rowInfo?.[r]} best={r === bestRow} look={{ columns: columns.length, inCard, numeric, change, largest, withBars, bestColumn }} />
             ))}
           </tbody>
         </table>
       </div>
     </div>
+  );
+}
+
+type RowLook = {
+  columns: number; inCard: boolean; numeric: boolean[]; change: boolean[]; largest: number[]; withBars: boolean; bestColumn: number;
+};
+
+/** One row: its cells as the table's columns style them, "Best" after the first cell of the highlighted row, and the
+ *  ⓘ after the first cell when the row carries details. */
+function TableRow({ cells, details: own, best, look }: { cells: string[]; details?: ItemInfo; best: boolean; look: RowLook }) {
+  const name = cells[0] ?? "Row";
+  const details = useDetails({ info: own?.info, infoTitle: own?.infoTitle, title: name });
+  return (
+    <tr className={best ? "bg-ember-tint" : ""}>
+      {cells.map((cell, c) => {
+        const big = bigNumber(cell);
+        const direction = look.change[c] ? changeOf(cell) : null;
+        const className = cellClass(cell, c, look.columns, look.inCard, look.numeric[c], c === look.bestColumn, direction);
+        const first = c === 0;
+        return (
+          <td key={c} className={className} title={big?.full}>
+            {look.change[c] && look.withBars && <MiniBar value={cellNumber(cell) ?? 0} largest={look.largest[c]} />}
+            {first && details.has ? (
+              <span className="inline-flex items-center gap-0.5 -my-2">
+                <span>{big ? big.short : <InlineText text={cell} />}</span>
+                {details.mark}
+              </span>
+            ) : (big ? big.short : <InlineText text={cell} />)}
+            {first && best && <> <span className="chip chip-inline chip-good">Best</span></>}
+          </td>
+        );
+      })}
+    </tr>
   );
 }
 

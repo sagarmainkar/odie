@@ -32,7 +32,7 @@ Judgment
 - Never decorate just to decorate: the lightest block that fits.
 
 Data
-- chart: a trend, a comparison or parts of a whole (kinds: line, bar, hbar, area, stacked, combo, pie, donut). 2-3 options on several attributes: a table instead.
+- chart: a trend, a comparison or parts of a whole (kinds: line, bar, hbar, area, stacked, combo, pie, donut; each with its own block_guide: scatter, waterfall, histogram, range, gauge, bullet, funnel, pareto, radar, control, bubble, box, treemap). 2-3 options on several attributes: a table instead.
 - kpis: 2-4 headline numbers with change and trend; the top of a report. Comparing 2-3 stocks: a kpis card each, then one line chart of % change.
 - table: options compared on the same attributes (phones, plans, flights, hotels), the best one highlighted. A plain ranking is a list.
 - list: ranked or plain rows with a title, a line under it and a value (top picks, places nearby).
@@ -53,8 +53,10 @@ Interactive
 Text
 - callout: a warning, a tip or the verdict; one per reply.
 - source: where the data came from; last, in any reply built from outside data.
+- Details: a timeline stop, list or table row, tile, kpi or chart may carry info: up to 6 small blocks shown on tap (photos, text, a 2-column table, link, button). Only where a tap helps, never every row; block_guide(["info"]).
 Layout (children one level deep: a section may hold a row or grid, nothing deeper)
 - section: a titled card of blocks, can fold. row: 2-3 small blocks side by side. grid: 2-6 small blocks in two columns.
+- columns: 2-3 big blocks side by side (a chart beside a table). tabs: 2-6 labelled views, top level only.
 - Small pieces for these: heading, text, stat, badge, button, link, image, bar, divider.
 Inline: In any block text and in normal reply text: :badge[Best value] draws a pill (:badge[Sold out]{warn}, :badge[Open]{good}; braces hold only good or warn); :icon[plane] draws an icon (names below). Emoji are fine.
 Icon names: mail, rupee, bell, cal, check, clock, chart, photo, spark, chat, brain, sun, moon, sunset, note, globe, search, heart, plane, bed, food, walk, pin, trophy, lock, star, leaf, flame, ticket, info, alert

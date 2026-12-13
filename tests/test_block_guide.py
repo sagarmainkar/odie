@@ -47,7 +47,8 @@ def test_the_menu_keeps_the_rules_that_matter():
 
 
 def test_the_menu_stays_within_its_token_budget():
-    """About 4 characters a token. The full catalogue was about 4,050; the menu aims at about 1,000-1,200 at most."""
+    """About 4 characters a token. The full catalogue was about 4,050; the menu aims at about 1,000-1,200 at most. About
+    830 on 8 Dec 2026; about 945 on 13 Dec 2026, with details (info), tabs, columns and 13 more chart kinds named."""
     assert len(visuals_prompt()) / 4 <= 1200
     assert visuals_prompt() == menu()
 
@@ -57,7 +58,7 @@ def test_the_full_guide_puts_the_catalogue_back_in_the_prompt(full_guide):
     prompt = build_static_prompt(NOW, None, "", who=Who())
     assert catalog_text() in prompt and "block_guide" not in prompt
     assert prompt.index(catalog_text()) < prompt.index("Today is")
-    assert len(visuals_prompt()) / 4 <= 4060
+    assert len(visuals_prompt()) / 4 <= 5450  # see test_blocks_catalog.py
 
 
 def test_the_menu_is_in_the_system_prompt_and_the_same_every_time():
@@ -96,7 +97,39 @@ def test_spec_of_a_container_says_how_deep_it_goes():
 
 
 def test_spec_of_an_unknown_kind_is_none():
-    assert spec("radar") is None and spec("donut") is None
+    assert spec("weather") is None and spec("donut") is None  # donut's fields are chart's own
+
+
+def test_spec_of_details_says_which_items_carry_them_and_how():
+    text = spec("info")
+    assert text.startswith("info: Details behind a small ⓘ: on a timeline stop, a list row, a table row, a tile")
+    assert "1-6 blocks" in text and "no info inside info" in text and "info_title (optional, max 60)" in text
+    assert 'columns ["", ""]: label and value lines' in text  # the facts table
+    assert '"info": [{"type": "images"' in text  # the example puts details on a stop
+
+
+def test_spec_of_a_chart_kind_with_its_own_fields():
+    text = spec("gauge")
+    assert text.startswith('gauge: a chart kind: write {"type": "chart", "kind": "gauge", ...} in the ```odie-blocks list.')
+    assert "target: a goal mark" in text and '\nExample: {"type": "chart", "kind": "gauge"' in text
+    assert spec("line") is None  # the first eight kinds are chart's own
+
+
+def test_every_chart_kind_with_its_own_fields_is_a_chart_kind():
+    from odie.blocks import CHART_KINDS, load_catalog
+    own = [k["kind"] for k in load_catalog()["chart_kinds"]]
+    assert set(own) == CHART_KINDS - {"line", "bar", "area", "stacked", "hbar", "combo", "pie", "donut"}
+    for k in load_catalog()["chart_kinds"]:
+        assert k["example"]["type"] == "chart" and k["example"]["kind"] == k["kind"]
+
+
+def test_the_menu_names_details_tabs_columns_and_every_chart_kind():
+    from odie.blocks import CHART_KINDS
+    text = menu()
+    assert "may carry info: up to 6 small blocks shown on tap" in text and 'block_guide(["info"])' in text
+    assert "tabs: 2-6 labelled views, top level only" in text and "columns: 2-3 big blocks side by side" in text
+    for kind in CHART_KINDS:
+        assert re.search(rf"[ (]{kind}[,;).]", text), kind
 
 
 def test_block_guide_gives_each_block_asked_in_order_then_the_next_step():
@@ -115,8 +148,8 @@ def test_block_guide_gives_a_block_once():
 
 
 def test_block_guide_names_an_unknown_block():
-    text = guide_text(["radar", "callout"])
-    assert 'No block named "radar". Pick names from the menu in your instructions.' in text
+    text = guide_text(["weather", "callout"])
+    assert 'No block named "weather". Pick names from the menu in your instructions.' in text
     assert "callout: write" in text and text.endswith(NEXT)
 
 

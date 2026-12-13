@@ -789,6 +789,68 @@
         "dropped": [],
         "not_drawn": []
       }
+    },
+    {
+      "n": 11,
+      "user": "Show Saturday of the Yosemite trip again with the details behind a tap, the cabins as cards, and the budget as steps.",
+      "reply": "Saturday again, with what you need for each stop behind its ⓘ, then the cabins to pick from and the budget as steps.\n\n```odie-blocks\n[\n {\n  \"type\": \"timeline\",\n  \"title\": \"Yosemite · Sat 22 May\",\n  \"groups\": [\n   {\n    \"label\": \"Day 2 · Sat 22 May\",\n    \"items\": [\n     {\n      \"time\": \"07:00\",\n      \"title\": \"Mist Trail to Vernal Fall\",\n      \"place\": \"Happy Isles\",\n      \"icon\": \"walk\",\n      \"note\": \"Go early: the steps are soaked in May.\",\n      \"info\": [\n       {\n        \"type\": \"images\",\n        \"images\": [\n         {\n          \"url\": \"https://www.yosemitehikes.com/images/ns/vernal-fall-hikers-650h.jpg\",\n          \"caption\": \"The Mist Trail steps to Vernal Fall in May\"\n         }\n        ]\n       },\n       {\n        \"type\": \"table\",\n        \"columns\": [\n         \"\",\n         \"\"\n        ],\n        \"rows\": [\n         [\n          \"Distance\",\n          \"3 mi round trip\"\n         ],\n         [\n          \"Climb\",\n          \"~1,000 ft\"\n         ],\n         [\n          \"Bring\",\n          \"A rain shell\"\n         ]\n        ]\n       },\n       {\n        \"type\": \"button\",\n        \"label\": \"How long will it take us?\",\n        \"run\": \"How long does the Mist Trail to Vernal Fall take for the two of us?\"\n       }\n      ]\n     },\n     {\n      \"time\": \"12:30\",\n      \"title\": \"Lunch back in the Valley\",\n      \"place\": \"Curry Village\",\n      \"icon\": \"food\"\n     },\n     {\n      \"time\": \"14:00\",\n      \"title\": \"Mirror Lake loop\",\n      \"place\": \"Valley floor\",\n      \"icon\": \"leaf\",\n      \"note\": \"Easy, quiet in the afternoon.\",\n      \"info\": [\n       {\n        \"type\": \"table\",\n        \"columns\": [\n         \"\",\n         \"\"\n        ],\n        \"rows\": [\n         [\n          \"Distance\",\n          \"2 mi loop\"\n         ],\n         [\n          \"Effort\",\n          \"Easy, flat\"\n         ]\n        ]\n       }\n      ]\n     },\n     {\n      \"time\": \"17:00\",\n      \"title\": \"Sentinel Dome at sunset\",\n      \"place\": \"Glacier Point Road\",\n      \"icon\": \"sunset\",\n      \"info\": [\n       {\n        \"type\": \"callout\",\n        \"tone\": \"warn\",\n        \"text\": \"Only if Glacier Point Road is open; otherwise Washburn Point.\"\n       },\n       {\n        \"type\": \"table\",\n        \"columns\": [\n         \"\",\n         \"\"\n        ],\n        \"rows\": [\n         [\n          \"Distance\",\n          \"2.2 mi round trip\"\n         ]\n        ]\n       }\n      ]\n     }\n    ]\n   }\n  ]\n },\n {\n  \"type\": \"tiles\",\n  \"items\": [\n   {\n    \"title\": \"Curry Village\",\n    \"subtitle\": \"~$250–300 · walk to the trailheads\",\n    \"image\": \"https://www.parkrangerjohn.com/wp-content/uploads/2020/06/Curry-Village-Cabins-1.jpg\",\n    \"icon\": \"bed\",\n    \"ask\": \"Book the Curry Village cabin with bath for 21–24 May\",\n    \"info\": [\n     {\n      \"type\": \"table\",\n      \"columns\": [\n       \"\",\n       \"\"\n      ],\n      \"rows\": [\n       [\n        \"Per night\",\n        \"~$250–300\"\n       ],\n       [\n        \"Bath\",\n        \"Private\"\n       ],\n       [\n        \"To the trailheads\",\n        \"A short walk, or the shuttle\"\n       ]\n      ]\n     }\n    ]\n   },\n   {\n    \"title\": \"Housekeeping Camp\",\n    \"subtitle\": \"~$109 · canvas, shared bath\",\n    \"image\": \"https://assets.milestoneinternet.com/cdn-cgi/image/f=auto/aramark-parent/yosemite-national-park/site-images/lodging/housekeeping-camp-unit-interior-yosemite-national-park-lodging-and-activities-california-united-states.jpg\",\n    \"icon\": \"moon\",\n    \"ask\": \"Tell me more about Housekeeping Camp\"\n   },\n   {\n    \"title\": \"Wawona\",\n    \"subtitle\": \"from ~$215 · Mariposa Grove at the door\",\n    \"image\": \"https://media.vrbo.com/lodging/19000000/18970000/18968400/18968394/684bf143.jpg?impolicy=resizecrop&rw=575&rh=575&ra=fill\",\n    \"icon\": \"leaf\",\n    \"ask\": \"Tell me more about the Wawona cabins\"\n   },\n   {\n    \"title\": \"Yosemite West\",\n    \"subtitle\": \"~$189–263 · 30 min out, a kitchen\",\n    \"icon\": \"bed\",\n    \"ask\": \"Tell me more about Yosemite West\"\n   }\n  ]\n },\n {\n  \"type\": \"chart\",\n  \"kind\": \"waterfall\",\n  \"title\": \"Budget for two\",\n  \"unit\": \"$\",\n  \"series\": [\n   {\n    \"points\": [\n     {\n      \"label\": \"Cabin\",\n      \"value\": 780\n     },\n     {\n      \"label\": \"Park entry\",\n      \"value\": 35\n     },\n     {\n      \"label\": \"Fuel\",\n      \"value\": 60\n     },\n     {\n      \"label\": \"Food\",\n      \"value\": 300\n     },\n     {\n      \"label\": \"Bikes\",\n      \"value\": 60\n     },\n     {\n      \"label\": \"Buffer\",\n      \"value\": 100\n     },\n     {\n      \"label\": \"Total\",\n      \"total\": true\n     }\n    ]\n   }\n  ],\n  \"info\": [\n   {\n    \"type\": \"text\",\n    \"text\": \"About $165 under your $1,500, with the cabin at ~$260 a night including tax.\"\n   }\n  ]\n }\n]\n```\n\nAll of it is from the plan above; the prices are still current listings, not a quote for your dates.",
+      "tools": [],
+      "visuals": false,
+      "media": [],
+      "events": [],
+      "error": null,
+      "seconds": 0,
+      "tokens": {
+        "input": 0,
+        "cached": 0,
+        "output": 0,
+        "calls": 0
+      },
+      "score": {
+        "fences": 1,
+        "parsed": true,
+        "kinds": [
+          "timeline",
+          "tiles",
+          "chart"
+        ],
+        "dropped": [],
+        "not_drawn": []
+      }
+    },
+    {
+      "n": 12,
+      "user": "Apple or Microsoft: put them side by side as tabs.",
+      "reply": "Side by side, one tab each; the ⓘ on a price has its 52-week low and the March fall.\n\n```odie-blocks\n[\n {\n  \"type\": \"tabs\",\n  \"tabs\": [\n   {\n    \"label\": \"Apple\",\n    \"children\": [\n     {\n      \"type\": \"kpis\",\n      \"items\": [\n       {\n        \"label\": \"Price now\",\n        \"value\": 341.27,\n        \"unit\": \"$\",\n        \"info\": [\n         {\n          \"type\": \"table\",\n          \"columns\": [\n           \"\",\n           \"\"\n          ],\n          \"rows\": [\n           [\n            \"52-week low\",\n            \"$247.99 · Mar 2026\"\n           ],\n           [\n            \"Up off that low\",\n            \"+37.6%\"\n           ],\n           [\n            \"Peak-to-March-low fall\",\n            \"−11%\"\n           ]\n          ]\n         }\n        ]\n       },\n       {\n        \"label\": \"1-year return\",\n        \"value\": 35.3,\n        \"unit\": \"%\"\n       }\n      ]\n     },\n     {\n      \"type\": \"text\",\n      \"text\": \"The steadier of the two: a slow grind up through the spring, only an 11% dip around March.\"\n     }\n    ]\n   },\n   {\n    \"label\": \"Microsoft\",\n    \"children\": [\n     {\n      \"type\": \"kpis\",\n      \"items\": [\n       {\n        \"label\": \"Price now\",\n        \"value\": 543.45,\n        \"unit\": \"$\",\n        \"info\": [\n         {\n          \"type\": \"table\",\n          \"columns\": [\n           \"\",\n           \"\"\n          ],\n          \"rows\": [\n           [\n            \"52-week low\",\n            \"$356.77 · Mar 2026\"\n           ],\n           [\n            \"Up off that low\",\n            \"+52.3%\"\n           ],\n           [\n            \"Peak-to-March-low fall\",\n            \"−32%\"\n           ]\n          ]\n         }\n        ]\n       },\n       {\n        \"label\": \"1-year return\",\n        \"value\": 5.8,\n        \"unit\": \"%\"\n       }\n      ]\n     },\n     {\n      \"type\": \"text\",\n      \"text\": \"The rougher ride: $523 in October 2025 down to $356.77 in March, then all the way back.\"\n     }\n    ]\n   }\n  ]\n },\n {\n  \"type\": \"table\",\n  \"columns\": [\n   \"\",\n   \"Apple (AAPL)\",\n   \"Microsoft (MSFT)\"\n  ],\n  \"rows\": [\n   [\n    \"1-year return\",\n    \":badge[+35.3%]{good}\",\n    \"+5.8%\"\n   ],\n   [\n    \"Up off the March low\",\n    \"+37.6%\",\n    \":badge[+52.3%]{good}\"\n   ],\n   {\n    \"cells\": [\n     \"Peak-to-March-low fall\",\n     \"−11%\",\n     \"−32%\"\n    ],\n    \"info\": [\n     {\n      \"type\": \"text\",\n      \"text\": \"Microsoft slid from $523 in October 2025 to $356.77 in March 2026; Apple's worst dip was about 11%, around March.\"\n     }\n    ],\n    \"info_title\": \"The March fall\"\n   }\n  ],\n  \"caption\": \"Prices from Yahoo Finance, delayed.\"\n },\n {\n  \"type\": \"chart\",\n  \"kind\": \"range\",\n  \"title\": \"52-week low to high, $\",\n  \"unit\": \"$\",\n  \"x\": [\n   \"Apple\",\n   \"Microsoft\"\n  ],\n  \"series\": [\n   {\n    \"name\": \"Low to high\",\n    \"low\": [\n     247.99,\n     356.77\n    ],\n    \"high\": [\n     341.27,\n     543.45\n    ],\n    \"now\": [\n     341.27,\n     543.45\n    ]\n   }\n  ]\n },\n {\n  \"type\": \"tiles\",\n  \"items\": [\n   {\n    \"title\": \"Retry the fundamentals\",\n    \"subtitle\": \"Revenue and margins, last 4 quarters\",\n    \"icon\": \"chart\",\n    \"run\": \"Retry the last four quarters of results for Apple and Microsoft\"\n   },\n   {\n    \"title\": \"Analyze Apple\",\n    \"subtitle\": \"AAPL, last 4 quarters\",\n    \"icon\": \"spark\",\n    \"run\": \"Analyze Apple Inc. (AAPL): last 4 quarters\"\n   },\n   {\n    \"title\": \"Analyze Microsoft\",\n    \"subtitle\": \"MSFT, last 4 quarters\",\n    \"icon\": \"spark\",\n    \"run\": \"Analyze Microsoft Corporation (MSFT): last 4 quarters\"\n   }\n  ]\n },\n {\n  \"type\": \"source\",\n  \"text\": \"Yahoo Finance · AAPL and MSFT · 1 year to 14 Oct 2026 (may be delayed)\"\n }\n]\n```\n\nBoth are at their 52-week highs, so the range ends where the dot is.",
+      "tools": [],
+      "visuals": false,
+      "media": [],
+      "events": [],
+      "error": null,
+      "seconds": 0,
+      "tokens": {
+        "input": 0,
+        "cached": 0,
+        "output": 0,
+        "calls": 0
+      },
+      "score": {
+        "fences": 1,
+        "parsed": true,
+        "kinds": [
+          "tabs",
+          "kpis",
+          "text",
+          "kpis",
+          "text",
+          "table",
+          "chart",
+          "tiles",
+          "source"
+        ],
+        "dropped": [],
+        "not_drawn": []
+      }
     }
   ],
   "conversation": "sample-chat",

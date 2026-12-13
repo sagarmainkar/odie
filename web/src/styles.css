@@ -414,6 +414,14 @@ figure.chart:not(.chart-wide) { max-width: 720px; }
 @keyframes tooltip-in { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
 .tooltip[data-side="below"] { animation-name: tooltip-in-below; }
 @keyframes tooltip-in-below { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: none; } }
+/* An item's details as a popover beside its ⓘ (blocks/Details.tsx), on a window 640px or wider: the chart card's look,
+   solid enough to read over the reply under it. On a phone they open as a sheet (.details-sheet) instead. */
+.details-pop { border: 1px solid var(--t-line-2); background: var(--t-surface-2); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+  box-shadow: 0 18px 40px -18px rgba(0,0,0,.35); color: var(--t-ink); }
+:root[data-style="paper"] .details-pop { -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+/* A chart with details has its ⓘ in its top-right corner (Blocks.tsx): its caption row leaves it room. */
+.chart-with-details figcaption { padding-right: 34px; }
+.chart-with-details:not(:has(.chart-wide)) { max-width: 720px; }  /* the ⓘ stays on the chart, as figure.chart is capped */
 @media (prefers-reduced-motion: reduce) { .tooltip { animation: none; } }
 
 /* Up next cards: the soft surface like every card, the date in a quiet well inside it; the kind is said by its chip
@@ -654,3 +662,18 @@ figure.chart:not(.chart-wide) { max-width: 720px; }
 .masthead-strip { margin: 0; padding: 8px 0 9px; border-bottom: 1px solid var(--t-ink); text-align: center;
   font-size: 11.5px; line-height: 16px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--t-ink-2); }
 .masthead-needs { color: var(--t-warn-ink); }
+
+/* ---------- Chart kinds added 13 Dec 2026 (ScatterChart, WaterfallChart, ColumnMarks' histogram and range, and the
+   nine stats kinds in StatCharts.tsx): the text and marks they draw beyond the shared chart rules above. ---------- */
+.chart-band { fill-opacity: .22; stroke-width: 1.25; }
+.chart-gauge-big { font-weight: 800; letter-spacing: -0.03em; fill: var(--t-ink); font-variant-numeric: tabular-nums; }
+.chart-gauge-sub { font-size: 12px; fill: var(--t-muted); }
+.chart-funnel-label, .chart-bullet-label { fill: var(--t-ink-2); font-size: 12px; }
+.chart-funnel-value { font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.chart-funnel-conv, .chart-bullet-num { font-variant-numeric: tabular-nums; }
+.chart-bullet-num { font-size: 12px; }
+.chart-radar-name { fill: var(--t-ink-2); font-size: 12px; }
+.chart-bubble-name { fill: var(--t-ink-2); font-size: 11.5px; }
+.chart-treemap-label { font-size: 12.5px; font-weight: 650; fill: var(--t-ink); pointer-events: none; }
+.chart-treemap-value { font-size: 12px; fill: var(--t-ink-2); font-variant-numeric: tabular-nums; pointer-events: none; }
+.chart-treemap-tile { cursor: pointer; }

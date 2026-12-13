@@ -14,3 +14,5 @@
 | 8 | Split a $7,000 monthly budget across rent, food, Lily's school, travel | chart, callout · search_notes, search_memories | 6.6 s |
 | 9 | Show my gym attendance this month as a heat map: Monday, Wednesday and | heatmap · update_memory, odie_features | 7.5 s |
 | 10 | Make me four flashcards on how Atlas's health score works. | flip · search_notes | 8.9 s |
+| 11 | Show Saturday of the Yosemite trip again with the details behind a tap, the cabins as cards, and the budget as steps. | timeline, tiles, chart (waterfall), with details · written by hand | – |
+| 12 | Apple or Microsoft: put them side by side as tabs. | tabs, kpis, text, table, chart (range), tiles, source, with details · written by hand | – |

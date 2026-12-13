@@ -1,7 +1,8 @@
-import { useContext } from "react";
+import { useContext, type ReactNode } from "react";
 import { Icon } from "../components/Icon";
 import { PrivateReply } from "../privateReply";
 import { ChatActions } from "./ChatActions";
+import { useDetails } from "./useDetails";
 import { InCard } from "./InCard";
 import { InlineText } from "./InlineText";
 import type { ListItem } from "./parse";
@@ -9,7 +10,7 @@ import { avatarColour, initialOf, rowLead } from "./rowAvatar";
 
 /** Rich rows: a rank number or an icon or photo (or, with neither, the title's first letter in a coloured circle), a
  *  title and a line under it, a value on the right. A row with run sends a message when tapped; a row with url opens
- *  the page. */
+ *  the page. A row with details has an ⓘ at its end, beside (never inside) the part that sends or opens. */
 export function List({ title, ranked, items }: { title?: string; ranked: boolean; items: ListItem[] }) {
   const inCard = useContext(InCard);
   const frame = inCard ? "my-2" : "surface rounded-tile my-2 overflow-hidden";
@@ -24,9 +25,11 @@ export function List({ title, ranked, items }: { title?: string; ranked: boolean
 function ListRow({ item, rank, flush }: { item: ListItem; rank: number | null; flush: boolean }) {
   const { send, busy } = useContext(ChatActions);
   const held = useContext(PrivateReply);  // a private chat's rows go without their web photos
+  const details = useDetails({ info: item.info, infoTitle: item.infoTitle, title: item.title, meta: item.subtitle });
   const lead = rowLead(item, rank !== null, held);
+  const edge = "border-t border-line first:border-t-0";
   const padding = flush ? "py-3" : "px-4 py-3";
-  const rowClass = `w-full flex items-center gap-3 ${padding} text-left border-t border-line first:border-t-0`;
+  const tapClass = `w-full flex items-center gap-3 ${padding} text-left`;
 
   const body = (
     <>
@@ -51,14 +54,24 @@ function ListRow({ item, rank, flush }: { item: ListItem; rank: number | null; f
     </>
   );
 
+  let row: ReactNode;
   if (item.run) {
     const run = item.run;
-    return <button type="button" disabled={busy} onClick={() => send(run)} className={`${rowClass} active:bg-well`}>{body}</button>;
+    row = <button type="button" disabled={busy} onClick={() => send(run)} className={`${tapClass} active:bg-well`}>{body}</button>;
+  } else if (item.url) {
+    row = <a href={item.url} target="_blank" rel="noreferrer" className={`${tapClass} block-tap active:bg-well`}>{body}</a>;
+  } else {
+    row = <div className={tapClass}>{body}</div>;
   }
-  if (item.url) {
-    return <a href={item.url} target="_blank" rel="noreferrer" className={`${rowClass} block-tap active:bg-well`}>{body}</a>;
-  }
-  return <div className={rowClass}>{body}</div>;
+  if (!details.has) return <div className={edge}>{row}</div>;
+  // The ⓘ sits beside the row's tap, at the right edge; the row's own right padding moves outside it.
+  const markEdge = flush ? "" : "pr-2";
+  return (
+    <div className={`${edge} flex items-center [&>:first-child]:flex-1 [&>:first-child]:min-w-0 [&>:first-child]:pr-1 ${markEdge}`}>
+      {row}
+      {details.mark}
+    </div>
+  );
 }
 
 function Chevron() {
