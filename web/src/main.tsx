@@ -14,10 +14,12 @@ import "@fontsource-variable/newsreader/wght.css";
 import "@fontsource-variable/newsreader/wght-italic.css";
 import "./styles.css";
 import { initLook, startLookClock } from "./theme";
+import { markHomeScreen } from "./install";
 import { PRIVATE_EVENT, watchPrivate } from "./devices";
 
 window.fetch = watchPrivate(window.fetch.bind(window), () => window.dispatchEvent(new Event(PRIVATE_EVENT)));
 initLook();
+markHomeScreen();
 startLookClock();
 
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);

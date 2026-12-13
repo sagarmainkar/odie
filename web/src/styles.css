@@ -154,6 +154,11 @@ html, body, #root { height: 100%; }
 html { background: var(--t-ground); }
 body { margin: 0; color: var(--t-ink); font-family: var(--font-body); -webkit-font-smoothing: antialiased; overscroll-behavior: none; }
 .safe-top { padding-top: max(20px, env(safe-area-inset-top)); }
+/* Opened from an iPhone's Home Screen, recent iOS draws its own blur over the top of the page, to about 23px below the
+   status bar, and nothing in a page can switch it off (WebKit bug 301994; install.ts sitsUnderSystemBlur). The chat's
+   top bar stays put while the chat scrolls, so its face and name sat in that blur; it starts 24px lower there. Pages
+   that scroll as a whole are left alone: their words pass under the blur and out again, as in any iPhone app. */
+:root[data-home-screen="ios"] .chat-head.safe-top { padding-top: calc(env(safe-area-inset-top) + 24px); }
 .safe-bottom { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
