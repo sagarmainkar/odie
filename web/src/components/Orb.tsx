@@ -1,6 +1,8 @@
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { gradientIds } from "../faceIds";
 import { motion } from "framer-motion";
+import { showsSleepLetters, showsSparks, useMood } from "../faceMood";
+import { followWithEyes } from "../faceFollow";
 
 export type OrbState = "idle" | "listening" | "thinking" | "speaking" | "approval";
 
@@ -9,19 +11,35 @@ export function moodClass(state: OrbState): string {
   return state === "idle" ? "breathe" : `is-${state}`;
 }
 
+// The six sparks of a finished job, each flying out at 60° from the last.
+const SPARK_COLOURS = ["#FFC27A", "#FF9CC8", "#7DE0FF", "#B08BFF", "#FFE08A", "#7D8CFF"];
+
 /**
  * Odie's presence: a face. One colour and still when idle (a blink now and then); listening it opens its eyes wide
  * and breathes faster; thinking it rolls its eyes under a spinning dotted ring and turns iridescent; speaking it
  * moves its mouth; waiting for a tap it raises a brow in a warm glow. The same face is the app's icon. All the motion
- * is CSS (styles.css, .face-*), so it costs nothing while idle and stops under reduced motion.
+ * is CSS (styles.css and face.css, .face-*), so it costs nothing while idle and stops under reduced motion.
+ *
+ * An `alive` face (the big face on an empty chat, Talk's, the rail's and Pulse's corner) is a character too: its eyes
+ * follow the pointer and the caret (faceFollow.ts), and while idle it smiles when a job finishes, winces when
+ * something fails and dozes late at night (faceMood.ts). Its mood is a data-mood the CSS draws.
  */
-export function Orb({ state = "idle", size = 40, halo = false, light = 0 }: { state?: OrbState; size?: number; halo?: boolean; light?: number }) {
+export function Orb({ state = "idle", size = 40, halo = false, light = 0, alive = false }: { state?: OrbState; size?: number; halo?: boolean; light?: number; alive?: boolean }) {
   const mood = moodClass(state);
   const ids = gradientIds(useId());
+  const face = useRef<HTMLSpanElement>(null);
+  const character = useMood(state, alive);
+  useEffect(() => {
+    if (!alive || !face.current) return;
+    return followWithEyes(face.current);
+  }, [alive]);
   // The thinking and speaking body fill is this face's iris (styles.css reads it as --iris).
   const style = { width: size, height: size, ["--s" as string]: `${size}px`, ["--iris" as string]: `url(#${ids.iris})` };
+  let dataMood: string | undefined;
+  if (character !== "none") dataMood = character;
   return (
-    <span className={`orb ${mood} ${halo ? "orb-halo" : ""} ${light ? `light-${light}` : ""}`} style={style} role="img" aria-label={state}>
+    <span ref={face} className={`orb ${mood} ${halo ? "orb-halo" : ""} ${light ? `light-${light}` : ""} ${alive ? "orb-alive" : ""}`} style={style}
+      data-mood={dataMood} role="img" aria-label={state}>
       <svg className="face" viewBox="-100 -100 200 200" aria-hidden="true">
         <defs>
           <linearGradient id={ids.iris} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#7D8CFF" /><stop offset=".55" stopColor="#B08BFF" /><stop offset="1" stopColor="#FF9CC8" /></linearGradient>
@@ -41,8 +59,29 @@ export function Orb({ state = "idle", size = 40, halo = false, light = 0 }: { st
           </g>
         ))}
         <path className="face-mouth" d="M-14 28 Q0 42 14 28" fill="none" strokeWidth="6" strokeLinecap="round" />
+        {alive && <MoodParts sleepLetters={showsSleepLetters(size)} />}
       </svg>
+      {alive && showsSparks(size) && SPARK_COLOURS.map((colour, i) => {
+        const angle = (i * 60 * Math.PI) / 180;
+        const spark = { background: colour, ["--ux" as string]: Math.cos(angle).toFixed(3), ["--uy" as string]: Math.sin(angle).toFixed(3) };
+        return <i key={colour} className="face-spark" style={spark} aria-hidden="true" />;
+      })}
     </span>
+  );
+}
+
+/** The alive face's other eyes and mouths, hidden until its mood shows them (face.css): arched happy eyes and a grin,
+ *  the wince's "> <" eyes and a wavy mouth, a round mouth that opens with the voice in Talk, and the "z" of a doze. */
+function MoodParts({ sleepLetters }: { sleepLetters: boolean }) {
+  return (
+    <>
+      <g className="face-happy face-line"><path d="M-46 -2 Q-30 -26 -14 -2" /><path d="M14 -2 Q30 -26 46 -2" /></g>
+      <g className="face-wince face-line"><path d="M-44 -22 L-20 -10 L-44 2" /><path d="M44 -22 L20 -10 L44 2" /></g>
+      <path className="face-grin" d="M-24 22 Q0 56 24 22 Z" fill="#1C1B22" />
+      <path className="face-wavy face-line" d="M-20 36 q5 -9 10 0 t10 0 t10 0 t10 0" />
+      <ellipse className="face-o" cx="0" cy="32" rx="10" ry="11" fill="#1C1B22" />
+      {sleepLetters && <g className="face-z"><text x="74" y="-62">z</text><text x="74" y="-62">z</text><text x="74" y="-62">z</text></g>}
+    </>
   );
 }
 

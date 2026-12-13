@@ -13,6 +13,8 @@ import "@fontsource-variable/fraunces/opsz.css";
 import "@fontsource-variable/newsreader/wght.css";
 import "@fontsource-variable/newsreader/wght-italic.css";
 import "./styles.css";
+import "./face.css";
+import "./edge-glow.css";
 import { initLook, startLookClock } from "./theme";
 import { markHomeScreen } from "./install";
 import { PRIVATE_EVENT, watchPrivate } from "./devices";

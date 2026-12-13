@@ -38,6 +38,9 @@ import { fromHistory, settled, toolDone, toolStarted, toolWaiting, withStepEvent
 import { foldTurns, turnSoFar, withTurnEvent, type HistoryItem } from "../turns";
 import { replyLine, type ReplyUsage } from "../usage";
 import { ToBody } from "../components/ToBody";
+import { EdgeGlow } from "../components/EdgeGlow";
+import { chatGlow } from "../glow";
+import { wince } from "../faceMood";
 import { CodeBlock } from "../components/CodeBlock";
 import { CopyButton } from "../components/CopyButton";
 import { ShareWords } from "../components/ShareButton";
@@ -314,7 +317,7 @@ function TimeDivider({ ts }: { ts: number }) {
   );
 }
 
-export function Chat({ orb, setOrb }: { orb: OrbState; setOrb: (s: OrbState) => void }) {
+export function Chat({ orb, setOrb, chatShown = true }: { orb: OrbState; setOrb: (s: OrbState) => void; chatShown?: boolean }) {
   // The count on Back to Pulse: what the picked one's background watch flagged that its Pulse hasn't shown yet. Chat
   // stays mounted, so it's read again each time chat comes back into view, and on a switch of personality.
   const [needYou, setNeedYou] = useState(0);
@@ -655,7 +658,7 @@ export function Chat({ orb, setOrb }: { orb: OrbState; setOrb: (s: OrbState) => 
         const h = await getJSON<H>(historyUrl("limit=2"));
         if (replyArrived(h.items, sentAt)) { stop(); await loadHistory(); return; }
       } catch { /* still offline */ }
-      if (tries >= 100) { stop(); setMsgs((m) => m.map((x) => (x.awaiting ? { ...x, awaiting: false, error: "connection dropped" } : x))); }
+      if (tries >= 100) { stop(); wince(); setMsgs((m) => m.map((x) => (x.awaiting ? { ...x, awaiting: false, error: "connection dropped" } : x))); }
     };
     const onVisible = () => { if (document.visibilityState === "visible") void check(); };
     const stop = () => {
@@ -731,7 +734,7 @@ export function Chat({ orb, setOrb }: { orb: OrbState; setOrb: (s: OrbState) => 
           patch((l) => ({ ...l, text: streamed, ...replyName(ev), ...(usage ? { usage } : {}) }));
         }
         else if (ev.type === "approval") { askedApproval = true; settle(); setMsgs((m) => m.some((x) => x.approval?.id === (ev as unknown as Approval).id) ? m : [...m, { id: nextId++, fresh: true, role: "approval", text: "", tools: [], ts: Date.now() / 1000, approval: ev as unknown as Approval }]); }
-        else if (ev.type === "error") { ended = true; patch((l) => ({ ...l, error: String(ev.message) })); settle(); }
+        else if (ev.type === "error") { ended = true; patch((l) => ({ ...l, error: String(ev.message) })); settle(); wince(); }
         else if (ev.type === "done") { ended = true; settle(); }
       }
     } catch { /* cut mid-stream, or dropped because it hung while the app was away: handled below */ }
@@ -1032,8 +1035,10 @@ export function Chat({ orb, setOrb }: { orb: OrbState; setOrb: (s: OrbState) => 
   const composerGlass = "chat-composer surface relative z-20 mx-3 mb-[max(env(safe-area-inset-bottom),12px)] rounded-card pt-3 pb-2.5 pl-4 pr-2.5";
   const composerCrisp = "chat-composer relative z-20 mx-3 mb-[max(env(safe-area-inset-bottom),12px)] pt-2";
 
+  const talkOpen = talking || talkAudio !== null;
   return (
     <div className="flex h-full">
+      <EdgeGlow strength={chatGlow(busy, chatShown, talkOpen)} />
       {wide && !crisp && <ThreadsSidebar open={sidebar.open} onHide={hideSidebar} hideRef={hideThreadsRef} current={thread?.id ?? null} pickThread={pickThread}
         onOpen={setThread} onNewChat={() => void newChat()} reload={threadsReload} />}
       <div className="relative flex flex-col h-full flex-1 min-w-0">
@@ -1127,14 +1132,14 @@ export function Chat({ orb, setOrb }: { orb: OrbState; setOrb: (s: OrbState) => 
             {msgs.length === 0 && historyLoading && <ChatSkeleton />}
             {msgs.length === 0 && !historyLoading && pick !== "" && (
               <div className="min-h-[60dvh] flex flex-col items-center justify-center text-center pt-5">
-                <Avatar size={132} halo who={picked} light={lightOf(pick)} />
+                <Avatar size={132} halo who={picked} light={lightOf(pick)} alive />
                 <h2 className="text-display font-bold tracking-[-0.02em] mt-7">Say hello to {name}.</h2>
                 <p className="text-muted mt-1.5 max-w-[30ch]">What you say here stays in {name}'s own threads and memory.</p>
               </div>
             )}
             {msgs.length === 0 && !historyLoading && pick === "" && !morningReady && (() => { const g = greetingParts(); return (
               <div className="min-h-[60dvh] flex flex-col items-center justify-center text-center pt-5">
-                <Orb size={150} halo />
+                <Orb size={150} halo alive />
                 <h2 className="text-display font-bold tracking-[-0.02em] mt-7">{g.lead} <span className="serif text-display-lg">{g.accent}</span>{you ? `, ${you}` : ""}</h2>
                 <p className="text-muted mt-1.5">What can I do for you?</p>
                 <div className="self-start font-bold mt-8 mb-3">Try one of these</div>

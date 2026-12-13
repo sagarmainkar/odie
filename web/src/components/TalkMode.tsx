@@ -2,6 +2,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { SpeakingBars, type OrbState } from "./Orb";
 import { Avatar } from "./Avatar";
+import { EdgeGlow } from "./EdgeGlow";
+import { talkBreath, talkGlow } from "../glow";
 import { Wash } from "./Wash";
 import { Icon } from "./Icon";
 import { usePersona } from "../persona";
@@ -151,6 +153,8 @@ export function TalkMode({ onClose }: { onClose: () => void }) {
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.24 }}
       className="fixed inset-0 z-50 isolate flex flex-col items-center text-center text-ink safe-top safe-bottom px-6" role="dialog" aria-label={`Talking with ${name}`}>
       <Wash />
+      {/* The voice plays from a WebRTC stream with no meter here, so the glow pulses gently while she speaks. */}
+      <EdgeGlow strength={talkGlow(phase, muted)} breath={talkBreath(phase, false)} />
       <audio ref={audio} autoPlay playsInline />
       <div className="w-full flex items-center justify-between">
         <button onClick={end} aria-label="Back to chat" className="pill w-11 px-0"><Icon name="back" /></button>
@@ -161,7 +165,7 @@ export function TalkMode({ onClose }: { onClose: () => void }) {
         <div className="relative grid place-items-center">
           <span aria-hidden="true" className="absolute w-[330px] h-[330px] rounded-full blur-[60px] opacity-55 bg-[conic-gradient(from_0deg,#8fdcff,#b9a8ff,#ffb0dc,#ffe0a8,#8fdcff)] animate-[orb-spin_16s_linear_infinite]" />
           <motion.button type="button" onClick={interrupt} aria-label={phase === "speaking" ? "Interrupt" : name} className="relative">
-            <Avatar state={orb} size={210} halo />
+            <Avatar state={orb} size={210} halo alive />
           </motion.button>
         </div>
         <div className="mt-11 h-5 text-ui font-bold text-muted flex items-center gap-2">{phase === "speaking" && !muted && <SpeakingBars />}{muted ? "Muted" : STATUS[phase]}</div>

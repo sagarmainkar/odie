@@ -58,7 +58,7 @@ export function CrispSidebar({ tab, caps, pending, orb, updateReady }: { tab: Ta
         <div className="flex items-center gap-2 px-4 pt-2.5 pb-3">
           <button type="button" onClick={() => setSwitcherOpen(true)} aria-haspopup="dialog" aria-label={`Switch personality. Talking to ${picked.name}`}
             className="flex-1 min-w-0 flex items-center gap-2 rounded-full -ml-1 pl-1 pr-2 py-1 text-left side-hoverable">
-            <Avatar size={22} state={orb} who={picked} light={lightOf(pick)} />
+            <Avatar size={22} state={orb} who={picked} light={lightOf(pick)} alive />
             <span className="side-name truncate">{picked.name}</span>
           </button>
           <RoundButton icon="pencil" label="New chat" onClick={startNewChat} />

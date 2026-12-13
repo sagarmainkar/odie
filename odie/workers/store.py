@@ -44,14 +44,14 @@ class Job:
         return self.started_by == "odie"
 
 
-def _tell_faces(store: Store, job_id: str) -> None:
+def _tell_faces(store: Store, job_id: str, status: str = "") -> None:
     """A job was queued, started, took a step or ended: the app's faces read their list again (odie.running), for the
-    job's owner only."""
+    job's owner only. `status`: the job's new status, so an ending can be told."""
     from odie import running
     row = store.one("select personality from jobs where id=?", (job_id,))
     if row is None:
         return
-    running.changed(row["personality"] or "")
+    running.changed(row["personality"] or "", status)
 
 
 def new_id() -> str:
@@ -111,7 +111,7 @@ def ended(store: Store, job_id: str, status: str, outcome: str | None = None, re
         raise ValueError(f"not an end: {status}")
     store.execute("update jobs set status=?, outcome=?, report=?, error=?, ended_at=? where id=?",
                   (status, outcome, report, error, now_iso(), job_id))
-    _tell_faces(store, job_id)
+    _tell_faces(store, job_id, status)
 
 
 def queued_again(store: Store, job_id: str, allowed: list) -> None:

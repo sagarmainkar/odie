@@ -10,6 +10,8 @@ import { TalkSentences } from "../talk/sentences";
 import { canInterrupt, faceFor, type TalkPhase } from "../talk/phase";
 import { TalkSpeaker } from "../talk/speaker";
 import { Avatar } from "./Avatar";
+import { EdgeGlow } from "./EdgeGlow";
+import { talkBreath, talkGlow } from "../glow";
 import { SpeakingBars } from "./Orb";
 import { Icon } from "./Icon";
 import { Wash } from "./Wash";
@@ -45,6 +47,8 @@ export function LocalTalk({ audio, onClose, send, replyId, replyText, busy }: Pr
   const gatherer = useRef<Gatherer | null>(null);
   const latestReply = useRef<number | null>(replyId);
   latestReply.current = replyId;
+  const faceWrap = useRef<HTMLDivElement>(null);
+  const glow = useRef<HTMLDivElement>(null);
 
   function moveTo(next: TalkPhase) {
     phaseRef.current = next;
@@ -135,6 +139,24 @@ export function LocalTalk({ audio, onClose, send, replyId, replyText, busy }: Pr
     });
   }, [replyId, replyText, busy]);  // eslint-disable-line react-hooks/exhaustive-deps
 
+  // While Odie speaks, the face's mouth and the glow follow the voice's loudness, once a frame, as --amp (face.css,
+  // edge-glow.css): no React render per frame. The level is eased a little so the mouth doesn't flicker.
+  useEffect(() => {
+    if (phase !== "speaking") return;
+    let frame = 0;
+    let loud = 0;
+    const follow = () => {
+      const heard = speaker.current?.level() ?? 0;
+      loud += (heard - loud) * 0.35;
+      const mouthOpen = 0.25 + 0.95 * loud;  // the round mouth's height, from nearly shut to wide
+      faceWrap.current?.style.setProperty("--amp", mouthOpen.toFixed(2));
+      glow.current?.style.setProperty("--amp", loud.toFixed(2));
+      frame = requestAnimationFrame(follow);
+    };
+    frame = requestAnimationFrame(follow);
+    return () => cancelAnimationFrame(frame);
+  }, [phase]);
+
   function interrupt() {
     void audio.resume();  // a tap: the phone lets audio go on again if it had stopped it
     const now = turn.current;
@@ -154,6 +176,7 @@ export function LocalTalk({ audio, onClose, send, replyId, replyText, busy }: Pr
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.24 }}
       className="fixed inset-0 z-50 isolate flex flex-col items-center text-center text-ink safe-top safe-bottom px-6" role="dialog" aria-label={`Talking with ${name}`}>
       <Wash />
+      <EdgeGlow strength={talkGlow(phase, false)} breath={talkBreath(phase, true)} levelRef={glow} />
       <div className="w-full flex items-center justify-between">
         <button onClick={end} aria-label="Back to chat" className="pill w-11 px-0"><Icon name="back" /></button>
         <span className="chip chip-soft">{name}</span>
@@ -162,7 +185,7 @@ export function LocalTalk({ audio, onClose, send, replyId, replyText, busy }: Pr
       <div className="flex-1 w-full flex flex-col items-center justify-center">
         <div className="relative grid place-items-center">
           <span aria-hidden="true" className="absolute w-[330px] h-[330px] rounded-full blur-[60px] opacity-55 bg-[conic-gradient(from_0deg,#8fdcff,#b9a8ff,#ffb0dc,#ffe0a8,#8fdcff)] animate-[orb-spin_16s_linear_infinite]" />
-          <Avatar state={faceFor(phase)} size={210} halo />
+          <div ref={faceWrap} data-voice-level="" className="flex"><Avatar state={faceFor(phase)} size={210} halo alive /></div>
         </div>
         <div className="mt-11 h-5 text-ui font-bold text-muted flex items-center gap-2">
           {phase === "speaking" && <SpeakingBars />}{STATUS[phase]}

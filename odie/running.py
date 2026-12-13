@@ -12,7 +12,9 @@ decks, research), in one shape:
 
 A Worker's steps are its tool names only (the app turns them into words with the chat's own step labels): never a
 tool's arguments or results. When the list changes (a job queued, started, took a step, changed phase or ended) one
-small event goes on the live stream, {"type": "running", "owner": ""}, and the app reads the list again."""
+small event goes on the live stream, {"type": "running", "owner": ""}, and the app reads the list again. When a job
+has just finished well or failed, the event also says so ({"ended": "done"} or {"ended": "failed"}): the app's big face
+smiles or winces."""
 from __future__ import annotations
 
 import logging
@@ -30,14 +32,30 @@ def listen_on(bus) -> None:
     _bus = bus
 
 
-def changed(owner: str) -> None:
+def ending(status: str) -> str:
+    """How a job's new status ends it, for the app's face: "done" and "failed" are told; a job stopped by hand, or a
+    status that is no ending, is not.
+      "done" -> "done";  "failed" -> "failed";  "stopped" -> "";  "running" -> "" """
+    if status in ("done", "failed"):
+        return status
+    return ""
+
+
+def changed(owner: str, status: str = "") -> None:
     """The list of what is going on changed for this owner ("" everyday Odie, else a personality's id): one event on
-    the live stream, carrying nothing but whose list it is. The stream sends a personality's only to an app that
-    picked it (odie.personalities.event_for_stream). Never raises: a face that is late never stops a job."""
+    the live stream, carrying whose list it is and, when a job just finished well or failed (`status`), how it ended.
+    The stream sends a personality's only to an app that picked it (odie.personalities.event_for_stream). Never
+    raises: a face that is late never stops a job.
+      changed("", "running") -> {"type": "running", "owner": ""}
+      changed("", "done")    -> {"type": "running", "owner": "", "ended": "done"}"""
     if _bus is None:
         return
+    event = {"type": "running", "owner": owner}
+    end = ending(status)
+    if end:
+        event["ended"] = end
     try:
-        _bus.emit({"type": "running", "owner": owner})
+        _bus.emit(event)
     except Exception:  # the job goes on whatever the stream does
         log.warning("couldn't tell the app that the running list changed", exc_info=True)
 
