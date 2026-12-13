@@ -16,10 +16,13 @@ export type FenceShown =
   | { as: "code" };                     // a plain code box
 
 /**
- * Decides how the chat shows a fence, from its language and text. Worked examples:
+ * Decides how the chat shows a fence, from its language and text, and whether the reply it is in is finished (no more
+ * of it is coming). Worked examples:
  *   ("odie-blocks", '[{"type":"divider"}]')          → blocks
  *   ("odie-blocks", '[{"type":"divider"}')           → waiting (no closing "]": still streaming in)
  *   ("odie-blocks", '[{"type": divider}]')           → broken (ends in "]" but isn't JSON)
+ *   ("odie-blocks", '[{"type":"divider"}', finished) → blocks (the reply is over: the missing "]" is added)
+ *   ("odie-blocks", '[{"type": "divi', finished)     → broken (the reply is over and it still isn't JSON)
  *   ("odie-images", '{"images":[{"url":"https://…"}]}') → images
  *   ("json", '{"type":"bar","x":[…],"series":[…]}')  → chart (a chart written in a json fence is still drawn)
  *   ("mermaid", "flowchart TD\n  A --> B")         → diagram (one with a mistake shows its text and a note)
@@ -27,12 +30,13 @@ export type FenceShown =
  *   ("json", '{"a": 1}')                             → code
  *   ("python", "print(1)")                           → code
  */
-export function howChatShowsFence(lang: string, code: string): FenceShown {
+export function howChatShowsFence(lang: string, code: string, finished = false): FenceShown {
   const end = code.trim();
   if (lang === "odie-blocks") {
-    const blocks = parseBlocks(code);
+    const blocks = parseBlocks(code, finished);
     if (blocks) return { as: "blocks", blocks };
-    if (!end.endsWith("]")) return { as: "waiting" };
+    const mayStillArrive = !finished && !end.endsWith("]");
+    if (mayStillArrive) return { as: "waiting" };
     return { as: "broken" };
   }
   if (lang === "odie-images" || lang === "images") {

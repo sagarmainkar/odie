@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { badge } from "../watch";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { liveLabel, useLive } from "../live";
 import { loadThinking, saveThinking, thinkingAfter, type ChatThinking } from "../thinking";
@@ -103,22 +103,30 @@ export function afterLastNewChat<T extends { role: string; text: string }>(items
   return i < 0 ? { items, cut: false } : { items: items.slice(i + 1), cut: true };
 }
 
+/** One fenced code block of a reply, drawn as what it is (blocks, a chart, photos, a diagram, a drawing or code).
+ *  `offset` says which fence of the reply this is, for saving its ticks. */
+function Fence({ lang, code, offset }: { lang: string; code: string; offset: number }) {
+  const reply = useContext(ReplyPlace);
+  const finished = !reply?.streaming;  // nothing more of this reply is coming, so a fence cut short can be mended
+  const shown = howChatShowsFence(lang, code, finished);
+  if (shown.as === "blocks") return <Enlarge label="Blocks"><BlocksFence blocks={shown.blocks} source={code} offset={offset} /></Enlarge>;  // none drawable: "Couldn't draw this", readable as text
+  if (shown.as === "broken") return <Blocks blocks={[]} source={code} />;  // finished but broken JSON: say so, never show it as code
+  if (shown.as === "waiting") return <ChartPending />;  // still streaming in
+  if (shown.as === "images") return <ImageStrip spec={shown.spec} />;
+  if (shown.as === "chart") return <Enlarge label="Chart"><ChartBlock spec={shown.spec} /></Enlarge>;
+  if (shown.as === "diagram") return <Enlarge label="Diagram"><Diagram code={code} /></Enlarge>;
+  if (shown.as === "svg") return <SvgBlock svg={shown.svg} />;
+  return <CodeBlock lang={lang} code={code} />;
+}
+
 const mdComponents: Components = {
   pre({ node, children }) {
     const child = Array.isArray(children) ? children[0] : children;
     const props = (child as { props?: { className?: string; children?: ReactNode } })?.props ?? {};
     const lang = (props.className ?? "").replace("language-", "");
     const code = String(props.children ?? "").replace(/\n$/, "");
-    const shown = howChatShowsFence(lang, code);
-    const offset = node?.position?.start.offset ?? 0;  // which fence of the reply this is, for saving its ticks
-    if (shown.as === "blocks") return <Enlarge label="Blocks"><BlocksFence blocks={shown.blocks} source={code} offset={offset} /></Enlarge>;  // none drawable: "Couldn't draw this", readable as text
-    if (shown.as === "broken") return <Blocks blocks={[]} source={code} />;  // finished but broken JSON: say so, never show it as code
-    if (shown.as === "waiting") return <ChartPending />;  // still streaming in
-    if (shown.as === "images") return <ImageStrip spec={shown.spec} />;
-    if (shown.as === "chart") return <Enlarge label="Chart"><ChartBlock spec={shown.spec} /></Enlarge>;
-    if (shown.as === "diagram") return <Enlarge label="Diagram"><Diagram code={code} /></Enlarge>;
-    if (shown.as === "svg") return <SvgBlock svg={shown.svg} />;
-    return <CodeBlock lang={lang} code={code} />;
+    const offset = node?.position?.start.offset ?? 0;
+    return <Fence lang={lang} code={code} offset={offset} />;
   },
   table({ children }) { return <div className="table-wrap" data-visual="table"><table>{children}</table></div>; },
   img({ src, alt }) { return typeof src === "string" && /^(https?:\/\/|\/api\/(photos|media)\/)/.test(src) ? <SafeImage src={src} alt={alt} className="my-2 max-w-full max-h-[320px] rounded-control border border-line object-cover" /> : null; },

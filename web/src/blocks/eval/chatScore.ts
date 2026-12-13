@@ -56,7 +56,8 @@ function snippet(text: string): string {
  * Scores one reply. Worked examples:
  *   "Here:\n```odie-blocks\n[{\"type\":\"divider\"}]\n```" → 1 fence, parsed, kinds ["divider"], nothing not drawn
  *   "```odie-images: {\"images\": […]} ```" (all on one line)  → 0 fences, not drawn [{as: "inline code", …}]
- *   "```odie-blocks\n{\"type\": \"table\" …" (never closed, cut off) → 1 fence, not parsed, [{as: "stuck placeholder"}]
+ *   "```odie-blocks\n{\"type\": \"table\" …" (never closed, cut off mid-value) → 1 fence, not parsed, [{as: "couldn't draw"}]
+ *   "```odie-blocks\n[{\"type\": \"divider\"}" (only its closing brackets missing) → 1 fence, parsed (mended as the chat does)
  *   "Just words."                                               → 0 fences, parsed, nothing drawn, nothing not drawn
  */
 export function scoreChatReply(text: string): ChatReplyScore {
@@ -74,7 +75,7 @@ export function scoreChatReply(text: string): ChatReplyScore {
     const value = node.value ?? "";
     if (node.type === "code") {
       const lang = node.lang ?? "";
-      const shown = howChatShowsFence(lang, value);
+      const shown = howChatShowsFence(lang, value, true)  // a saved reply is finished;
       const meantToDraw = lang.startsWith("odie") || looksLikeAFence(value);
       if (shown.as === "blocks") {
         fences += 1;
