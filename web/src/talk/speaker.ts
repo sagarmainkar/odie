@@ -17,6 +17,21 @@ export async function fetchSpeech(line: TalkLine, signal: AbortSignal): Promise<
 
 const IN_FLIGHT = 2;
 
+/** How loud a slice of sound is, 0 to 1, from an analyser's time-domain bytes (128 is silence): the root mean square
+ *  of the wave, scaled so ordinary speech reaches about 1.
+ *    all 128 (silence) -> 0;  a wave swinging ±32 around 128 -> 1 (about 0.25 of full scale, loud speech)
+ *    a wave swinging ±8 -> 0.25 */
+export function loudness(samples: Uint8Array): number {
+  if (samples.length === 0) return 0;
+  let sum = 0;
+  for (const sample of samples) {
+    const wave = (sample - 128) / 128;
+    sum += wave * wave;
+  }
+  const rms = Math.sqrt(sum / samples.length);
+  return Math.min(1, rms * 4);
+}
+
 export class TalkSpeaker {
   private readonly context: AudioContext;
   private readonly fetcher: Fetcher;
@@ -32,10 +47,25 @@ export class TalkSpeaker {
   /** Told true when the first sentence starts playing, false when the last has been heard (or the voice was cut). */
   onSpeaking: (speaking: boolean) => void = () => {};
   speaking = false;
+  // Every sentence passes through this on its way out, so the face and the glow can follow how loud the voice is. An
+  // analyser only listens: the sound goes through it unchanged and without delay.
+  private readonly meter: AnalyserNode;
+  private readonly meterBytes: Uint8Array<ArrayBuffer>;
 
   constructor(context: AudioContext, fetcher: Fetcher = fetchSpeech) {
     this.context = context;
     this.fetcher = fetcher;
+    this.meter = context.createAnalyser();
+    this.meter.fftSize = 512;
+    this.meter.connect(context.destination);
+    this.meterBytes = new Uint8Array(this.meter.fftSize);
+  }
+
+  /** How loud the voice is right now, 0 to 1 (0 while nothing plays). */
+  level(): number {
+    if (this.playing.length === 0) return 0;
+    this.meter.getByteTimeDomainData(this.meterBytes);
+    return loudness(this.meterBytes);
   }
 
   /** Adds a sentence: its request starts when a slot is free, and it plays in its turn. */
@@ -103,7 +133,7 @@ export class TalkSpeaker {
     if (mine !== this.generation) return;
     const source = this.context.createBufferSource();
     source.buffer = buffer;
-    source.connect(this.context.destination);
+    source.connect(this.meter);
     const start = Math.max(this.context.currentTime + 0.02, this.nextStart);
     this.nextStart = start + buffer.duration;
     this.playing.push(source);

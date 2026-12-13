@@ -1,0 +1,34 @@
+/* ---------- The glow around the screen while Odie works (components/EdgeGlow.tsx, glow.ts) ----------
+   Fixed to the screen's real edge, safe areas ignored. Square in a browser window; in the iPhone's Home Screen app
+   rounded to follow the display's corners (--edge-glow-radius). Two rings: a 2.5px line at .9 and a 7px band blurred
+   9px at .55; faint while Talk listens (.35 and .2). Strength changes cross-fade in .4s. */
+:root { --edge-glow-radius: 0px; }
+:root[data-home-screen="ios"] { --edge-glow-radius: 54px; }
+
+.edge-glow { position: fixed; inset: 0; z-index: 100; pointer-events: none; }
+.edge-rings { position: absolute; inset: 0; }
+.edge-soft, .edge-line { position: absolute; inset: 0; transition: opacity .4s var(--ease-std); }
+.edge-soft { opacity: .55; filter: blur(9px); }
+.edge-line { opacity: .9; }
+.edge-glow[data-strength="faint"] .edge-soft { opacity: .2; }
+.edge-glow[data-strength="faint"] .edge-line { opacity: .35; }
+
+/* A ring-shaped window: the box less its padding. */
+.edge-ring { position: absolute; inset: 0; overflow: hidden; border-radius: var(--edge-glow-radius);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.edge-soft .edge-ring { padding: 7px; }
+.edge-line .edge-ring { padding: 2.5px; }
+
+/* The colour wheel: a small painted canvas drawn big enough to cover the screen's corners as it turns about the
+   screen's middle. */
+.edge-wheel { position: absolute; left: 50%; top: 50%; width: 150vmax; height: 150vmax; margin: -75vmax 0 0 -75vmax; will-change: transform; }
+
+/* While Odie speaks, the glow breathes: with the voice's loudness (--amp, from Talk) or a gentle 1.6s pulse. */
+.edge-glow[data-breath="voice"] .edge-rings { opacity: calc(.55 + .45 * var(--amp, .5)); }
+.edge-glow[data-breath="pulse"] .edge-rings { animation: edge-pulse 1.6s ease-in-out infinite alternate; }
+@keyframes edge-pulse { from { opacity: 1; } to { opacity: .55; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .edge-glow[data-breath="pulse"] .edge-rings { animation: none; }
+}
