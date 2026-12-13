@@ -108,6 +108,7 @@ export function linesIn(prose: string): (TalkLine & { finished: boolean })[] {
  */
 export class TalkSentences {
   private said = 0;
+  private waitingSound = "";  // a sound written on its own, kept for the next line with words
 
   feed(reply: string): TalkLine[] {
     const prose = speechOf(reply);
@@ -127,8 +128,32 @@ export class TalkSentences {
   private take(sentences: TalkLine[]): TalkLine[] {
     const fresh = sentences.slice(this.said);
     this.said = Math.max(this.said, sentences.length);
-    return fresh;
+    return this.withSoundsCarried(fresh);
   }
+
+  /** A line that is only a sound waits and is said at the start of the next line with words: the voice server
+   *  refuses a request with no words in it. A sound with no line after it is dropped.
+   *    ["<laugh>", "Hello there."] → ["<laugh> Hello there."];  ["Done.", "<sigh>"] → ["Done."] (the sigh waits) */
+  private withSoundsCarried(lines: TalkLine[]): TalkLine[] {
+    const out: TalkLine[] = [];
+    for (const line of lines) {
+      if (!hasWords(line.text)) {
+        this.waitingSound = `${this.waitingSound} ${line.text}`.trim();
+        continue;
+      }
+      const text = `${this.waitingSound} ${line.text}`.trim();
+      this.waitingSound = "";
+      out.push({ ...line, text });
+    }
+    return out;
+  }
+}
+
+/** Whether a line has anything to say besides markers.
+ *  "<laugh> Hello." → yes;  "<laugh>" → no;  "<short pause> <sigh>" → no;  "5 < 7" → yes */
+export function hasWords(text: string): boolean {
+  const withoutMarkers = text.replace(/<[a-z :-]+>/gi, " ");
+  return /[\p{L}\p{N}]/u.test(withoutMarkers);
 }
 
 function lineOnly(piece: TalkLine & { finished: boolean }): TalkLine {
