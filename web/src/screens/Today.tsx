@@ -33,6 +33,8 @@ import { userLocale } from "../locale";
 import { useProfile } from "../profile";
 import { useStyle } from "../theme";
 import { Masthead } from "../components/Masthead";
+import { SkyTint, SkyWeather, SunLine } from "../components/PulseSky";
+import { useSkyNow } from "../useSkyNow";
 
 type Ev = { time: string; end?: string; title: string };
 const EASE = [0.2, 0.8, 0.2, 1] as const;
@@ -235,7 +237,10 @@ export function Today() {
   const delay = (s: number) => ({ animationDelay: `${s}s` });
   // Newspaper sets Pulse's head as a masthead; its strip counts what the page holds, done today as Needs you's own
   // "done today" line counts it.
-  const paper = useStyle() === "paper";
+  const style = useStyle();
+  const paper = style === "paper";
+  // Crisp's Pulse follows the day: a tint over the header, and with a known sky the temperature and the sun line.
+  const { sky, now } = useSkyNow(style === "crisp");
   const doneToday = watchClosed.length + notes.length + loopsDone.length + jobsDone.length;
   const counts = { needs: needs?.length ?? 0, onIt: onIt.length, done: doneToday };
   const dateLine = mastheadDateLine(pick, mastheadDate(new Date(), userLocale()), picked.name);
@@ -260,19 +265,25 @@ export function Today() {
           <Masthead dateLine={dateLine} counts={counts}
             corner={<a href="#settings" aria-label="Settings" className="flex"><Avatar size={44} state={approvals.length ? "approval" : "idle"} who={picked} light={lightOf(pick)} /></a>} />
         ) : (
-          <>
+          <SkyTint on={style === "crisp"} sky={sky} now={now}>
             <div className="flex items-center justify-between rise">
               <div className="text-small font-semibold text-muted truncate">{pulseKicker(pick, date, picked.name)}</div>
               <a href="#settings" aria-label="Settings" className="flex"><Avatar size={44} state={approvals.length ? "approval" : "idle"} who={picked} light={lightOf(pick)} /></a>
             </div>
             <div className="rise" style={delay(0.05)}>
-              <h1 className="today-greeting text-[34px] leading-[1.12] font-bold tracking-[-0.025em]">{picked.name}'s <span className="serif text-[40px] text-ink-2">Pulse</span></h1>
+              <div className="flex items-start gap-3">
+                <div className="flex-1 min-w-0">
+                  <h1 className="today-greeting text-[34px] leading-[1.12] font-bold tracking-[-0.025em]">{picked.name}'s <span className="serif text-[40px] text-ink-2">Pulse</span></h1>
+                </div>
+                <SkyWeather sky={sky} now={now} />
+              </div>
               <div className="mt-2.5 flex gap-2 flex-wrap">
                 {(needs?.length ?? 0) > 0 && <span className="chip chip-soft"><i className="w-1.5 h-1.5 rounded-full bg-gold" aria-hidden="true" />{needs?.length} need you</span>}
                 {onIt.length > 0 && <span className="chip chip-soft">{picked.name} is on {onIt.length}</span>}
               </div>
             </div>
-          </>
+            <SunLine sky={sky} now={now} />
+          </SkyTint>
         )}
         {asksToTurnOn(proactive) && (
           <a href="#settings" className="surface rounded-tile px-3.5 py-3 flex items-center gap-3 text-ui rise" style={delay(0.06)}>
@@ -319,7 +330,7 @@ export function Today() {
           )}
         </div>
       ) : (
-        <>
+        <SkyTint on={style === "crisp"} sky={sky} now={now}>
           <div className="flex items-center justify-between rise">
             <div className="text-small font-semibold text-muted whitespace-nowrap">{pulseKicker("", date, "Odie")}</div>
             <div className="flex items-center gap-2">
@@ -328,7 +339,12 @@ export function Today() {
           </div>
 
           <div className="rise" style={delay(0.05)}>
-            <h1 className="today-greeting text-[34px] leading-[1.12] font-bold tracking-[-0.025em]">{g.lead} <span className="serif text-[40px] text-ink-2">{g.accent}</span>{you ? <>,<br />{you}</> : null}</h1>
+            <div className="flex items-start gap-3">
+              <div className="flex-1 min-w-0">
+                <h1 className="today-greeting text-[34px] leading-[1.12] font-bold tracking-[-0.025em]">{g.lead} <span className="serif text-[40px] text-ink-2">{g.accent}</span>{you ? <>,<br />{you}</> : null}</h1>
+              </div>
+              <SkyWeather sky={sky} now={now} />
+            </div>
             <div className="mt-2.5 flex gap-2 flex-wrap">
               {comingUp > 0 && <span className="chip chip-soft">{comingUp} coming up this week</span>}
               {(needs?.length ?? 0) > 0 && <span className="chip chip-soft"><i className="w-1.5 h-1.5 rounded-full bg-gold" aria-hidden="true" />{needs?.length} need you</span>}
@@ -338,7 +354,8 @@ export function Today() {
               ))}
             </div>
           </div>
-        </>
+          <SunLine sky={sky} now={now} />
+        </SkyTint>
       )}
 
       <InstallNudge />
