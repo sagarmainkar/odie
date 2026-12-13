@@ -225,6 +225,26 @@ export function stepsCount(n: number): string {
   return n === 1 ? "1 step" : `${n} steps`;
 }
 
+/** How long the work took, said briefly: whole seconds under a minute, then minutes and seconds.
+ *    48 -> "48s";  0.4 -> "1s";  72 -> "1m 12s";  120 -> "2m" */
+export function workedFor(seconds: number): string {
+  const whole = Math.max(1, Math.round(seconds));
+  if (whole < 60) return `${whole}s`;
+  const minutes = Math.floor(whole / 60);
+  const rest = whole % 60;
+  if (rest === 0) return `${minutes}m`;
+  return `${minutes}m ${rest}s`;
+}
+
+/** The steps line once the work is done: with its time when the app timed it (a reply that streamed in while the chat
+ *  was open), else the count alone (history: the saved events don't say when each step ran).
+ *    (3, 48) -> "Worked for 48s · 3 steps";  (1, undefined) -> "1 step" */
+export function stepsLine(n: number, seconds: number | undefined): string {
+  const count = stepsCount(n);
+  if (seconds === undefined) return count;
+  return `Worked for ${workedFor(seconds)} · ${count}`;
+}
+
 /** A summary cut to at most `max` characters at the end of a word, with "…" when something was left out and no comma
  *  left dangling before it; one word longer than `max` is cut inside the word, as nothing else can fit.
  *    ("Checked trackers, looked back, checked the time", 30) -> "Checked trackers, looked back…"

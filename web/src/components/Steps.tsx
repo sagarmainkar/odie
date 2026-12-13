@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Icon } from "./Icon";
 import { useStyle } from "../theme";
-import { allowedPill, argLine, cutAtWord, metaLine, outputHead, stepsCount, type Tool } from "../steps";
+import { allowedPill, argLine, cutAtWord, metaLine, outputHead, stepsCount, stepsLine, type Tool } from "../steps";
 
 export type { Tool };
 
@@ -151,7 +151,11 @@ function StepRow({ t, spinning, delay }: { t: Tool; spinning: boolean; delay: nu
  * header while it works, steps fading in along a thin line (spinner, then a tick), and once done a quiet summary that
  * opens to show them again. `more`: something else the reply made, joined to the same line once it is done
  * ("26 steps · 8 screenshots"), that opens its own detail under the line. */
-export function Steps({ tools, running, more }: { tools: Tool[]; running: boolean; more?: { label: string; detail: ReactNode } }) {
+export function Steps({ tools, running, more, worked }: {
+  tools: Tool[]; running: boolean; more?: { label: string; detail: ReactNode };
+  /** Seconds from the first step to the reply's first words, when the app timed them. */
+  worked?: number;
+}) {
   const [manual, setManual] = useState<boolean | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const crisp = useStyle() === "crisp";
@@ -167,7 +171,7 @@ export function Steps({ tools, running, more }: { tools: Tool[]; running: boolea
   // Crisp: the line is a small well chip, what it did over the count (or the step running now over "Working"), and
   // the opened list sits in a well under it.
   const count = stepsCount(tools.length);
-  let chipSub = count;
+  let chipSub = stepsLine(tools.length, worked);
   if (working) chipSub = `Working · ${count}`;
   const chip = (
     <button type="button" onClick={() => setManual(!open)} aria-expanded={open}
@@ -189,7 +193,7 @@ export function Steps({ tools, running, more }: { tools: Tool[]; running: boolea
       <button type="button" onClick={() => setManual(!open)} aria-expanded={open}
         className="-mx-1.5 flex w-fit max-w-full min-h-9 items-center gap-2 rounded-inner px-1.5 py-1 text-left active:bg-well">
         <Icon name="spark" size={16} filled className={`shrink-0 ${working ? "text-ink-2" : "text-dim"}`} />
-        {!working && !joined && <span className="shrink-0 text-caption text-dim">{stepsCount(tools.length)} ·</span>}
+        {!working && !joined && <span className="shrink-0 text-caption text-dim">{stepsLine(tools.length, worked)} ·</span>}
         <span role="status" className={`min-w-0 truncate text-ui font-semibold ${working ? "shimmer-text" : "text-ink-2 trace-fade"}`}>{title}</span>
         <span className="flex shrink-0 text-dim transition-transform duration-300" style={{ transform: open ? "rotate(180deg)" : "none" }}>
           <Icon name="expand" size={12} />

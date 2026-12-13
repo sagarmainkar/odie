@@ -6,6 +6,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { FOLD_MS } from "../motion";
 import { Blocks } from "./Blocks";
 import { ChatActions } from "./ChatActions";
 import { List } from "./List";
@@ -69,7 +70,8 @@ function mount(json: unknown, width: number) {
 }
 
 const marks = () => Array.from(document.querySelectorAll<HTMLButtonElement>("[data-info-mark]"));
-const peek = () => document.querySelector<HTMLElement>(".det-peek");
+// An open peek; one that is folding shut (data-closing, for FOLD_MS) no longer counts.
+const peek = () => document.querySelector<HTMLElement>(".det-fold:not([data-closing]) .det-peek");
 const panel = () => document.querySelector<HTMLElement>(".det-panel");
 const escape = () => act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
 
@@ -80,7 +82,7 @@ describe("details", () => {
     expect(marks()[0].getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("opens a peek under the row on a narrow board, focus on its title, the facts and the button inside; Escape closes it", () => {
+  it("opens a peek under the row on a narrow board, focus on its title, the facts and the button inside; Escape closes it", async () => {
     mount(LIST, 358);
     const mark = marks()[0];
     act(() => mark.click());
@@ -99,6 +101,10 @@ describe("details", () => {
     expect(text.indexOf("Rooftop")).toBeGreaterThan(text.indexOf("Hotel Sunrise"));
     escape();
     expect(peek()).toBeNull();
+    // It folds shut in place, then leaves the page.
+    expect(document.querySelector(".det-fold[data-closing]")).not.toBeNull();
+    await act(() => new Promise((done) => setTimeout(done, FOLD_MS + 20)));
+    expect(document.querySelector(".det-peek")).toBeNull();
   });
 
   it("sends from a button inside, as any button does", () => {
@@ -130,7 +136,7 @@ describe("details", () => {
     expect(shown.parentElement?.classList.contains("blocks")).toBe(true);  // in the board, so it scrolls with it
     expect(shown.dataset.side).toBe("right");
     expect(shown.style.visibility).toBe("");
-    expect(shown.style.left).toBe("70px");
+    expect(shown.style.left).toBe("76px");
     expect(shown.style.getPropertyValue("--det-notch")).toBe("24px");
     expect(shown.querySelector(".det-panel-notch")).not.toBeNull();
     expect(peek()).toBeNull();

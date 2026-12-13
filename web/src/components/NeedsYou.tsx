@@ -1,9 +1,13 @@
 import { AnimatePresence, motion } from "framer-motion";
+import { BusyLabel } from "./BusyLabel";
+import { CardSkeleton } from "./Skeleton";
+import { SwipeCard, type SwipeSide } from "./SwipeCard";
 import { useRef, useState } from "react";
-import { badgeTone, busyWord, buttonsOf, knowsAction, menuItems, splitReady, tileColour, type Need, type NeedAction, type WatchNote } from "../needs";
+import { badgeTone, busyWord, buttonsOf, knowsAction, menuItems, splitReady, swipesAway, tileColour, type Need, type NeedAction, type WatchNote } from "../needs";
 import { mediaUrl } from "../media";
 import { Tile } from "./Tile";
 import { Icon } from "./Icon";
+import type { IconName } from "../icons";
 import { Tooltip } from "./Tooltip";
 import { WatchClosed, type WatchClosedItem } from "./WatchClosed";
 import type { JobDone, LoopDone } from "../pulse";
@@ -111,6 +115,13 @@ export function NeedsYou({ items, footer, closed, notes = [], loopsDone = [], jo
       });
     }
   };
+  // A card's swipe side from one of its buttons: the same word, and the same tap. A card without that button
+  // has no side: no Later button -> no swipe left; a Done that keeps the card while it runs -> no swipe right.
+  const swipeSide = (a: NeedAction | undefined, icon: IconName, n: Need): SwipeSide | undefined => {
+    if (!a || !swipesAway(a)) return undefined;
+    const button = a;
+    return { label: button.label, icon, run: () => void tap(n, button) };
+  };
   const doneCount = closed.length + notes.length + loopsDone.length + jobsDone.length;
   return (
     <section className="flex flex-col gap-2.5" aria-label="Needs you">
@@ -118,6 +129,7 @@ export function NeedsYou({ items, footer, closed, notes = [], loopsDone = [], jo
         <div className="text-heading font-bold tracking-[-0.015em] flex-1">Needs you</div>
         {footer && <div className="text-caption text-dim truncate max-w-[65%]">{footer}</div>}
       </div>
+      {items === null && <CardSkeleton />}
       {items !== null && items.length === 0 && (
         // Nothing waiting: one small row, not a big box (the screen's face is at its top right).
         <div className="surface rounded-tile px-3.5 py-3 flex items-center gap-3">
@@ -127,8 +139,10 @@ export function NeedsYou({ items, footer, closed, notes = [], loopsDone = [], jo
       )}
       <AnimatePresence initial={false}>
         {(items ?? []).map((n) => (
-          <motion.div key={n.ref} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97 }}
-            transition={{ duration: 0.2 }} aria-busy={!!busy[n.ref]} className="surface rounded-card px-4 py-3.5 flex flex-col gap-3">
+          <motion.div key={n.ref} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0, paddingTop: 0, paddingBottom: 0, marginBottom: -10 }}
+            transition={{ duration: 0.3, ease: [0.19, 1, 0.22, 1] }} style={{ overflow: "hidden" }} aria-busy={!!busy[n.ref]} className="rounded-card">
+            <SwipeCard className="surface rounded-card px-4 py-3.5 flex flex-col gap-3" still={!!busy[n.ref]} ready={pulseTaps.ok}
+              later={swipeSide(n.later, "clock", n)} done={swipeSide(n.other, "check", n)}>
             <button type="button" onClick={() => ask(n.ask)} className="flex items-start gap-3 text-left">
               <Tile icon={n.icon} color={tileColour(n.icon)} />
               <span className="flex-1 min-w-0">
@@ -196,7 +210,7 @@ export function NeedsYou({ items, footer, closed, notes = [], loopsDone = [], jo
                 <div className="text-small text-muted">Forget this card and everything Odie kept about it? It can't be brought back.</div>
                 <div className="flex gap-2">
                   <button type="button" disabled={!!busy[n.ref]} onClick={() => void menuRun(n, n.more?.find((m) => m.action === "forget"))}
-                    className="pill pill-solid h-9 px-3 text-small shadow-none disabled:opacity-60">{busy[n.ref] === "forget" ? "Forgetting…" : "Forget it"}</button>
+                    className="pill pill-solid h-9 px-3 text-small shadow-none disabled:opacity-60"><BusyLabel label="Forget it" busyWord="Forgetting…" busy={busy[n.ref] === "forget"} /></button>
                   <button type="button" onClick={() => toggle(n.ref, "forget")} className="pill h-9 px-3 text-small">Cancel</button>
                 </div>
               </div>
@@ -218,7 +232,7 @@ export function NeedsYou({ items, footer, closed, notes = [], loopsDone = [], jo
                 <div className="flex gap-2">
                   <button type="button" disabled={!!busy[n.ref] || !splitReady((picked[n.ref] ?? []).length, n.evidence?.length ?? 0)}
                     onClick={() => void split(n, Number(n.more?.find((m) => m.action === "split")?.value))}
-                    className="pill pill-solid h-9 px-3 text-small shadow-none disabled:opacity-60">{busy[n.ref] === "split" ? "Splitting…" : "Make it a separate card"}</button>
+                    className="pill pill-solid h-9 px-3 text-small shadow-none disabled:opacity-60"><BusyLabel label="Make it a separate card" busyWord="Splitting…" busy={busy[n.ref] === "split"} /></button>
                   <button type="button" onClick={() => toggle(n.ref, "split")} className="pill h-9 px-3 text-small">Cancel</button>
                 </div>
               </div>
@@ -231,20 +245,22 @@ export function NeedsYou({ items, footer, closed, notes = [], loopsDone = [], jo
                 This needs the new version · <button type="button" onClick={() => fresh.tap()} className="font-semibold text-ink underline underline-offset-2">Reload</button>
               </div>
             )}
-            {/* The move first and solid, then Done and Later, always on one row: a long move ends in "…" (its whole
-                label is its title), Done and Later keep their size. Under the tile only on a wide phone or larger (430px up). */}
-            <div className="flex gap-2 min-[430px]:pl-12" data-buttons="one-row">
+            {/* The move first and solid, then "it's handled" and "not now" in the card's own words ("Paid", "Thursday"),
+                always on one row: a long move ends in "…" (its whole label is its title), the other two keep their
+                size. The gap and the move's padding are a touch tight so "Show the draft" still fits beside
+                "No reply" and "Tomorrow" on a 390px phone. Under the tile only on a wide phone or larger (430px up). */}
+            <div className="flex gap-1.5 min-[430px]:pl-12" data-buttons="one-row">
               {buttonsOf(n).map((a, i) => {
-                const working = busy[n.ref] === a.action;  // this button's call is running: it says so
-                const label = working ? busyWord(a.action) : a.label;
+                const working = busy[n.ref] === a.action;  // this button's call is running: a spinner in its own width
                 return (
                   <Tooltip key={a.action + i} label={a.label}>
                     <button type="button" onClick={() => void tap(n, a)} disabled={!!busy[n.ref]}
-                      className={`${i === 0 ? "pill pill-solid h-9 px-4 text-ui shadow-none min-w-0 shrink max-w-[60%]" : "pill h-9 px-3 text-ui shrink-0"} disabled:opacity-60`}><span className="truncate">{label}</span></button>
+                      className={`${i === 0 ? "pill pill-solid h-9 px-3.5 text-ui shadow-none min-w-0 shrink max-w-[60%]" : "pill h-9 px-3 text-ui shrink-0"} disabled:opacity-60`}><BusyLabel label={a.label} busyWord={busyWord(a.action)} busy={working} /></button>
                   </Tooltip>
                 );
               })}
             </div>
+            </SwipeCard>
           </motion.div>
         ))}
       </AnimatePresence>

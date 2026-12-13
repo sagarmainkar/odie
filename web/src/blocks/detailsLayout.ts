@@ -21,7 +21,8 @@ export function detailsMode(boardWidth: number): "panel" | "peek" {
 
 /** How far the panel keeps from the edges of the board and the window. */
 export const INSET = 8;
-const GAP = 8;
+// The gap between the ⓘ and the panel: room for the notch (it reaches 9.5px out) to point at the ⓘ without covering it.
+const GAP = 14;
 /** The panel's top sits this far above the middle of its ⓘ when it opens to a side, so its title lines up with it. */
 const TITLE_Y = 24;
 

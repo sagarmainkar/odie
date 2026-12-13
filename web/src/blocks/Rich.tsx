@@ -28,7 +28,7 @@ export function Tiles({ items }: { items: TileItem[] }) {
   const across = anyPhoto ? "grid-cols-2" : "grid-cols-1 @sm:grid-cols-2";
   return (
     <StripPeeks has={items.some((t) => t.info?.length)} inline>
-      <div className={`tiles-grid grid ${across} ${wideColumns(items.length)} items-start gap-2.5 my-2`}>
+      <div className={`tiles-grid stagger grid ${across} ${wideColumns(items.length)} items-start gap-2.5 my-2`}>
         {items.map((t, i) => <Tile key={i} tile={t} wash={WASH[i % WASH.length]} held={held} />)}
       </div>
     </StripPeeks>

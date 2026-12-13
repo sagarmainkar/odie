@@ -1,10 +1,12 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { badge } from "../watch";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { liveLabel, useLive } from "../live";
 import { loadThinking, saveThinking, thinkingAfter, type ChatThinking } from "../thinking";
 import { ThinkChip, ThinkSwitch } from "../components/ThinkHarder";
+import { ChatSkeleton } from "../components/Skeleton";
+import { CrispComposerRow } from "../components/CrispComposer";
 import { type Caps, has, useCaps, userCountry } from "../capabilities";
 import { ideasFor } from "../ideas";
 import { getJSON, postJSON, todayISO } from "../api";
@@ -83,11 +85,11 @@ import { shrinkPhoto } from "../shrinkPhoto";
 import { useHoldReload } from "../freshness";
 import { useStyle } from "../theme";
 import { replyRuns } from "../replyRuns";
-import { risesIn } from "../motion";
+import { Arriving, edgeLines, flipFrom, risesIn, wantsLessMotion, type Box } from "../motion";
 
 // key and sid: the name the server gave a reply (its ADK event id) and the session it is in; its saved ticks hang off them.
 // inv: the turn it belongs to; what Odie does after a tap joins the message of its turn (turns.ts).
-type Msg = { id: number; key?: string; sid?: string; inv?: string; role: "user" | "odie" | "approval"; text: string; tools: Tool[]; error?: string; awaiting?: boolean; ts?: number; live?: boolean; label?: string; approval?: Approval; images?: string[]; asked?: string; askedVia?: SentVia; media?: Media[]; autoplay?: string; private?: boolean; usage?: ReplyUsage; via?: "terminal"; fresh?: boolean };  // fresh: arrived while the chat was open (it rises in, motion.ts); private: its chat read a signed-in page; usage: the reply's own token counts
+type Msg = { id: number; key?: string; sid?: string; inv?: string; role: "user" | "odie" | "approval"; text: string; tools: Tool[]; error?: string; awaiting?: boolean; ts?: number; live?: boolean; label?: string; approval?: Approval; images?: string[]; asked?: string; askedVia?: SentVia; media?: Media[]; autoplay?: string; private?: boolean; usage?: ReplyUsage; via?: "terminal"; fresh?: boolean; worked?: number };  // fresh: arrived while the chat was open (it rises in, motion.ts); private: its chat read a signed-in page; usage: the reply's own token counts
 type Pending = { id: string; url: string; w: number; h: number };
 let nextId = 1;
 const GAP_FOR_DIVIDER = 20 * 60;   // seconds between messages before a time divider appears
@@ -150,10 +152,16 @@ export function ReplyBody({ shown, streaming = false, arriving = false }: { show
   const crisp = useStyle() === "crisp";
   const caret = streaming ? "is-streaming" : "";
   if (!crisp) {
-    return <div className={`md @container ${caret}`}><ReactMarkdown remarkPlugins={[remarkGfm, remarkInline]} components={mdComponents}>{shown}</ReactMarkdown></div>;
+    return (
+      <Arriving.Provider value={arriving}>
+        <div className={`md @container ${caret}`}><ReactMarkdown remarkPlugins={[remarkGfm, remarkInline]} components={mdComponents}>{shown}</ReactMarkdown></div>
+      </Arriving.Provider>
+    );
   }
   const runs = replyRuns(shown);
+  // Arriving: a chart in a reply that came in while he watched draws itself once (ChartBlock.tsx).
   return (
+    <Arriving.Provider value={arriving}>
     <div className="flex flex-col gap-2">
       {runs.map((run, i) => {
         const last = i === runs.length - 1;
@@ -175,6 +183,7 @@ export function ReplyBody({ shown, streaming = false, arriving = false }: { show
         );
       })}
     </div>
+    </Arriving.Provider>
   );
 }
 
@@ -380,6 +389,11 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
   const [earlier, setEarlier] = useState(0);  // index of the first loaded history item; >0 means more exists
   const [historyCut, setHistoryCut] = useState<{ threadId: string | null; cut: boolean } | null>(null);  // the last history that answered
   const [loadingEarlier, setLoadingEarlier] = useState(false);
+  // Which chat's history has answered at least once ("personality|thread id"). Until the one on screen has, its
+  // history is still loading and the chat shows skeleton rows instead of the empty-chat hello.
+  const historyKey = `${pick}|${thread?.id ?? ""}`;
+  const [historyFor, setHistoryFor] = useState<string | null>(null);
+  const historyLoading = historyFor !== historyKey;
   const [atBottom, setAtBottom] = useState(true);
   const [unseen, setUnseen] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
@@ -450,7 +464,10 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
       if (waiting.length) setOrb("approval");
       if (wasAtBottom) toLatest();
     } catch { /* offline: keep what we have */ }
-    finally { window.setTimeout(() => { settling.current = false; }, 600); }
+    finally {
+      window.setTimeout(() => { settling.current = false; }, 600);
+      if (askedFor === pickRef.current) setHistoryFor(`${askedFor}|${thread?.id ?? ""}`);  // loaded or failed: stop the skeleton
+    }
   }, [setOrb, thread, pick]);  // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { void loadHistory(); loadCtx(); }, [loadHistory, loadCtx]);
 
@@ -467,7 +484,41 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
       requestAnimationFrame(() => { if (el) el.scrollTop += el.scrollHeight - h0; });  // keep the viewport where it was
     } catch { /* ignore */ } finally { setLoadingEarlier(false); }
   }
+  // Sending: his message grows out of the composer. send() notes where the field was; once the new bubble is laid
+  // out, it is drawn back at the field and let go to its place (motion.ts flipFrom), transform and opacity only.
+  // Nothing waits for it: the request is already on its way, and the scroll to the bottom runs as usual.
+  const flyFrom = useRef<{ id: number; box: Box | null } | null>(null);
+  function fieldBox(): Box | null {
+    const el = field.current?.closest(".crisp-field") ?? field.current;
+    if (!el) return null;
+    return el.getBoundingClientRect();
+  }
+  useLayoutEffect(() => {
+    const fly = flyFrom.current;
+    if (!fly) return;
+    flyFrom.current = null;
+    const bubble = document.querySelector<HTMLElement>(`[data-msg="${fly.id}"] .bubble-me`);
+    const move = flipFrom(fly.box, bubble ? bubble.getBoundingClientRect() : null);
+    if (!bubble || !move || wantsLessMotion(window) || !bubble.animate) return;  // the plain rise stays
+    const row = bubble.closest<HTMLElement>(".msg-rise");
+    if (row) row.style.animation = "none";  // the grow replaces the rise
+    bubble.animate([
+      { transformOrigin: "top left", transform: `translate(${move.x}px, ${move.y}px) scale(${move.sx}, ${move.sy})`, opacity: 0.4 },
+      { transformOrigin: "top left", transform: "none", opacity: 1 },
+    ], { duration: 350, easing: "cubic-bezier(0.19, 1, 0.22, 1)" });
+  }, [msgs]);
+
+  // The header and composer gain a hairline only while content is scrolled under them (motion.ts edgeLines).
+  const [edges, setEdges] = useState({ top: false, bottom: false });
+  const readEdges = () => {
+    const el = mainRef.current;
+    if (!el) return;
+    const next = edgeLines(el.scrollTop, el.scrollHeight, el.clientHeight);
+    setEdges((cur) => (cur.top === next.top && cur.bottom === next.bottom ? cur : next));
+  };
+  useEffect(readEdges, [msgs]);  // eslint-disable-line react-hooks/exhaustive-deps
   function onScroll() {
+    readEdges();
     const el = mainRef.current; if (!el || settling.current) return;
     const near = el.scrollHeight - el.scrollTop - el.clientHeight < 160;
     setAtBottom(near);
@@ -599,6 +650,7 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
     if (/^\/(clear|new)$/i.test(t)) { void newChat(); return; }
     if (stopDictate.current) { stopDictate.current(); stopDictate.current = null; setListening(false); }
     const imgs = pending.map((p) => p.id);
+    if (!via) flyFrom.current = { id: nextId, box: fieldBox() };  // his own words grow out of the field (M5, below)
     setInput((cur) => (cur.trim() === text.trim() ? "" : cur)); setPending([]); setBusy(true); setOrb("thinking");  // a tapped button keeps the draft
     const now = Date.now() / 1000;
     const replyId = nextId + 1;
@@ -606,6 +658,9 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
     // Patch the streaming reply by id: a live Odie message (reminder) may be appended while tokens arrive.
     const patch = (f: (last: Msg) => Msg) => setMsgs((m) => m.map((x) => (x.id === replyId ? f(x) : x)));
     let streamed = "";
+    // The work's time, for the steps line ("Worked for 48s · 3 steps"): from the first step to the first words.
+    let firstStepAt: number | null = null;
+    let timed = false;
     let turn = "";  // the turn this reply is (inv): what a tap continues later joins this message
     let askedApproval = false;
     let ended = false;  // the server said done or error; otherwise the stream was cut (app backgrounded)
@@ -618,6 +673,12 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
         lastEventAt.current = Date.now();
         const turnNow = turnSoFar(turn, ev);
         if (turnNow !== turn) { turn = turnNow; patch((l) => ({ ...l, inv: turnNow })); }
+        if (ev.type === "tool_start" && firstStepAt === null) firstStepAt = Date.now();
+        if ((ev.type === "token" || ev.type === "text") && firstStepAt !== null && !timed) {
+          timed = true;
+          const worked = (Date.now() - firstStepAt) / 1000;
+          patch((l) => ({ ...l, worked }));
+        }
         if (ev.type === "tool_start") patch((l) => ({ ...l, tools: toolStarted(l.tools, ev as StartEvent) }));
         else if (ev.type === "tool_wait") patch((l) => ({ ...l, tools: toolWaiting(l.tools, ev as WaitEvent) }));
         else if (ev.type === "tool_done") patch((l) => ({ ...l, tools: toolDone(l.tools, ev as DoneEvent) }));
@@ -831,14 +892,21 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
               </AnimatePresence>
             </div>
   );
+  // Talk: a pill with its word in Glass and Newspaper; in Crisp a round 44px disc with the waveform alone (its name,
+  // "Talk with Odie", still says what it is), so the field keeps its room.
+  let talkClass = "pill pill-flat h-[42px]";
+  if (crisp) talkClass = "crisp-talk press";
+  const talkWord = (word: string) => (crisp ? null : <> {word}</>);
+  let talkLabel = `Talk with ${name}`;
+  if (crisp) talkLabel = "Talk";
   const talkButtons = (
     <>
     {/* Talk (a live voice conversation) is held back for now: the server never grants "talk", so this stays hidden. */}
             {showsTalkHere(caps) && (  /* Talk on this Mac, with whoever is picked */
-              <button type="button" onClick={() => { stopSpeaking(); setTalkAudio(openTalkAudio()); }} aria-label={`Talk with ${name}`} className="pill pill-flat h-[42px]"><Icon name="wave" size={20} /> Talk</button>
+              <button type="button" onClick={() => { stopSpeaking(); setTalkAudio(openTalkAudio()); }} aria-label={talkLabel} className={talkClass}><Icon name="wave" size={20} />{talkWord("Talk")}</button>
             )}
             {has(caps, "talk") && pick === "" && (  /* Talk is everyday Odie's in this build */
-              <button type="button" onClick={() => { stopSpeaking(); setTalking(true); }} aria-label={`Talk with ${name}`} className="pill pill-flat h-[42px]"><Icon name="wave" size={20} /> Speak</button>
+              <button type="button" onClick={() => { stopSpeaking(); setTalking(true); }} aria-label={talkLabel} className={talkClass}><Icon name="wave" size={20} />{talkWord("Speak")}</button>
             )}
     </>
   );
@@ -892,7 +960,7 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
             replyId={newestReply?.id ?? null} replyText={newestReply?.text ?? ""} busy={busy} />
         )}</AnimatePresence>
         <Switcher open={switcherOpen} onClose={() => setSwitcherOpen(false)} />
-        <header className="chat-head chat-col sticky top-0 z-10 grid grid-cols-[auto_1fr_auto] items-center gap-2.5 px-[18px] pb-4 safe-top bg-overlay backdrop-blur-xl backdrop-saturate-150 [mask-image:linear-gradient(180deg,#000_82%,transparent)]">
+        <header data-edge={edges.top} className="chat-head chat-col sticky top-0 z-10 grid grid-cols-[auto_1fr_auto] items-center gap-2.5 px-[18px] pb-4 safe-top bg-overlay backdrop-blur-xl backdrop-saturate-150 [mask-image:linear-gradient(180deg,#000_82%,transparent)]">
           {/* On a desktop the rail has Today; an empty span holds the back button's place in the header grid. */}
           {wide ? <span /> : (
             <a href="#today" aria-label={`Back to Pulse${needYou ? `, ${needYou} need you` : ""}`} className="pill w-11 px-0 relative">
@@ -912,7 +980,7 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
             <b className="text-title font-bold truncate max-w-full inline-flex items-center gap-1">{name}<span className="text-muted flex"><Icon name="expand" size={12} /></span></b>
             <AnimatePresence mode="wait" initial={false}>
               <motion.span key={status} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}
-                className="text-small text-muted inline-flex items-center gap-1.5 whitespace-nowrap max-w-full truncate">
+                className="chat-head-status text-small text-muted inline-flex items-center gap-1.5 whitespace-nowrap max-w-full truncate">
                 {status}
               </motion.span>
             </AnimatePresence>
@@ -964,14 +1032,15 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
             )}
             {latestIsHello && <div ref={bottom} />}
             {morningOnTop && <MorningHello reply={morningOnTop} onChip={(t) => void send(t, "tap")} />}
-            {msgs.length === 0 && pick !== "" && (
+            {msgs.length === 0 && historyLoading && <ChatSkeleton />}
+            {msgs.length === 0 && !historyLoading && pick !== "" && (
               <div className="min-h-[60dvh] flex flex-col items-center justify-center text-center pt-5">
                 <Avatar size={132} halo who={picked} light={lightOf(pick)} />
                 <h2 className="text-display font-bold tracking-[-0.02em] mt-7">Say hello to {name}.</h2>
                 <p className="text-muted mt-1.5 max-w-[30ch]">What you say here stays in {name}'s own threads and memory.</p>
               </div>
             )}
-            {msgs.length === 0 && pick === "" && !morningReady && (() => { const g = greetingParts(); return (
+            {msgs.length === 0 && !historyLoading && pick === "" && !morningReady && (() => { const g = greetingParts(); return (
               <div className="min-h-[60dvh] flex flex-col items-center justify-center text-center pt-5">
                 <Orb size={150} halo />
                 <h2 className="text-display font-bold tracking-[-0.02em] mt-7">{g.lead} <span className="serif text-display-lg">{g.accent}</span>{you ? `, ${you}` : ""}</h2>
@@ -1003,7 +1072,7 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
                 const shotsInSteps = shotsJoinSteps(m.tools.length, shots.length, streaming);
                 const shotsLine = shotsInSteps ? { label: countLine("screenshot", shots.length), detail: <ScreenshotStrip shots={shots} fold={false} /> } : undefined;
                 return (
-                  <div key={m.id} className={spacing}>
+                  <div key={m.id} data-msg={m.id} className={spacing}>
                     {showTime && <div className="mb-3"><TimeDivider ts={m.ts!} /></div>}
                     {m.role === "approval" && m.approval ? (
                       <div className={buildClass}><ChatApproval a={m.approval} onDecided={(id, st, until, chatPass) => { setOrb("idle"); setMsgs((all) => all.map((x) => x.approval?.id === id ? { ...x, approval: answered(x.approval, st, until, chatPass) } : x)); if (st === "approved") waitForTap(id); }} /></div>
@@ -1019,7 +1088,7 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
                             reminder). Crisp: every reply starts with the small face and the name in violet. */}
                         {crisp && <ReplyWho name={m.live ? `${name} · ${m.label ?? "reminder"}` : name} face={<Avatar size={16} who={picked} light={lightOf(pick)} />} />}
                         {!crisp && m.live && <span className="text-small font-semibold text-muted">{name} · {m.label ?? "reminder"}{m.ts ? ` · ${fmtTime(m.ts)}` : ""}</span>}
-                        <Steps tools={m.tools} running={streaming} more={shotsLine} />
+                        <Steps tools={m.tools} running={streaming} more={shotsLine} worked={m.worked} />
                         {m.awaiting && (
                           <div className="flex items-center gap-3"><Orb state="thinking" size={28} /><span className="text-ui font-semibold shimmer-text">Still working on it, the answer will appear here</span></div>
                         )}
@@ -1072,7 +1141,7 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
           </main>
           <AnimatePresence>
             {shouldShowJumpButton(atBottom, morningOnTop !== null, msgs.length) && (
-              <motion.button initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.8, opacity: 0 }} transition={{ duration: 0.16 }}
+              <motion.button initial={{ y: 8, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 8, opacity: 0 }} transition={{ duration: 0.3, ease: [0.19, 1, 0.22, 1] }}
                 onClick={jumpToLatest} aria-label="Jump to latest"
                 className="pill absolute right-5 bottom-3 w-10 h-10 px-0">
                 <Icon name="down" size={20} />
@@ -1083,7 +1152,7 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
         </div>
 
         <LocationAsk />
-        <form onSubmit={(e) => { e.preventDefault(); void send(input); }} className={crisp ? composerCrisp : composerGlass}>
+        <form data-edge={edges.bottom} onSubmit={(e) => { e.preventDefault(); void send(input); }} className={crisp ? composerCrisp : composerGlass}>
           <input ref={fileRef} type="file" accept="image/*" multiple onChange={onPick} className="hidden" />
           {(pending.length > 0 || uploading) && (
             <div className="flex gap-2 mb-2">
@@ -1100,17 +1169,8 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
           {listening && <MicWave level={micLevel} />}
           {crisp ? (
             <>
-              <div className="flex items-end gap-2">
-                <div className="crisp-field flex-1 min-w-0 flex items-end gap-0.5 p-1">
-                  {plusButton}
-                  <ThinkChip on={thinking} onTap={() => setPlusOpen(true)} />
-                  {composerField}
-                  {clearButton}
-                  {micButton}
-                </div>
-                {talkButtons}
-                {sendButton}
-              </div>
+              <CrispComposerRow thinking={thinking} onThinkTap={() => setPlusOpen(true)} plus={plusButton} field={composerField}
+                clear={clearButton} mic={micButton} talk={talkButtons} send={sendButton} />
               {micNote && <div role="status" className="text-small leading-[17px] text-warn mt-1 px-3">{micNote}</div>}
             </>
           ) : (

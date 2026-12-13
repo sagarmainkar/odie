@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
+import { RowSkeleton } from "./Skeleton";
 import { hideVoiceMarkup } from "../blocks/voiceMarkup";
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { getJSON, postJSON, todayISO } from "../api";
@@ -77,14 +78,14 @@ function ThreadsPanel({ threads, current, pickThread, onOpen, actions }: { threa
         )}
         {!q && (
           <button onClick={() => onOpen(null)} className={`w-full flex items-center gap-3 px-3 py-3 rounded-control text-left ${current === null ? "bg-well" : ""}`}>
-            <span className="w-9 h-9 rounded-control grid place-items-center bg-ember-tint text-ember-text"><Icon name="chat" size={16} /></span>
+            <span className="today-tile w-9 h-9 rounded-control grid place-items-center bg-ember-tint text-ember-text"><Icon name="chat" size={16} /></span>
             <span className="flex-1"><b className="text-body font-semibold block">{firstRow}</b><span className="text-small text-muted">Where new messages go</span></span>
           </button>
         )}
-        {list === null && <div className="px-3 py-4 text-ui text-muted">Loading…</div>}
+        {list === null && <RowSkeleton />}
         {list !== null && listed.length === 0 && <div className="px-3 py-4 text-ui text-muted">{q ? "Nothing matches." : "No earlier chats yet."}</div>}
         {groups.map((g) => (
-          <div key={g.label} className="mt-3">
+          <div key={g.label} className="mt-3 skel-done">
             <div className="section-label px-3 pb-1 text-small leading-5 font-bold text-muted">{g.label}</div>
             {g.items.map((t) => (
               <div key={t.id} className={`flex items-center gap-1 rounded-control ${current === t.id ? "bg-well" : ""}`}>

@@ -72,7 +72,7 @@ export function Calendar({ date, title, events, week, ask }: {
           </div>
           <div className="flex flex-col gap-2 min-w-0">
             <div className="flex items-center gap-x-2.5 gap-y-1.5 flex-wrap min-w-0">
-              {title && <span className="text-small font-bold text-ink-2">{title}</span>}
+              {title && <span className="cal-title text-small font-bold text-ink-2">{title}</span>}
               {next && (
                 <span className="inline-flex items-baseline gap-2 min-w-0 max-w-full">
                   <span className="text-caption font-bold text-ember-text whitespace-nowrap">{relativeDay(date, now)}</span>
@@ -81,7 +81,7 @@ export function Calendar({ date, title, events, week, ask }: {
                 </span>
               )}
               {ask && (
-                <button type="button" onClick={() => fill(ask)} className="ml-auto pill pill-solid h-8 px-3 text-small shadow-none">
+                <button type="button" onClick={() => fill(ask)} className="cal-ask ml-auto pill pill-solid h-8 px-3 text-small shadow-none">
                   <Icon name="spark" size={12} /> Ask about it
                 </button>
               )}

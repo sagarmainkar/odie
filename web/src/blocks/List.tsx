@@ -18,7 +18,7 @@ export function List({ title, ranked, max, items }: { title?: string; ranked: bo
   const frame = inCard ? "my-2" : "surface rounded-tile my-2 overflow-hidden";
   const ceiling = max ?? Math.max(0, ...items.map((item) => item.bar ?? 0));
   return (
-    <div className={`${frame} list-block`}>
+    <div className={`${frame} list-block stagger`}>
       {title && <div className={`${inCard ? "" : "px-4"} pt-3 pb-1 text-small font-bold text-muted`}><InlineText text={title} /></div>}
       {items.map((item, i) => <ListRow key={i} item={item} rank={ranked ? i + 1 : null} flush={inCard} ceiling={ceiling} />)}
     </div>
@@ -50,7 +50,7 @@ function ListRow({ item, rank, flush, ceiling }: { item: ListItem; rank: number 
         <span className="w-9 h-9 shrink-0 rounded-control grid place-items-center bg-ember-tint text-ember-text"><Icon name={item.icon} size={16} /></span>
       )}
       {lead === "initial" && (
-        <span className="w-9 h-9 shrink-0 rounded-full grid place-items-center text-white text-body font-bold" style={{ background: avatarColour(item.title) }} aria-hidden="true">
+        <span className="row-initial w-9 h-9 shrink-0 rounded-full grid place-items-center text-white text-body font-bold" style={{ background: avatarColour(item.title) }} aria-hidden="true">
           {initialOf(item.title)}
         </span>
       )}

@@ -11,6 +11,7 @@ import { DetailsPeek, InfoMark } from "./Details";
 import { useDetailsBoard } from "./DetailsBoard";
 import { DrawBlocks, InDetails } from "./detailsContext";
 import type { Block } from "./parse";
+import { useFold } from "../motion";
 
 export type UseDetails = {
   /** Whether the item has details to show (and so an ⓘ). */
@@ -51,6 +52,10 @@ export function useDetails({ info, infoTitle, title, meta, markClass }: {
   const recheck = useRef(board?.recheck);
   recheck.current = board?.recheck;
   useLayoutEffect(() => () => recheck.current?.(), []);
+  // An inline peek folds shut in place when it closes; when another item's details open instead, it goes at once.
+  const openAsPeek = board?.open?.id === id && board.open.mode === "peek";
+  const anotherOpen = board?.open != null;
+  const fold = useFold(openAsPeek, anotherOpen);
   if (!info?.length || inDetails || !board || !draw) return NOTHING;
 
   const isOpen = board.open?.id === id;
@@ -63,7 +68,7 @@ export function useDetails({ info, infoTitle, title, meta, markClass }: {
     markRef.current?.focus({ preventScroll: true });  // the ⓘ sits just above the details: no jump
   };
   let peek: ReactNode = null;
-  if (isOpen && board.open?.mode === "peek") peek = <DetailsPeek title={shownTitle} meta={meta} info={info} onClose={close} />;
+  if (fold !== "shut") peek = <DetailsPeek title={shownTitle} meta={meta} info={info} onClose={close} closing={fold === "closing"} />;
   const mark = <InfoMark ref={markRef} title={shownTitle} expanded={isOpen} onToggle={open} className={markClass} />;
   return { has: true, mark, peek, open };
 }
