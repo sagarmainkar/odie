@@ -17,7 +17,8 @@ import { AskBar } from "./components/AskBar";
 import { Rail } from "./components/Rail";
 import { ReminderCurtain } from "./components/ReminderCurtain";
 import { getJSON } from "./api";
-import { useLive } from "./live";
+import { useLive, type LiveEvent } from "./live";
+import { celebrate, flashForJobEnd, wince } from "./faceMood";
 import { useProfile } from "./profile";
 import { usePersona } from "./persona";
 import { has, tabFor, useCaps } from "./capabilities";
@@ -95,6 +96,13 @@ function Main() {
   }, [loadPending, showTab]);
   // The Ask bar shows approvals waiting in Chat.
   useLive(useCallback((e: { type: string }) => { if (e.type === "approval" || e.type === "approval_done") loadPending(); }, [loadPending]), loadPending);
+  // A background job that ends says how on the live stream: the alive faces smile at "done" and wince at "failed".
+  useLive(useCallback((e: LiveEvent) => {
+    if (e.type !== "running") return;
+    const flash = flashForJobEnd(e.ended);
+    if (flash === "happy") celebrate();
+    if (flash === "oops") wince();
+  }, []));
   // On a phone and a tablet: one centred column. On a desktop (lg): the rail of tabs, then the column (layout.ts);
   // Crisp draws one sidebar there instead (CrispSidebar), with the chats in it.
   const style = useStyle();
@@ -113,7 +121,7 @@ function Main() {
       <div className={`h-full flex flex-col mx-auto w-full lg:flex-1 lg:min-w-0 ${columnWidth(tab)}`}>
         <div className="flex-1 min-h-0">
           {/* Chat stays mounted so a streaming answer survives a trip to Today. */}
-          <div className={tab === "chat" ? "h-full" : "hidden"}><Chat orb={orb} setOrb={setOrb} /></div>
+          <div className={tab === "chat" ? "h-full" : "hidden"}><Chat orb={orb} setOrb={setOrb} chatShown={tab === "chat"} /></div>
           {tab === "today" && <Today />}
           {tab === "settings" && <Settings />}
           {tab === "brain" && <Brain />}

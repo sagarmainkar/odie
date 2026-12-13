@@ -258,12 +258,12 @@ export function Today() {
       <div className="h-full overflow-y-auto overflow-x-hidden no-scrollbar px-[18px] lg:px-8 safe-top pb-[110px] flex flex-col gap-[18px] [overflow-wrap:anywhere]">
         {paper ? (
           <Masthead dateLine={dateLine} counts={counts}
-            corner={<a href="#settings" aria-label="Settings" className="flex"><Avatar size={44} state={approvals.length ? "approval" : "idle"} who={picked} light={lightOf(pick)} /></a>} />
+            corner={<a href="#settings" aria-label="Settings" className="flex"><Avatar size={44} state={approvals.length ? "approval" : "idle"} who={picked} light={lightOf(pick)} alive /></a>} />
         ) : (
           <>
             <div className="flex items-center justify-between rise">
               <div className="text-small font-semibold text-muted truncate">{pulseKicker(pick, date, picked.name)}</div>
-              <a href="#settings" aria-label="Settings" className="flex"><Avatar size={44} state={approvals.length ? "approval" : "idle"} who={picked} light={lightOf(pick)} /></a>
+              <a href="#settings" aria-label="Settings" className="flex"><Avatar size={44} state={approvals.length ? "approval" : "idle"} who={picked} light={lightOf(pick)} alive /></a>
             </div>
             <div className="rise" style={delay(0.05)}>
               <h1 className="today-greeting text-[34px] leading-[1.12] font-bold tracking-[-0.025em]">{picked.name}'s <span className="serif text-[40px] text-ink-2">Pulse</span></h1>
@@ -308,7 +308,7 @@ export function Today() {
       {paper ? (
         <div>
           <Masthead dateLine={dateLine} counts={counts}
-            corner={<a href="#settings" aria-label="Settings" className="flex"><Avatar size={44} state={approvals.length ? "approval" : "idle"} /></a>} />
+            corner={<a href="#settings" aria-label="Settings" className="flex"><Avatar size={44} state={approvals.length ? "approval" : "idle"} alive /></a>} />
           {/* The other personalities, as in Glass: a count only; a tap opens that one's Pulse. */}
           {others.length > 0 && (
             <div className="mt-2.5 flex gap-2 flex-wrap justify-center">
@@ -323,7 +323,7 @@ export function Today() {
           <div className="flex items-center justify-between rise">
             <div className="text-small font-semibold text-muted whitespace-nowrap">{pulseKicker("", date, "Odie")}</div>
             <div className="flex items-center gap-2">
-              <a href="#settings" aria-label="Settings" className="flex"><Avatar size={44} state={approvals.length ? "approval" : "idle"} /></a>
+              <a href="#settings" aria-label="Settings" className="flex"><Avatar size={44} state={approvals.length ? "approval" : "idle"} alive /></a>
             </div>
           </div>
 
