@@ -13,7 +13,7 @@ export function Rail({ tab, caps, pending, orb, updateReady = false }: { tab: Ta
   }
   return (
     <nav aria-label="Tabs" className="hidden lg:flex shrink-0 w-[84px] h-full flex-col items-center gap-1.5 safe-top pb-5 border-r border-line bg-overlay backdrop-blur-xl">
-      <a href="#today" aria-label="Pulse" className="mb-4 flex"><Orb size={38} state={orb} /></a>
+      <a href="#today" aria-label="Pulse" className="mb-4 flex"><Orb size={38} state={orb} alive /></a>
       {railItems(caps).map((item) => {
         const on = item.tab === current;
         const waiting = item.tab === "chat" && pending > 0;

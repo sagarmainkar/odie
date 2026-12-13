@@ -715,7 +715,7 @@ figure.chart:not(.chart-wide) { max-width: 720px; }
 :root[data-style="paper"] body { font-optical-sizing: auto; }
 :root[data-style="paper"] :is(h1, h2, h3, .text-heading, .text-display-sm, .text-display, .text-display-lg) { font-family: var(--font-display); letter-spacing: -0.01em; font-synthesis-style: none; }
 :root[data-style="paper"] .section-label { font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--t-ink-2); }
-/* A Pulse section's head (Needs you, Odie is on it, Now, Up next, News): the display serif on a thin double rule. */
+/* A Pulse section's head (Needs you, Odie is on it, Now, Up next): the display serif on a thin double rule. */
 :root[data-style="paper"] .section-head { border-bottom: 3px double var(--t-ink); padding-bottom: 5px; letter-spacing: -0.01em; }
 :root[data-style="paper"] .section-head.section-head-small { font-family: var(--font-display); font-size: var(--text-heading); color: var(--t-ink); padding-left: 4px; }
 

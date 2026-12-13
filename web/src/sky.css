@@ -1,0 +1,32 @@
+/* Pulse follows the day, quietly (Crisp only; components/PulseSky.tsx, sky.ts). The header block of Pulse carries a
+   faint tint of the hour that fades into the page; the tint itself (--sky-tint) is set on the block from sky.ts. It
+   reaches up under the status bar and out to the screen's edges, so the page's own padding is undone and given back. */
+:root[data-style="crisp"] .pulse-sky {
+  --sky-amount: 30%;
+  --sky-pad-top: max(20px, env(safe-area-inset-top));
+  --sky-pad-side: 18px;
+  display: flex; flex-direction: column; gap: 18px;
+  margin: calc(-1 * var(--sky-pad-top)) calc(-1 * var(--sky-pad-side)) 0;
+  padding: var(--sky-pad-top) var(--sky-pad-side) 4px;
+  background: linear-gradient(color-mix(in oklab, var(--sky-tint) var(--sky-amount), var(--t-ground)), var(--t-ground) 92%);
+}
+:root[data-style="crisp"][data-tod="night"] .pulse-sky { --sky-amount: 24%; }
+@media (min-width: 1024px) { :root[data-style="crisp"] .pulse-sky { --sky-pad-side: 2rem; } }
+
+/* The temperature at the right of the greeting, with a small icon and the words under it. */
+.pulse-wx { flex: none; text-align: right; padding-top: 2px; }
+.pulse-wx b { display: block; font-size: 30px; line-height: 34px; font-weight: 500; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.pulse-wx span { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; font-size: 13px; line-height: 18px; color: var(--t-muted); }
+
+/* The sun line: hairlines in the ink, the day solid and the night dotted; the sun a filled dot with a halo of the tint
+   by day, a hollow ring by night. */
+.pulse-sunline { height: 90px; }
+.pulse-sunline svg { display: block; overflow: visible; }
+.pulse-sunline path, .pulse-sunline line { fill: none; stroke: var(--t-ink); stroke-width: 1.25; stroke-linecap: round; }
+.pulse-sunline .sun-night { opacity: .16; stroke-dasharray: 1 5; }
+.pulse-sunline .sun-day { opacity: .55; }
+.pulse-sunline .sun-horizon { opacity: .14; }
+.pulse-sunline text { font-size: 11px; font-weight: 500; fill: var(--t-muted); letter-spacing: 0; }
+.pulse-sunline .sun-halo { fill: var(--sky-tint); opacity: .4; }
+.pulse-sunline .sun-dot { fill: var(--t-ink); stroke: var(--t-ground); stroke-width: 2; }
+.pulse-sunline [data-up="false"] .sun-dot { fill: var(--t-ground); stroke: var(--t-muted); stroke-width: 1.5; }

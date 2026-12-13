@@ -740,18 +740,6 @@ async def plugins_reload(request: Request):
     return {"skills": [_skill_json(e) for e in p["skills"]], "servers": [{"name": e.name, "status": e.status, "reason": e.reason} for e in p["servers"]]}
 
 
-@router.get("/news")
-async def news(request: Request):
-    from odie.news import fetch as nf
-    return nf.news_batch(request.app.state.store)
-
-
-@router.post("/news/refresh")
-async def news_refresh(request: Request):
-    from odie.news import fetch as nf
-    return await nf.refresh_news(request.app.state.store)
-
-
 class SnoozeIn(BaseModel):
     until: str
 
@@ -1150,6 +1138,14 @@ class LocationPut(BaseModel):
 async def location_get(request: Request) -> dict[str, Any]:
     from odie import location
     return location.view(location.get(request.app.state.store))
+
+
+@router.get("/sky")
+async def sky_get(request: Request) -> dict[str, Any]:
+    """Pulse's sky (odie.sky): sunrise, sunset, the temperature and the sky in words at the saved location, or
+    {"known": false}. Never the coordinates."""
+    from odie import sky
+    return await sky.sky_now(request.app.state.store)
 
 
 @router.post("/location")

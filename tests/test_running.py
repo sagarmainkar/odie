@@ -94,6 +94,25 @@ def test_a_worker_tells_the_faces_when_it_starts_steps_and_ends(store, tmp_path,
     assert heard() == [{"type": "running", "owner": mira.id}] * 4  # queued, started, a step, ended
 
 
+def test_a_worker_that_finishes_or_fails_says_so_and_one_stopped_does_not(store, tmp_path, heard):
+    done = a_worker(store, tmp_path, "Done")
+    failed = a_worker(store, tmp_path, "Failed")
+    stopped = a_worker(store, tmp_path, "Stopped")
+    heard()
+    jobs.ended(store, done.id, "done", outcome="ready", report="Low tide at 4.")
+    jobs.ended(store, failed.id, "failed", error="no network")
+    jobs.ended(store, stopped.id, "stopped", error="stopped by you")
+    assert heard()[-3:] == [{"type": "running", "owner": "", "ended": "done"},
+                            {"type": "running", "owner": "", "ended": "failed"},
+                            {"type": "running", "owner": ""}]
+
+
+@pytest.mark.parametrize("status, end", [("done", "done"), ("failed", "failed"), ("stopped", ""), ("running", ""),
+                                         ("queued", "")])
+def test_ending(status, end):
+    assert running.ending(status) == end
+
+
 # ── makers ──
 
 @pytest.mark.parametrize("status, word, doing", [
@@ -138,7 +157,7 @@ def test_a_maker_is_listed_through_its_phases_and_leaves_when_done(store, note_k
     assert "Asha" not in repr(got)  # the brief never shows
     making.write_job(job, "done")
     assert running.of_owner(store, "") == []
-    assert heard() == [{"type": "running", "owner": ""}] * 4
+    assert heard() == [{"type": "running", "owner": ""}] * 3 + [{"type": "running", "owner": "", "ended": "done"}]
 
 
 def test_a_makers_face_is_its_chats_owners(store, note_kind):

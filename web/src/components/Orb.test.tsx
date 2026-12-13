@@ -30,3 +30,22 @@ describe("several faces on one page", () => {
     for (const id of shines) expect(html).toContain(`fill="url(#${id})"`);
   });
 });
+
+describe("an alive face", () => {
+  it("carries the moods' eyes and mouths, the z of a doze from 64 px and the sparks from 100 px", () => {
+    const big = renderToStaticMarkup(<Orb size={150} alive />);
+    expect(big).toContain("orb-alive");
+    for (const part of ["face-happy", "face-wince", "face-grin", "face-wavy", "face-o", "face-z"]) expect(big).toContain(part);
+    expect((big.match(/class="face-spark"/g) ?? []).length).toBe(6);
+    const corner = renderToStaticMarkup(<Orb size={44} alive />);
+    expect(corner).toContain("face-happy");
+    expect(corner).not.toContain("face-z");
+    expect(corner).not.toContain("face-spark");
+  });
+  it("is plain when not alive: a job's small face takes none of it", () => {
+    const small = renderToStaticMarkup(<Orb size={24} state="thinking" />);
+    expect(small).not.toContain("orb-alive");
+    expect(small).not.toContain("face-happy");
+    expect(small).not.toContain("data-mood");
+  });
+});

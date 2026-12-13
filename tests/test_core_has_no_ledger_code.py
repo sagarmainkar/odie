@@ -38,13 +38,11 @@ def test_no_ledger_prefetch():
 
 
 async def test_no_sync_job(isolated_settings, tmp_path):
-    from datetime import UTC, datetime
 
     from odie.app.main import start_scheduler
     from odie.store.db import Store
     s = Store(tmp_path / "a.db")
     s.init_schema()
-    s.set_setting("news", {"fetched_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "topics": [], "items": []})
     sched = start_scheduler(s)
     try:
         assert sched.get_job("sync") is None

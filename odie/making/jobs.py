@@ -200,7 +200,7 @@ def note_going(job: Job, status: str) -> None:
         entry["phases"].append(status)
     else:
         _going.pop(key, None)
-    running.changed(_owner_of(job.session_id))
+    running.changed(_owner_of(job.session_id), status)
 
 
 def _owner_of(session_id: str | None) -> str:

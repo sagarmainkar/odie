@@ -4,7 +4,7 @@ import { Gatherer } from "./gather";
 import { closedBecause, levelOf, listenUrl } from "./hearing";
 import { Resampler, toInt16 } from "./pcm";
 import { linesIn, TalkSentences, sentencesIn, speechOf, toneOf } from "./sentences";
-import { TalkSpeaker } from "./speaker";
+import { loudness, TalkSpeaker } from "./speaker";
 
 describe("16 kHz for Odie's ears", () => {
   it("turns floats into clipped 16-bit samples", () => {
@@ -96,19 +96,25 @@ describe("what Talk says of a reply", () => {
 describe("the voice queue", () => {
   function fakeContext() {
     const started: number[] = [];
-    const sources: { onended: (() => void) | null; stopped: boolean }[] = [];
+    const sources: { onended: (() => void) | null; stopped: boolean; to: unknown[] }[] = [];
+    const destination = {};
+    const meter = { fftSize: 0, to: null as unknown, connect: (to: unknown) => { meter.to = to; },
+      getByteTimeDomainData: (bytes: Uint8Array) => bytes.fill(160) };
+    const silent = { gain: { value: 1 }, to: null as unknown, connect: (to: unknown) => { silent.to = to; } };
     const context = {
       currentTime: 0,
-      destination: {},
+      destination,
+      createAnalyser: () => meter,
+      createGain: () => silent,
       decodeAudioData: async (bytes: ArrayBuffer) => ({ duration: bytes.byteLength / 10 }),
       createBufferSource: () => {
-        const source = { buffer: null, onended: null as (() => void) | null, stopped: false,
-          connect: () => {}, start: (at: number) => { started.push(at); }, stop: () => { source.stopped = true; } };
+        const source = { buffer: null, onended: null as (() => void) | null, stopped: false, to: [] as unknown[],
+          connect: (to: unknown) => { source.to.push(to); }, start: (at: number) => { started.push(at); }, stop: () => { source.stopped = true; } };
         sources.push(source);
         return source;
       },
     };
-    return { context: context as unknown as AudioContext, started, sources };
+    return { context: context as unknown as AudioContext, started, sources, meter, silent, destination };
   }
 
   it("asks for each sentence with the reply's tone and plays them back to back", async () => {
@@ -130,6 +136,20 @@ describe("the voice queue", () => {
     expect(heard).toEqual([true, false]);
   });
 
+  it("plays straight to the speakers, with a meter listening beside it for the face", async () => {
+    const { context, sources, meter, silent, destination } = fakeContext();
+    const speaker = new TalkSpeaker(context, async () => new ArrayBuffer(10));
+    expect(speaker.level()).toBe(0);  // nothing playing
+    speaker.say({ text: "One.", tone: null, pace: null });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(sources[0].to).toEqual([destination, meter]);  // the voice itself never passes through the meter
+    expect(meter.to).toBe(silent);
+    expect(silent.gain.value).toBe(0);
+    expect(silent.to).toBe(destination);
+    expect(speaker.level()).toBe(1);  // the fake meter hears a loud, steady wave
+  });
+
   it("stops at once and forgets what was asked before", async () => {
     const { context, started, sources } = fakeContext();
     let release: (bytes: ArrayBuffer) => void = () => {};
@@ -144,6 +164,16 @@ describe("the voice queue", () => {
     expect(started).toEqual([]);
     expect(sources.length).toBe(0);
     expect(speaker.quiet).toBe(true);
+  });
+});
+
+describe("the voice's loudness", () => {
+  it("is 0 for silence, 1 for loud speech and in between for a quiet voice", () => {
+    expect(loudness(new Uint8Array(64).fill(128))).toBe(0);
+    const wave = (swing: number) => Uint8Array.from({ length: 64 }, (_, i) => 128 + (i % 2 ? swing : -swing));
+    expect(loudness(wave(32))).toBe(1);
+    expect(loudness(wave(8))).toBeCloseTo(0.25);
+    expect(loudness(new Uint8Array(0))).toBe(0);
   });
 });
 

@@ -295,7 +295,7 @@ cloud models and cloud embeddings for any part of it. **Web search is never loca
 searched on the Mac. The cloud model doesn't see the pictures themselves unless you ask it to look at one: it sees what
 the search found (who, where, when, what Photos saw) and the path the app uses to show the picture.
 
-On its own, Odie only checks GitHub for updates (once an hour), reads the public news feeds shown on Today, and
+On its own, Odie only checks GitHub for updates (once an hour) and
 downloads its local models once (from Hugging Face). There is no account and no telemetry.
 
 ## Updating

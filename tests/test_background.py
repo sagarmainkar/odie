@@ -80,13 +80,11 @@ async def test_due_gets_the_time():
 
 
 async def test_the_scheduler_ticks_the_background_every_5_minutes(isolated_settings, tmp_path):
-    from datetime import UTC, datetime as dt
 
     from odie.app.main import start_scheduler
     from odie.store.db import Store
     s = Store(tmp_path / "a.db")
     s.init_schema()
-    s.set_setting("news", {"fetched_at": dt.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "topics": [], "items": []})  # no network
     bg = Background()
     sched = start_scheduler(s, runner=None, background=bg)
     try:

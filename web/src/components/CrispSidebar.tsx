@@ -3,6 +3,7 @@ import type { Tab } from "../App";
 import type { Caps } from "../capabilities";
 import { getJSON, todayISO } from "../api";
 import { footItems, pulseLine, rowIsOpen, rowOpens } from "../crispSidebar";
+import { chatMark } from "../marks";
 import { railTabFor } from "../layout";
 import { lightOf } from "../light";
 import { usePickedPersona } from "../persona";
@@ -58,7 +59,7 @@ export function CrispSidebar({ tab, caps, pending, orb, updateReady }: { tab: Ta
         <div className="flex items-center gap-2 px-4 pt-2.5 pb-3">
           <button type="button" onClick={() => setSwitcherOpen(true)} aria-haspopup="dialog" aria-label={`Switch personality. Talking to ${picked.name}`}
             className="flex-1 min-w-0 flex items-center gap-2 rounded-full -ml-1 pl-1 pr-2 py-1 text-left side-hoverable">
-            <Avatar size={22} state={orb} who={picked} light={lightOf(pick)} />
+            <Avatar size={22} state={orb} who={picked} light={lightOf(pick)} alive />
             <span className="side-name truncate">{picked.name}</span>
           </button>
           <RoundButton icon="pencil" label="New chat" onClick={startNewChat} />
@@ -77,7 +78,7 @@ export function CrispSidebar({ tab, caps, pending, orb, updateReady }: { tab: Ta
         <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-2 pb-3">
           {showsCurrentRow && (
             <div className="mt-3">
-              <SideRow icon="chat" title={firstRow} line="Where new messages go" open={tab === "chat" && thread === null}
+              <SideRow icon="chat" mark title={firstRow} line="Where new messages go" open={tab === "chat" && thread === null}
                 badge={pending} onClick={() => open(null)} />
             </div>
           )}
@@ -91,7 +92,7 @@ export function CrispSidebar({ tab, caps, pending, orb, updateReady }: { tab: Ta
                 let line = `${t.messages} messages`;
                 if (t.snippet) line = hideVoiceMarkup(t.snippet);
                 return (
-                  <SideRow key={t.id} icon="chat" title={t.title} line={line} time={whenText(t, today)}
+                  <SideRow key={t.id} icon={chatMark(t.title)} mark title={t.title} line={line} time={whenText(t, today)}
                     open={rowIsOpen(tab, thread?.id ?? null, t.id, currentChatId)} badge={isCurrentChat ? pending : 0}
                     onClick={() => open(rowOpens(t, currentChatId))} />
                 );
@@ -131,14 +132,21 @@ function RoundButton({ icon, label, tip, onClick }: { icon: IconName; label: str
 }
 
 /** One row: a 40px tile with the icon, the title on one line, a muted line under it, the time at the right. The open
- *  one is a card (surface with the ring). A link (Pulse) or a button (a chat). */
-function SideRow({ href, onClick, icon, title, line, time, open, badge = 0 }: {
-  href?: string; onClick?: () => void; icon: IconName; title: string; line: string; time?: string; open: boolean; badge?: number;
+ *  one is a card (surface with the ring). A link (Pulse) or a button (a chat). A chat's row (`mark`) shows its mark
+ *  (marks.ts) larger, on the grey well. */
+function SideRow({ href, onClick, icon, mark = false, title, line, time, open, badge = 0 }: {
+  href?: string; onClick?: () => void; icon: IconName; mark?: boolean; title: string; line: string; time?: string; open: boolean; badge?: number;
 }) {
+  let tileLook = "side-tile relative w-10 h-10 shrink-0 grid place-items-center";
+  let iconSize: 16 | 20 = 16;
+  if (mark) {
+    tileLook += " chat-mark";
+    iconSize = 20;
+  }
   const body = (
     <>
-      <span className="side-tile relative w-10 h-10 shrink-0 grid place-items-center">
-        <Icon name={icon} size={16} />
+      <span className={tileLook}>
+        <Icon name={icon} size={iconSize} />
         {badge > 0 && <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-ember text-on-ember text-tiny font-bold grid place-items-center">{badge}</span>}
       </span>
       <span className="flex-1 min-w-0">

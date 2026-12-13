@@ -6,11 +6,13 @@
 // every size (a 16 px icon and a 24 px one draw the same weight as the text beside them), round ends, currentColor,
 // and hidden from screen readers unless given a label. components/Icon.tsx draws them.
 import {
-  ArrowDown, ArrowUp, AudioLines, BedDouble, Bell, Brain, Calendar, ChartLine, Check, ChevronDown, ChevronLeft,
-  ChevronRight, Clock, Cloud, Copy, CreditCard, Equal, FileText, Flame, Footprints, Globe, Heart, Image, IndianRupee,
-  Info, Keyboard, Leaf, Lock, Mail, MapPin, Maximize2, MessageCircle, Mic, MicOff, Moon, PanelLeft, Pause, Plane, Play,
-  Plus, RotateCw, Search, Send, SquarePen, Share, SlidersHorizontal, Sparkle, Square, SquareTerminal, Star, Sun, Sunrise, Sunset,
-  TextAlignStart, Ticket, TriangleAlert, Trash2, Trophy, Utensils, Volume2, X, createLucideIcon, type LucideIcon,
+  ArrowDown, ArrowUp, AudioLines, BedDouble, Bell, BookOpen, Brain, Calendar, ChartLine, Check, ChevronDown,
+  ChevronLeft, ChevronRight, Clapperboard, Clock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, Copy,
+  CreditCard, Equal, FileText, Flame, Footprints, Globe, Heart, House, Image, IndianRupee, Info, Keyboard,
+  Leaf, Lock, Mail, MapPin, Maximize2, MessageCircle, Mic, MicOff, Music, Moon, PanelLeft, Pause, Plane, Play, Plus, RotateCw,
+  Search, Send, ShoppingBag, SquarePen, Share, SlidersHorizontal, Sparkle, Square, SquareTerminal, Star, Sun, Sunrise,
+  Sunset, TextAlignStart, Ticket, TriangleAlert, Trash2, Trophy, Utensils, Volume2, X, createLucideIcon,
+  type LucideIcon,
 } from "lucide-react";
 
 // Lucide draws no company logos, so the Gmail "M" stays hand-drawn; createLucideIcon gives it the same line and size.
@@ -83,14 +85,25 @@ export const DRAWN = {
   keyboard: Keyboard,
   card: CreditCard,
   lines: TextAlignStart,
+  // Pulse's sky (sky.ts skyIcon) and the chats' marks (marks.ts).
+  cloud: Cloud,
+  rain: CloudRain,
+  fog: CloudFog,
+  snow: CloudSnow,
+  storm: CloudLightning,
+  book: BookOpen,
+  home: House,
+  bag: ShoppingBag,
+  music: Music,
+  film: Clapperboard,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof DRAWN;
 export const ICON_NAMES = Object.keys(DRAWN) as IconName[];
 
 /** The sizes an icon comes in, in px: 12 in small badges and stamps, 16 beside body text, 20 in buttons and tiles,
- *  24 for the big round controls, 32 for a play button laid over a picture. */
-export type IconSize = 12 | 16 | 20 | 24 | 32;
+ *  24 for the big round controls, 32 for a play button laid over a picture, 40 for a chat's mark on its title band. */
+export type IconSize = 12 | 16 | 20 | 24 | 32 | 40;
 
 /** The line every icon draws, in screen px, whatever its size. */
 export const LINE_PX = 1.5;
