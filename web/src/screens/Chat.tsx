@@ -86,6 +86,8 @@ import { composerWith, phoneSpeech, pickMode, startDictation } from "../dictatio
 import { shrinkPhoto } from "../shrinkPhoto";
 import { useHoldReload } from "../freshness";
 import { useStyle } from "../theme";
+import { ChatBand } from "../components/ChatBand";
+import { showsBand } from "../marks";
 import { replyRuns } from "../replyRuns";
 import { freshPieces, rehypeFresh, type Piece } from "../freshWords";
 import { Arriving, edgeLines, flipFrom, risesIn, wantsLessMotion, type Box } from "../motion";
@@ -1115,6 +1117,8 @@ export function Chat({ orb, setOrb }: { orb: OrbState; setOrb: (s: OrbState) => 
               requestAnimationFrame(() => { const f = field.current; if (f) { f.focus(); f.setSelectionRange(t.length, t.length); } });
             } }}>
             <div className="fade-top" />
+            {/* Crisp: an opened chat with a title starts with its band (title, mark, hairlines); it scrolls away. */}
+            {thread && showsBand(crisp, thread.title, msgs.length) && <ChatBand id={thread.id} title={thread.title} />}
             {earlier > 0 && (
               <div className="self-center pt-1 pb-3">
                 {loadingEarlier ? <span className="spinner inline-block" /> : (

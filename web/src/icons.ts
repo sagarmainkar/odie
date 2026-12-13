@@ -102,8 +102,8 @@ export type IconName = keyof typeof DRAWN;
 export const ICON_NAMES = Object.keys(DRAWN) as IconName[];
 
 /** The sizes an icon comes in, in px: 12 in small badges and stamps, 16 beside body text, 20 in buttons and tiles,
- *  24 for the big round controls, 32 for a play button laid over a picture. */
-export type IconSize = 12 | 16 | 20 | 24 | 32;
+ *  24 for the big round controls, 32 for a play button laid over a picture, 40 for a chat's mark on its title band. */
+export type IconSize = 12 | 16 | 20 | 24 | 32 | 40;
 
 /** The line every icon draws, in screen px, whatever its size. */
 export const LINE_PX = 1.5;
