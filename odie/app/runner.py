@@ -27,7 +27,7 @@ from odie import addons, approvals_mode, brains, config
 from odie.agent.agent import build_agent, chat_generate_config, memory_file
 from odie.agent.callbacks import OdiePlugin
 from odie.agent.context import parts_of, session_id_of
-from odie.agent.model import WRITER_REPLY_TOKENS, chat_effort_think_harder, model_for, think_harder_words
+from odie.agent.model import WRITER_REPLY_TOKENS, chat_effort, effort_words, model_for
 from odie.making.writer import MAX_LLM_CALLS as WRITER_MAX_LLM_CALLS
 from odie.models import chat_completion, context_window, history_limit_for, resolve_selection
 from odie.sampling import BACKGROUND_TEMPERATURE
@@ -1102,15 +1102,16 @@ class OdieRunner:
         self._chat_models.clear()
         self.invalidate_prompt()
 
-    def _chat_model(self, selection, effort_up: bool):
+    def _chat_model(self, selection, effort: str):
         """The chat model for a brain at an effort, built the first time it is needed and then kept, so turns on the
         same brain share one model object; Settings clears them (apply_model_selection).
           gemma on LM Studio, low effort, twice        -> the same object both times
-          the same, then Mira's qwen on the work box   -> a second object, kept beside the first"""
-        key = (effort_up, model_key(selection))
+          the same, then Mira's qwen on the work box   -> a second object, kept beside the first
+          gpt-5.5 at "high", then at "max"             -> two objects, one per effort word"""
+        key = (effort, model_key(selection))
         built = self._chat_models.get(key)
         if built is None:
-            built = model_for(selection, effort_up)
+            built = model_for(selection, effort)
             self._chat_models[key] = built
         return built
 
@@ -1215,10 +1216,11 @@ class OdieRunner:
                    currency=region.currency_symbol(config.settings.currency), caps=capabilities.detect(its_servers, self.store),
                    assistant=assistant)
 
-    async def chat(self, text: str, thinking: bool | None = None, session_id: str | None = None,
+    async def chat(self, text: str, thinking: str | bool | None = None, session_id: str | None = None,
                    images: list[str] | None = None, via: str | None = None) -> AsyncIterator[dict[str, Any]]:
         """One user turn. session_id defaults to today's chat session; pass one to start elsewhere (eval, new thread).
-        thinking: Think harder for this turn; None (every app now) uses the chat's own (odie.thinking).
+        thinking: the effort level for this turn ("none" to "max"; an older True/False is medium/low); None (every app
+        now) uses the chat's own (odie.thinking).
         images: upload ids; each becomes an inline image part the vision model sees, and an [image:id] marker in the text.
         via: "terminal" when the odie command sent it (odie chat): VIA_TERMINAL joins the hidden context; "tap" when a
         button or a card in the app sent it for him (recorded so, never taken as his typed words)."""
@@ -1234,17 +1236,19 @@ class OdieRunner:
             session_id = await self._ensure_session(session_id)
             if via == "terminal":  # a program typed it: tools that act as him refuse (odie.loops.chat_done)
                 turns.mark(session_id, turns.TERMINAL)
+            from odie import thinking as chat_thinking
             if thinking is None:
-                from odie import thinking as chat_thinking
-                thinking = chat_thinking.settle(self.store, session_id)
+                level = chat_thinking.settle(self.store, session_id)
+            else:
+                level = chat_thinking.level_of(thinking)
             selection = brains.for_thread(self.store, session_id)  # its owner's brain; raises BrainGone, with words
             from odie.blocks.answers import without_form_answers
             words = without_form_answers(text)  # a form's answer: lookups use its line, not the fence the model reads
             trailer = self._prepare_prompt(session_id, words) + await self._visual_nudge(session_id, text)
             trailer += self._job_nudge(session_id, text)
-            # Think harder on a local server: words at the very end, after everything its cache holds (the effort stays).
+            # The effort on a local server: words at the very end, after everything its cache holds (the effort stays).
             # They stay in the history as sent, so later turns replay the same text.
-            trailer += think_harder_words(selection, thinking)
+            trailer += effort_words(selection, level)
             if via == "terminal":
                 trailer += VIA_TERMINAL
             elif via == "tap":
@@ -1276,8 +1280,8 @@ class OdieRunner:
             compact_token = turn_words.HISTORY_LIMIT.set(await self._history_limit(session_id))
             sent_text = f"{text}{markers}" + (f"\n\n{blocks}" if blocks else "") + f"\n\n{trailer}"
             parts.insert(0, types.Part(text=sent_text))
-            effort_up = chat_effort_think_harder(selection, thinking)  # always False on a local server
-            model_token = turn_words.MODEL.set(self._chat_model(selection, effort_up))  # this turn's, for all its calls
+            effort = chat_effort(selection, level)  # always the same one on a local server
+            model_token = turn_words.MODEL.set(self._chat_model(selection, effort))  # this turn's, for all its calls
             self.agent.generate_content_config = chat_generate_config(self.store)  # Creativity, as set right now
             sent_by = None
             if via in ("terminal", "tap"):
@@ -1532,9 +1536,9 @@ class OdieRunner:
         asked = {row["call_id"]} if row["call_id"] else set()  # the tapped call was asked: its result is no pass
         from odie import thinking as chat_thinking
         from odie.agent import turn
-        effort_up = chat_effort_think_harder(selection, chat_thinking.get(self.store, row["session_id"]))
+        effort = chat_effort(selection, chat_thinking.get(self.store, row["session_id"]))
         async with self.lock_for(row["session_id"]):
-            brain = turn.MODEL.set(self._chat_model(selection, effort_up))
+            brain = turn.MODEL.set(self._chat_model(selection, effort))
             words = turn.USER_TEXT.set(await self._words_of(row["session_id"], row["invocation_id"]))  # the paused turn, resumed
             from odie.signin import guard as signin_guard
             private = turn.PRIVATE.set(set(json.loads(row["detail_json"] or "{}").get("private") or ())

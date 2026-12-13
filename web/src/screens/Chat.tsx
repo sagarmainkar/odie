@@ -3,8 +3,8 @@ import { badge } from "../watch";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { liveLabel, useLive } from "../live";
-import { loadThinking, saveThinking, thinkingAfter, type ChatThinking } from "../thinking";
-import { ThinkChip, ThinkSwitch } from "../components/ThinkHarder";
+import { loadThinking, saveThinking, thinkingAfter, thinksLonger, type ChatThinking, type Level } from "../thinking";
+import { EffortChip, EffortChoices, EffortRow } from "../components/Effort";
 import { ChatSkeleton } from "../components/Skeleton";
 import { CrispComposerRow } from "../components/CrispComposer";
 import { type Caps, has, useCaps, userCountry } from "../capabilities";
@@ -330,11 +330,14 @@ export function Chat({ orb, setOrb }: { orb: OrbState; setOrb: (s: OrbState) => 
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
-  // This chat's Think harder, as Odie keeps it (every app shows the same); off until the server answers.
+  // This chat's effort, as Odie keeps it (every app shows the same); Low until the server answers.
   const [think, setThink] = useState<ChatThinking | null>(null);
   const [savingThink, setSavingThink] = useState(false);
-  const thinking = think?.on ?? false;
+  const effort: Level = think?.level ?? "low";
   const [plusOpen, setPlusOpen] = useState(false);
+  // What the open + menu shows: its rows, or the six effort choices (its Effort row, or the chip, opens those).
+  const [plusShows, setPlusShows] = useState<"menu" | "effort">("menu");
+  const openEffortChoices = () => { setPlusShows("effort"); setPlusOpen(true); };
   const [ctx, setCtx] = useState<{ used: number; limit: number } | null>(null);
   const [ctxNote, setCtxNote] = useState(false);
   const loadCtx = useCallback(() => { getJSON<{ used: number; limit: number }>("/api/chat/context").then(setCtx).catch(() => {}); }, []);
@@ -391,7 +394,7 @@ export function Chat({ orb, setOrb }: { orb: OrbState; setOrb: (s: OrbState) => 
     requestAnimationFrame(() => hideThreadsRef.current?.focus());
   }
   const threadRef = useRef<Thread | null>(null);
-  const [chatKey, setChatKey] = useState(0);  // a new segment of today's chat: its Think harder is read again
+  const [chatKey, setChatKey] = useState(0);  // a new segment of today's chat: its effort is read again
   const loadThink = useCallback(() => {
     const asked = threadRef.current?.id;
     loadThinking(asked).then((got) => {
@@ -399,9 +402,12 @@ export function Chat({ orb, setOrb }: { orb: OrbState; setOrb: (s: OrbState) => 
     }).catch(() => {});
   }, []);
   useEffect(() => { loadThink(); }, [thread?.id, chatKey, loadThink]);
-  async function setThinking(on: boolean) {
+  async function chooseEffort(level: Level) {
     setSavingThink(true);
-    try { setThink(await saveThinking(on, think?.session_id ?? thread?.id)); } catch { /* keeps what it showed */ }
+    try {
+      setThink(await saveThinking(level, think?.session_id ?? thread?.id));
+      setPlusOpen(false);
+    } catch { /* keeps what it showed, and the choices stay open */ }
     finally { setSavingThink(false); }
   }
   threadRef.current = thread;
@@ -615,7 +621,7 @@ export function Chat({ orb, setOrb }: { orb: OrbState; setOrb: (s: OrbState) => 
     const stepHere = belongsHere(e.session_id, shownId, todayISO(), owner, pickRef.current);
     if ((e.type === "step_start" || e.type === "step_wait") && stepHere) setMsgs((m) => withTurnEvent(m, e) ?? m);
     if (e.type === "step" && stepHere) setMsgs((m) => withTurnEvent(m, e) ?? withStepEvent(m, e as StepEvent));
-    if (e.type === "thinking") setThink((shown) => thinkingAfter(shown, e));  // flipped in another app or browser
+    if (e.type === "thinking") setThink((shown) => thinkingAfter(shown, e));  // changed in another app or browser
     if (e.type === "google" && e.status === "connected") window.dispatchEvent(new Event("odie:google-connected"));
     if (e.type === "approval" && e.status === "pending") setMsgs((m) => m.some((x) => x.approval?.id === e.id) ? m : [...m, { id: nextId++, fresh: true, role: "approval", text: "", tools: [], ts: Date.now() / 1000, approval: e as Approval }]);
     if ((e.type === "approval" && e.status !== "pending") || e.type === "approval_done") setMsgs((m) => m.map((x) => x.approval?.id === e.id ? { ...x, approval: { ...answered(x.approval!, e.status), result_text: e.text ?? x.approval!.result_text } } : x));
@@ -898,7 +904,7 @@ export function Chat({ orb, setOrb }: { orb: OrbState; setOrb: (s: OrbState) => 
   const plusButton = (
     <div className="relative">
               <Tooltip label="More options">
-                <button type="button" onClick={() => setPlusOpen((v) => !v)} aria-label="More options" aria-expanded={plusOpen} className="pill pill-flat w-[42px] h-[42px] px-0">
+                <button type="button" onClick={() => { setPlusShows("menu"); setPlusOpen((v) => !v); }} aria-label="More options" aria-expanded={plusOpen} className="pill pill-flat w-[42px] h-[42px] px-0">
                   <motion.span animate={{ rotate: plusOpen ? 45 : 0 }} transition={{ duration: 0.16 }} className="flex"><Icon name="plus" /></motion.span>
                 </button>
               </Tooltip>
@@ -908,15 +914,22 @@ export function Chat({ orb, setOrb }: { orb: OrbState; setOrb: (s: OrbState) => 
                     <ToBody><div className="fixed inset-0 z-10" onClick={() => setPlusOpen(false)} /></ToBody>
                     <motion.div role="menu" initial={{ opacity: 0, y: 8, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.95 }} transition={{ duration: 0.16 }}
                       className="glass glass-solid absolute bottom-[52px] left-0 z-20 w-[250px] rounded-card p-2 origin-bottom-left">
-                      <button type="button" role="menuitem" onClick={() => void newChat()} disabled={busy}
-                        className="w-full flex items-center gap-3 p-2 rounded-2xl text-body font-semibold text-left active:bg-well disabled:opacity-50">
-                        <Tile icon="spark" color="violet" small />New chat
-                      </button>
-                      <button type="button" role="menuitem" onClick={() => { setPlusOpen(false); fileRef.current?.click(); }}
-                        className="w-full flex items-center gap-3 p-2 rounded-2xl text-body font-semibold text-left active:bg-well">
-                        <Tile icon="photo" color="pink" small />Add a photo
-                      </button>
-                      <ThinkSwitch on={thinking} disabled={savingThink || think === null} onToggle={() => void setThinking(!thinking)} />
+                      {plusShows === "effort" ? (
+                        <EffortChoices level={effort} disabled={savingThink || think === null}
+                          onPick={(level) => void chooseEffort(level)} onBack={() => setPlusShows("menu")} />
+                      ) : (
+                        <>
+                          <button type="button" role="menuitem" onClick={() => void newChat()} disabled={busy}
+                            className="w-full flex items-center gap-3 p-2 rounded-2xl text-body font-semibold text-left active:bg-well disabled:opacity-50">
+                            <Tile icon="spark" color="violet" small />New chat
+                          </button>
+                          <button type="button" role="menuitem" onClick={() => { setPlusOpen(false); fileRef.current?.click(); }}
+                            className="w-full flex items-center gap-3 p-2 rounded-2xl text-body font-semibold text-left active:bg-well">
+                            <Tile icon="photo" color="pink" small />Add a photo
+                          </button>
+                          <EffortRow level={effort} disabled={think === null} onOpen={() => setPlusShows("effort")} />
+                        </>
+                      )}
                     </motion.div>
                   </>
                 )}
@@ -1165,8 +1178,8 @@ export function Chat({ orb, setOrb }: { orb: OrbState; setOrb: (s: OrbState) => 
                           <div className="flex items-center gap-3"><Orb state="thinking" size={28} /><span className="text-ui font-semibold shimmer-text">Still working on it, the answer will appear here</span></div>
                         )}
                         {!m.text && !m.error && !m.awaiting && streaming && !m.tools.some((t) => !t.done) && (  /* a running step shows in the trace */
-                          crisp ? <TypingDots label={thinking ? "Thinking longer" : "Thinking"} /> : (
-                            <div className="flex items-center gap-3"><Orb state="thinking" size={28} /><span className="text-ui font-semibold shimmer-text">{thinking ? "Thinking longer" : "Thinking"}</span></div>
+                          crisp ? <TypingDots label={thinksLonger(effort) ? "Thinking longer" : "Thinking"} /> : (
+                            <div className="flex items-center gap-3"><Orb state="thinking" size={28} /><span className="text-ui font-semibold shimmer-text">{thinksLonger(effort) ? "Thinking longer" : "Thinking"}</span></div>
                           )
                         )}
                         {m.text && (() => {
@@ -1241,7 +1254,7 @@ export function Chat({ orb, setOrb }: { orb: OrbState; setOrb: (s: OrbState) => 
           {listening && <MicWave level={micLevel} />}
           {crisp ? (
             <>
-              <CrispComposerRow thinking={thinking} onThinkTap={() => setPlusOpen(true)} plus={plusButton} field={composerField}
+              <CrispComposerRow effort={effort} onEffortTap={openEffortChoices} plus={plusButton} field={composerField}
                 clear={clearButton} mic={micButton} talk={talkButtons} send={sendButton} />
               {micNote && <div role="status" className="text-small leading-[17px] text-warn mt-1 px-3">{micNote}</div>}
             </>
@@ -1255,7 +1268,7 @@ export function Chat({ orb, setOrb }: { orb: OrbState; setOrb: (s: OrbState) => 
               {micNote && <div role="status" className="text-small leading-[17px] text-warn mt-1">{micNote}</div>}
               <div className="flex items-center gap-2 mt-2">
                 {plusButton}
-                <ThinkChip on={thinking} onTap={() => setPlusOpen(true)} />
+                <EffortChip level={effort} onTap={openEffortChoices} />
                 <span className="flex-1" />
                 {talkButtons}
                 {sendButton}

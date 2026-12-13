@@ -1,5 +1,5 @@
-"""Odie's model layer (2026-10-14): ADK's LiteLlm for every provider. Odie says one word about thinking, "low" or
-"medium" (effort_for), and litellm turns it into what each model wants: LM Studio and Ollama take the word as it is,
+"""Odie's model layer (2026-10-14): ADK's LiteLlm for every provider. Odie says one word about thinking, the chat's
+effort level from "none" to "max" (effort_word, odie.thinking), and litellm turns it into what each model wants: LM Studio and Ollama take the word as it is,
 OpenAI's thinking models go to the Responses API with it, Claude gets adaptive thinking at that effort. litellm also
 drops the settings a model refuses (drop_params): top_p on gpt-5, temperature while Claude thinks. Every request the
 agent makes is saved as litellm got it (SavingClient), for reading the real prompt (scripts/last_prompt.sh)."""
@@ -44,26 +44,38 @@ CLAUDE_THINKING = {"type": "adaptive", "display": "summarized", "block_binding":
 CLAUDE_BETA_HEADER = {"anthropic-beta": "thinking-binding-controls-2026-08-01"}
 
 
-def effort_for(think_harder: bool) -> str:
-    """The one word Odie says about thinking, the same to every model:
-      think_harder False (every turn, chat or background)  -> "low"
-      think_harder True  (the chat's "Think harder" toggle) -> "medium" """
-    if think_harder:
-        return "medium"
-    return "low"
+def effort_word(effort) -> str:
+    """The one word Odie says about thinking, the same to every model: the chat's effort level (odie.thinking), as he
+    chose it. An older caller's True/False still works (True is medium, False low; odie.thinking.level_of).
+      "high" (chosen in the chat)  -> "high";  "none" -> "none"
+      False (every background turn) -> "low";  True -> "medium" """
+    from odie.thinking import level_of
+    return level_of(effort)
 
 
-# Think harder on a local server, as words at the end of that turn's message (think_harder_words). Its wording follows
-# the chat template's own line about effort (Qwen's: "Reasoning effort is set to low. Keep your thinking brief…").
-THINK_HARDER_WORDS = ("[Think harder on this one: reasoning effort for this message is medium. Think carefully through "
-                      "the task, check key assumptions and weigh alternatives before answering.]")
+# The effort on a local server, as words at the end of that turn's message (effort_words). Its wording follows the chat
+# template's own line about effort (Qwen's: "Reasoning effort is set to low. Keep your thinking brief…"). Low is the
+# server's own effort, so it needs no words.
+_HARDER = ("[Think harder on this one: reasoning effort for this message is {level}. Think carefully through the task, "
+           "check key assumptions and weigh alternatives before answering.]")
+EFFORT_WORDS = {
+    "none": "[Answer this one directly: reasoning effort for this message is none. No extended reasoning.]",
+    "low": "",
+    "medium": _HARDER.format(level="medium"),
+    "high": _HARDER.format(level="high"),
+    "xhigh": _HARDER.format(level="xhigh"),
+    "max": _HARDER.format(level="max"),
+}
+THINK_HARDER_WORDS = EFFORT_WORDS["medium"]  # what Think harder said before there were levels
+# The effort a local server always gets: its prompt cache holds the chat at this one.
+LOCAL_EFFORT = "low"
 # The presets that run elsewhere: their reasoning_effort is real, and a changed one doesn't cost a local re-read.
 CLOUD_PRESETS = ("openai", "anthropic", "gemini", "openrouter")
 
 
 def runs_on_local_server(selection) -> bool:
     """Whether this chat model runs on a server whose prompt cache a changed reasoning_effort would throw away. The
-    chat template writes the effort into the first lines of the system message, so a flip of Think harder re-reads the
+    chat template writes the effort into the first lines of the system message, so a change of effort re-reads the
     whole chat (27,752 tokens, 245 s before the first word, 28 Oct 2026). Such a selection always gets the same effort.
       lmstudio / gemma-4-26b-a4b-it-qat                           -> True
       a custom provider (an address the user added, like http://127.0.0.1:8001/v1) -> True
@@ -79,28 +91,84 @@ def runs_on_local_server(selection) -> bool:
     return True  # LM Studio, or a custom provider: an OpenAI-style server the user runs or chose
 
 
-def chat_effort_think_harder(selection, think_harder: bool) -> bool:
-    """Whether the chat model is built with the higher effort: Think harder on, on a model whose effort is real. A local
-    server always gets the lower one (Think harder goes as words instead, think_harder_words).
-      openai / gpt-5.5, Think harder on        -> True  ("medium")
-      openai / gpt-5.5, Think harder off       -> False ("low")
-      lmstudio / any model, Think harder on    -> False ("low", and the words in the message)"""
+def chat_effort(selection, level: str) -> str:
+    """The effort the chat model is built with: the chat's level on a model whose effort is real; a local server always
+    gets LOCAL_EFFORT (the level goes as words instead, effort_words).
+      openai / gpt-5.5, level high    -> "high"
+      openai / gpt-5.5, level none    -> "none"
+      lmstudio / any model, level max -> "low" (and the words in the message)"""
     if runs_on_local_server(selection):
-        return False
-    return think_harder
+        return LOCAL_EFFORT
+    return effort_word(level)
 
 
-def think_harder_words(selection, think_harder: bool) -> str:
-    """What goes at the very end of this turn's message for Think harder, with a line break before it: the words on a
-    local server with it on, nothing otherwise (a cloud model gets "medium" as its effort).
-      lmstudio, Think harder on    -> "\n[Think harder on this one: reasoning effort for this message is medium. …]"
-      lmstudio, Think harder off   -> ""
-      openai, Think harder on      -> "" """
-    if not think_harder:
-        return ""
+def effort_words(selection, level: str) -> str:
+    """What goes at the very end of this turn's message for the effort, with a line break before it: the level's words
+    (EFFORT_WORDS) on a local server, nothing otherwise (a cloud model gets the level as its effort).
+      lmstudio, high   -> "\n[Think harder on this one: reasoning effort for this message is high. …]"
+      lmstudio, low    -> "" (the server's own effort)
+      openai, high     -> "" """
     if not runs_on_local_server(selection):
         return ""
-    return "\n" + THINK_HARDER_WORDS
+    words = EFFORT_WORDS[effort_word(level)]
+    if not words:
+        return ""
+    return "\n" + words
+
+
+# Where a provider refused an effort word: "model@address|word" -> the word asked for instead (with_effort_step_down).
+_refused_effort: dict[str, str] = {}
+# One step down from a word a provider refused, toward one it should take. Low is every provider's.
+_STEP_DOWN = {"max": "xhigh", "xhigh": "high", "high": "medium", "medium": "low", "none": "low"}
+
+
+def effort_below(word: str) -> str | None:
+    """The word to try after a provider refused this one: the nearest below it, and low for none (a provider that has
+    no "none" still takes low). Low itself has nothing below: the refusal stands.
+      "max" -> "xhigh";  "xhigh" -> "high";  "high" -> "medium";  "medium" -> "low"
+      "none" -> "low";  "low" -> None"""
+    return _STEP_DOWN.get(word)
+
+
+def refused_for_effort(error: Exception) -> bool:
+    """Whether a provider refused the request because of its effort word.
+      BadRequestError "Invalid value for reasoning_effort: 'xhigh'"   -> True
+      BadRequestError "reasoning effort 'max' is not supported"        -> True
+      BadRequestError "max_tokens is too large"                        -> False
+      a timeout or any other kind of error                             -> False"""
+    if not isinstance(error, _litellm().BadRequestError):
+        return False
+    text = str(error).lower()
+    return "reasoning_effort" in text or "reasoning effort" in text
+
+
+def _effort_taken(where: str, word: str) -> str:
+    """The word to ask this model for: the chosen one, or what it was stepped down to after a refusal earlier (max
+    refused, then xhigh refused -> high)."""
+    while f"{where}|{word}" in _refused_effort:
+        word = _refused_effort[f"{where}|{word}"]
+    return word
+
+
+async def with_effort_step_down(call, kwargs: dict[str, Any]):
+    """call(**kwargs), where a provider that refuses the effort word is asked again at once with the next word below it
+    (effort_below), and the step is remembered for that model and address for as long as Odie runs, so the next turn
+    asks for the lower word straight away. A turn is never lost to an effort word."""
+    word = kwargs.get("reasoning_effort")
+    if not isinstance(word, str):
+        return await call(**kwargs)
+    where = f"{kwargs.get('model')}@{kwargs.get('api_base', '')}"
+    word = _effort_taken(where, word)
+    while True:
+        try:
+            return await call(**{**kwargs, "reasoning_effort": word})
+        except Exception as e:
+            below = effort_below(word)
+            if below is None or not refused_for_effort(e):
+                raise
+            log.warning("%s refused reasoning_effort %r; asking for %r from now on", kwargs.get("model"), word, below)
+            _refused_effort[f"{where}|{word}"] = below
+            word = _effort_taken(where, below)  # max refused now, xhigh refused before -> straight to high
 
 
 @functools.cache
@@ -153,13 +221,13 @@ async def with_reply_room(call, kwargs: dict[str, Any]):
         kwargs = {**kwargs, "max_tokens": _refused_room[key]}
         asked = kwargs["max_tokens"]
     try:
-        return await call(**kwargs)
+        return await with_effort_step_down(call, kwargs)
     except Exception as e:
         if asked <= REPLY_TOKENS or not refused_for_reply_room(e):
             raise
         log.warning("%s refused a %s-token reply; asking for %s from now on", kwargs.get("model"), asked, REPLY_TOKENS)
         _refused_room[key] = REPLY_TOKENS
-        return await call(**{**kwargs, "max_tokens": REPLY_TOKENS})
+        return await with_effort_step_down(call, {**kwargs, "max_tokens": REPLY_TOKENS})
 
 
 def litellm_model(selection) -> str:
@@ -193,18 +261,21 @@ def address_of(selection) -> dict[str, str]:
     return {"api_base": base_url, **out}
 
 
-def completion_args(selection, think_harder: bool = False, room: int = ROOMY_REPLY_TOKENS) -> dict[str, Any]:
+def completion_args(selection, effort="low", room: int = ROOMY_REPLY_TOKENS) -> dict[str, Any]:
     """Everything a litellm call carries for this Selection (odie.models), the agent's and the one-shot ones alike.
-    room: the reply room wanted (reply_tokens_for decides what the model gets)."""
+    effort: the level, sent as the reasoning_effort word (effort_word). room: the reply room wanted (reply_tokens_for
+    decides what the model gets). Claude keeps its adaptive thinking block, except at "none": litellm reads that word
+    as no thinking at all (it removes the block), so none is sent without one."""
+    word = effort_word(effort)
     args: dict[str, Any] = {
         "model": litellm_model(selection),
         **address_of(selection),
-        "reasoning_effort": effort_for(think_harder),
+        "reasoning_effort": word,
         "max_tokens": reply_tokens_for(selection, room),
         "timeout": TIMEOUT_SECONDS,
         "drop_params": True,
     }
-    if selection.provider.id == "anthropic":
+    if selection.provider.id == "anthropic" and word != "none":
         args["thinking"] = copy.deepcopy(CLAUDE_THINKING)
         args["extra_headers"] = dict(CLAUDE_BETA_HEADER)
     return args
@@ -268,21 +339,21 @@ def _litellm():
     return litellm
 
 
-def model_for(selection, think_harder: bool, room: int = ROOMY_REPLY_TOKENS) -> LiteLlm:
-    """The ADK model for a Selection (odie.models). think_harder: the chat's "Think harder" toggle; background turns pass
-    False. room: the reply room wanted (a background writer asks for WRITER_REPLY_TOKENS). The same model object serves
-    a whole chat until the selection or the toggle changes (odie.app.runner)."""
+def model_for(selection, effort="low", room: int = ROOMY_REPLY_TOKENS) -> LiteLlm:
+    """The ADK model for a Selection (odie.models). effort: the chat's level (odie.thinking; chat_effort); background
+    turns pass False, read as low. room: the reply room wanted (a background writer asks for WRITER_REPLY_TOKENS). The
+    same model object serves a whole chat until the selection or the effort changes (odie.app.runner)."""
     _litellm()
-    return LiteLlm(llm_client=SavingClient(), **completion_args(selection, think_harder, room))
+    return LiteLlm(llm_client=SavingClient(), **completion_args(selection, effort, room))
 
 
-async def complete(selection, messages: list[dict], tools: list[dict] | None = None, think_harder: bool = False, transport=None,
+async def complete(selection, messages: list[dict], tools: list[dict] | None = None, effort="low", transport=None,
                    **opts):
     """One request outside the agent (the brief, memory review, summaries, the brain check, the setup chat), through the
     same litellm call the agent uses. opts: temperature, max_tokens, timeout and the like; litellm drops what the model
     refuses. transport: a test's fake server (httpx.MockTransport); litellm's HTTP goes through it. Returns litellm's
     reply in OpenAI's shape: reply.choices[0].message."""
-    args = completion_args(selection, think_harder) | opts
+    args = completion_args(selection, effort) | opts
     if tools:
         args["tools"] = tools
     if transport is not None:

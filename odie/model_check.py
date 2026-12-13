@@ -140,8 +140,8 @@ def _wire_checks(provider: str, thinking: bool, sent: list[dict], thoughts: int)
     binding that makes it drop a stale thought itself (a refused thought would have failed the conversation above).
       8 requests all carrying "low", 3 thought parts       -> ("the effort word on every request", True, "low in 8 of 8 requests; 3 thought(s) in the replies")
       Claude, every request with the block_binding setting -> ("Claude drops a stale thought itself", True, "block_binding on 8 of 8 requests")"""
-    from odie.agent.model import CLAUDE_THINKING, effort_for
-    expected = effort_for(thinking)
+    from odie.agent.model import CLAUDE_THINKING, effort_word
+    expected = effort_word(thinking)
     with_word = sum(1 for r in sent if r.get("reasoning_effort") == expected)
     checks = [("the effort word on every request", bool(sent) and with_word == len(sent),
                f"{expected} in {with_word} of {len(sent)} requests; {thoughts} thought(s) in the replies")]

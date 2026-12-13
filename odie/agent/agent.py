@@ -128,7 +128,7 @@ def build_agent(store: Store, instruction: str | Callable | None = None,
     extra = [t for a in addons.active() for t in addons.tools_of(a, store)]
     return ChatAgent(
         name="odie",
-        model=model_for(resolve_selection(store, "chat"), think_harder=False),  # each turn brings its own (ChatAgent)
+        model=model_for(resolve_selection(store, "chat"), effort="low"),  # each turn brings its own (ChatAgent)
         instruction=instruction or STATIC_INSTRUCTION,
         tools=[*vault_tools(store), *signin_tools(store), *extra, *core, build_skill_toolset()],
         generate_content_config=chat_generate_config(store),

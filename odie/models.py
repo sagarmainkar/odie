@@ -365,7 +365,7 @@ async def chat_completion(store: Store, slot: str, messages: list[dict], thinkin
     sel = selection
     if sel is None:
         sel = resolve_selection(store, slot)
-    reply = await complete(sel, messages, think_harder=thinking, **opts)
+    reply = await complete(sel, messages, effort=thinking, **opts)  # True/False: medium/low
     choice = reply.choices[0]
     text = (choice.message.content or "").strip()
     if not text:  # a thinking model can spend the whole budget reasoning; say so instead of failing quietly
