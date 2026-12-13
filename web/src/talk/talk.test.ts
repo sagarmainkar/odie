@@ -203,3 +203,21 @@ describe("when you have finished speaking", () => {
     expect(gather.words).toBe("");
   });
 });
+
+describe("a sound written on its own", () => {
+  it("is said with the next sentence, never as a request of its own", async () => {
+    const { TalkSentences, hasWords } = await import("./sentences");
+    const sentences = new TalkSentences();
+    const first = sentences.feed("<laugh> <tone:warm>Hello there. More");
+    expect(first.map((line) => line.text)).toEqual(["<laugh> Hello there."]);
+    expect(hasWords("<short pause> <sigh>")).toBe(false);
+    expect(hasWords("5 < 7")).toBe(true);
+  });
+
+  it("is dropped when no sentence follows it", async () => {
+    const { TalkSentences } = await import("./sentences");
+    const sentences = new TalkSentences();
+    const all = sentences.finish("Done. <tone:calm><sigh>");
+    expect(all.map((line) => line.text)).toEqual(["Done."]);
+  });
+});
