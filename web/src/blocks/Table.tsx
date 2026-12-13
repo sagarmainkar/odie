@@ -1,20 +1,24 @@
 import { useContext, useState } from "react";
+import { useDetails } from "./useDetails";
 import { InCard } from "./InCard";
 import { InlineText } from "./InlineText";
-import type { Highlight } from "./parse";
+import { plainInline } from "./inlineSyntax";
+import type { Highlight, ItemInfo } from "./parse";
 import { bigNumber, changeOf, isChangeColumn, miniBar } from "./tableCells";
 import { cellNumber, isNumberColumn, nextSort, sortedOrder, type SortState } from "./tableSort";
 
-type Props = { columns: string[]; rows: string[][]; highlight?: Highlight; caption?: string };
+type Props = { columns: string[]; rows: string[][]; highlight?: Highlight; caption?: string; rowInfo?: ItemInfo[] };
 
 // Mini bars need a few rows to compare; with 2 the coloured numbers say it all.
 const MINI_BARS_FROM = 3;
 
 /** Options compared side by side. Tap a header to sort (up, down, back); the highlighted row or column is tinted
- *  and badged "Best"; a wide table scrolls sideways inside its card, never the page. In a change column (tableCells.ts,
- *  isChangeColumn) rises are green and falls orange, with a mini bar from 3 rows up; a big amount is shortened, every
- *  digit kept in its title. */
-export function Table({ columns, rows, highlight, caption }: Props) {
+ *  and badged "Best"; a wide table scrolls sideways inside its card, never the page, with its first column (the
+ *  row's name) pinned, so 9 columns stay readable on a phone. In a change column (tableCells.ts, isChangeColumn) rises
+ *  are green and falls orange, with a mini bar from 3 rows up; a big amount is shortened, every digit kept in its
+ *  title. A row with details has an ⓘ after its first cell, and a tap on the row opens them, in a row of their own
+ *  under it that stays at the card's left edge while the table scrolls sideways (as hermes-genui draws them). */
+export function Table({ columns, rows, highlight, caption, rowInfo }: Props) {
   const inCard = useContext(InCard);
   const [sort, setSort] = useState<SortState>(null);
   const order = sortedOrder(rows, sort);
@@ -27,14 +31,14 @@ export function Table({ columns, rows, highlight, caption }: Props) {
   const frame = inCard ? "my-2" : "surface rounded-tile my-2 overflow-hidden";
 
   return (
-    <div className={frame}>
+    <div className={`${frame} @container table-block`}>
       {caption && <div className={`${inCard ? "" : "px-4"} pt-3 text-small font-bold text-muted`}><InlineText text={caption} /></div>}
       <div className="overflow-x-auto overscroll-x-contain [-webkit-overflow-scrolling:touch]">
         <table className="min-w-full border-collapse text-ui leading-[20px] [overflow-wrap:normal]">
           <thead>
             <tr>
               {columns.map((name, c) => (
-                <th key={c} aria-sort={ariaSort(sort, c)} className={`p-0 border-b border-line ${c === bestColumn ? "bg-ember-tint" : ""}`}>
+                <th key={c} aria-sort={ariaSort(sort, c)} className={`p-0 border-b border-line ${c === 0 ? "tbl-pin" : ""} ${c === bestColumn ? "bg-ember-tint" : ""}`}>
                   <button type="button" onClick={() => setSort(nextSort(sort, c))}
                     className={`w-full flex items-center gap-1 py-2.5 ${cellPadding(c, columns.length, inCard)} text-caption font-bold text-muted whitespace-nowrap ${numeric[c] ? "justify-end" : ""}`}>
                     <span>{name}</span>
@@ -45,26 +49,59 @@ export function Table({ columns, rows, highlight, caption }: Props) {
               ))}
             </tr>
           </thead>
-          <tbody className="[&>tr:last-child>td]:border-b-0">
+          <tbody className="stagger [&>tr:last-child>td]:border-b-0">
             {order.map((r) => (
-              <tr key={r} className={r === bestRow ? "bg-ember-tint" : ""}>
-                {rows[r].map((cell, c) => {
-                  const big = bigNumber(cell);
-                  const direction = change[c] ? changeOf(cell) : null;
-                  return (
-                    <td key={c} className={cellClass(cell, c, columns.length, inCard, numeric[c], c === bestColumn, direction)} title={big?.full}>
-                      {change[c] && withBars && <MiniBar value={cellNumber(cell) ?? 0} largest={largest[c]} />}
-                      {big ? big.short : <InlineText text={cell} />}
-                      {c === 0 && r === bestRow && <> <span className="chip chip-inline chip-good">Best</span></>}
-                    </td>
-                  );
-                })}
-              </tr>
+              <TableRow key={r} cells={rows[r]} details={rowInfo?.[r]} best={r === bestRow} look={{ columns: columns.length, inCard, numeric, change, largest, withBars, bestColumn }} />
             ))}
           </tbody>
         </table>
       </div>
     </div>
+  );
+}
+
+type RowLook = {
+  columns: number; inCard: boolean; numeric: boolean[]; change: boolean[]; largest: number[]; withBars: boolean; bestColumn: number;
+};
+
+/** One row: its cells as the table's columns style them, "Best" after the first cell of the highlighted row, and the
+ *  ⓘ after the first cell when the row carries details; a tap on the row opens them too, in a row under it. */
+function TableRow({ cells, details: own, best, look }: { cells: string[]; details?: ItemInfo; best: boolean; look: RowLook }) {
+  const name = cells[0] ?? "Row";
+  const details = useDetails({ info: own?.info, infoTitle: own?.infoTitle, title: plainInline(name) });
+  const rowClass = [best ? "bg-ember-tint tbl-best" : "", details.has ? "cursor-pointer tbl-open" : ""].join(" ");
+  let onTap: (() => void) | undefined;
+  if (details.has) onTap = details.open;
+  return (
+    <>
+    <tr className={rowClass} onClick={onTap}>
+      {cells.map((cell, c) => {
+        const big = bigNumber(cell);
+        const direction = look.change[c] ? changeOf(cell) : null;
+        const className = cellClass(cell, c, look.columns, look.inCard, look.numeric[c], c === look.bestColumn, direction);
+        const first = c === 0;
+        return (
+          <td key={c} className={className} title={big?.full}>
+            {look.change[c] && look.withBars && <MiniBar value={cellNumber(cell) ?? 0} largest={look.largest[c]} />}
+            {first && details.has ? (
+              <span className="inline-flex items-center gap-0.5 -my-2">
+                <span>{big ? big.short : <InlineText text={cell} />}</span>
+                {details.mark}
+              </span>
+            ) : (big ? big.short : <InlineText text={cell} />)}
+            {first && best && <> <span className="chip chip-inline chip-good">Best</span></>}
+          </td>
+        );
+      })}
+    </tr>
+    {details.peek && (
+      <tr className="tbl-peek-row">
+        <td colSpan={look.columns} className="p-0 pb-2.5 border-b border-line">
+          <div className="tbl-peek">{details.peek}</div>
+        </td>
+      </tr>
+    )}
+    </>
   );
 }
 
@@ -107,7 +144,7 @@ function cellClass(cell: string, column: number, count: number, inCard: boolean,
   // Short cells stay on one line (the table scrolls sideways instead); long ones wrap in a column of sensible width.
   if (cell.length > 28) parts.push("min-w-[180px] whitespace-normal");
   else parts.push("whitespace-nowrap");
-  if (column === 0) parts.push("font-semibold");
+  if (column === 0) parts.push("font-semibold tbl-pin");
   if (numeric) parts.push("text-right tabular-nums");
   if (best) parts.push("bg-ember-tint");
   if (direction === "up") parts.push("text-good");

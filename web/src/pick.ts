@@ -48,7 +48,7 @@ export function usePick(): string {
  *  else (tasks,
  *  the watch's count, Odie's own name and picture) is the same whoever is picked. */
 const FOLLOWS = ["/api/chat", "/api/history", "/api/threads", "/api/approvals", "/api/events", "/api/needs_you", "/api/loops",
-  "/api/watch", "/api/tasks/closed_by_watch", "/api/jobs", "/api/recipes", "/api/now", "/api/offers", "/api/quiet",
+  "/api/watch", "/api/tasks/closed_by_watch", "/api/jobs", "/api/running", "/api/recipes", "/api/now", "/api/offers", "/api/quiet",
   "/api/learned", "/api/digest", "/api/review", "/api/notices"];
 
 /** Whether a call is one of those: "/api/threads?q=x" -> true; "/api/approvals/7/decide" -> true;

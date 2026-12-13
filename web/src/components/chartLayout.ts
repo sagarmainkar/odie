@@ -1,7 +1,7 @@
 // Where everything goes in an up-and-down chart (line, bar, area, stacked, combo), worked out from the spec and the
 // width it has on screen: the plot's edges, where a label or value sits, how wide a column is, which x labels and
 // value labels are written, and the labels at the ends of lines. Also what the hover card says at a point.
-import { fmt, partColour, seriesName, type ChartSeries, type ChartSpec } from "./chartData";
+import { fmt, fmtSpan, partColour, seriesName, type ChartSeries, type ChartSpan, type ChartSpec } from "./chartData";
 import { columnLayout, niceTicks, spreadLabels, textWidth, xLabelsShown } from "./chartGeometry";
 import { formatChange } from "../blocks/parse";
 import type { Tip } from "./ChartTip";
@@ -15,8 +15,9 @@ export type XYLayout = {
   W: number; H: number;
   /** The plot's edges: left and right x, top and bottom (base) y. */
   left: number; right: number; top: number; base: number;
-  /** Whether each x label owns a column (bars, stacked, combo) rather than a point on a line; a column's width. */
-  slotted: boolean; bar: number;
+  /** Whether each x label owns a column (bars, stacked, combo, histogram, range) rather than a point on a line; the
+   *  width of a column's slot and of the bar drawn in it. */
+  slotted: boolean; slot: number; bar: number;
   xAt: (i: number) => number; yAt: (v: number) => number;
   /** The y of a value on a series's own scale (a combo's line may use the right one). */
   yOf: (s: ChartSeries) => (v: number) => number;
@@ -67,7 +68,8 @@ const unitOf = (spec: ChartSpec, s: ChartSeries) => s.unit ?? spec.unit;
  */
 export function xyLayout(spec: ChartSpec, width: number, scales: { left: Scale; right: Scale | null }): XYLayout {
   const n = spec.x.length;
-  const slotted = spec.type === "bar" || spec.type === "stacked" || spec.type === "combo";
+  const slotted = spec.type === "bar" || spec.type === "stacked" || spec.type === "combo"
+    || spec.type === "histogram" || spec.type === "range";
   const H = slotted ? COLUMNS_H : LINES_H;
   const base = H - BOTTOM;
   const endTexts = spec.type === "line" ? lineEndTexts(spec, width) : [];
@@ -87,7 +89,7 @@ export function xyLayout(spec: ChartSpec, width: number, scales: { left: Scale; 
     : left + (n === 1 ? plotWidth / 2 : (plotWidth * i) / (n - 1));
   const step = slotted ? columns.slot : n > 1 ? plotWidth / (n - 1) : 0;
 
-  const valueLabels = spec.type === "bar" && n * perSlot <= MAX_VALUE_LABELS
+  const valueLabels = (spec.type === "bar" || spec.type === "histogram") && n * perSlot <= MAX_VALUE_LABELS
     && spec.series.every((s) => s.data.every((v) => v === null || textWidth(fmt(v, unitOf(spec, s)), 11.5) <= columns.slot / perSlot));
   const top = TOP + (valueLabels ? VALUE_ROOM : 0);
   const scaleY = ({ min, max }: Scale) => (v: number) => top + (base - top) * (1 - (v - min) / (max - min || 1));
@@ -104,16 +106,26 @@ export function xyLayout(spec: ChartSpec, width: number, scales: { left: Scale; 
   const placedEnds = endTexts.map((e, j) => ({ series: e.series, at: e.at, text: e.text, dotY: dotYs[j], y: textYs[j],
     dot: valueColour(spec, e.series, e.value), ink: spec.series.length === 1 ? "var(--t-ink)" : partColour(e.series) }));
 
-  return { W: width, H, left, right, top, base, slotted, bar: columns.bar, xAt, yAt, yOf, xLabels, valueLabels,
+  return { W: width, H, left, right, top, base, slotted, slot: columns.slot, bar: columns.bar, xAt, yAt, yOf, xLabels, valueLabels,
     ends: placedEnds, ticks };
 }
 
-/** The gridline values for a chart with several lines, from its lowest value to its highest; none for anything else
- *  (one line reads from its end label and the hover card). */
+/** The gridline values for a chart with several lines, from its lowest value to its highest, and for a range, from
+ *  its lowest window bottom to its highest top or dot (its windows float, with no zero line to stand on); none for
+ *  anything else (one line reads from its end label and the hover card; columns stand on zero).
+ *    two lines from -4.2 to 18.5 → [-10, 0, 10, 20];  range 18–34 → [15, 20, 25, 30, 35];  one line → [] */
 function gridTicks(spec: ChartSpec): number[] {
-  if (spec.type !== "line" || spec.series.length < 2) return [];
-  const values = spec.series.flatMap((s) => s.data.filter((v): v is number => v !== null));
-  return values.length ? niceTicks(Math.min(...values), Math.max(...values)) : [];
+  const values = gridValues(spec);
+  if (!values.length) return [];
+  return niceTicks(Math.min(...values), Math.max(...values));
+}
+
+/** The values a chart's gridlines must cover: a range's window ends and dots, several lines' values, else none. */
+function gridValues(spec: ChartSpec): number[] {
+  const known = (v: number | null): v is number => v !== null;
+  if (spec.type === "range") return spec.series.flatMap((s) => (s.span ?? []).flatMap((w) => [w.low, w.high, w.now])).filter(known);
+  if (spec.type === "line" && spec.series.length >= 2) return spec.series.flatMap((s) => s.data.filter(known));
+  return [];
 }
 
 // A change line's Start label: its baseline sits 6px above the dashed line or 14px below it; its letters are about 9px
@@ -188,8 +200,12 @@ function lineEndTexts(spec: ChartSpec, width: number): { series: number; at: num
  * line a note of its change since the start. Bars get no share note: only a pie's slices are parts of a whole.
  *   bars [4213500000, 6320250000] at 0 → "Q1", Revenue 4,213,500,000, no note
  *   line [100, 104.2] at 1 → Value 104.2, "▲ 4.2% since start"
+ * A histogram's card is its own bin ("50–100", Count 12); a range's is both ends of the window and where the dot sits
+ * ("Mon", Range 18 min–34 min, "now 26 min").
  */
 export function xyTip(spec: ChartSpec, i: number, layout: XYLayout): Tip {
+  if (spec.type === "histogram") return binTip(spec, i, layout);
+  if (spec.type === "range") return spanTip(spec, i, layout);
   const rows: Tip["rows"] = [];
   let y = layout.base;
   let pile = 0;
@@ -211,4 +227,40 @@ function tipNote(spec: ChartSpec, i: number): string | undefined {
   const first = data[start] as number;
   if (v === null || i <= start || first === 0) return undefined;
   return `${formatChange(((v - first) / Math.abs(first)) * 100)} since start`;
+}
+
+/** A histogram's card at bin i: the bin's label, its count, and "not counted" where the bin has no count. */
+function binTip(spec: ChartSpec, i: number, layout: XYLayout): Tip {
+  const s = spec.series[0];
+  const v = s.data[i] ?? null;
+  const title = String(spec.x[i]);
+  if (v === null) return { x: layout.xAt(i), y: layout.base, title, rows: [], note: "not counted" };
+  const rows = [{ colour: partColour(0), name: s.name ?? "Count", value: fmt(v, unitOf(spec, s), { full: true }) }];
+  return { x: layout.xAt(i), y: layout.yAt(v), title, rows };
+}
+
+/** A range's card at x label i: both ends of the window in full, and where the dot sits against them. */
+function spanTip(spec: ChartSpec, i: number, layout: XYLayout): Tip {
+  const s = spec.series[0];
+  const span = s.span?.[i] ?? { low: null, high: null, now: null };
+  const unit = unitOf(spec, s);
+  const rows: Tip["rows"] = [];
+  if (span.low !== null && span.high !== null) {
+    rows.push({ colour: partColour(0), name: s.name ?? "Range", value: fmtSpan(span.low, span.high, unit, { full: true }) });
+  }
+  const ys = [span.high, span.now].flatMap((v) => (v === null ? [] : [layout.yAt(v)]));
+  const y = ys.length ? Math.min(...ys) : layout.base;
+  return { x: layout.xAt(i), y, title: String(spec.x[i]), rows, note: spanNote(span, unit) };
+}
+
+/** The dot read against its window: "now 26 min" inside it, "now 42 min, above the band" outside, alone when the
+ *  window is unknown, and "no window" when neither is known.
+ *    {18, 34, now 26} → "now 26";  {18, 34, now 42} → "now 42, above the band";  {null, null, null} → "no window" */
+function spanNote(span: ChartSpan, unit: string | undefined): string | undefined {
+  if (span.now === null) return span.low === null ? "no window" : undefined;
+  const now = `now ${fmt(span.now, unit, { full: true })}`;
+  if (span.low === null || span.high === null) return now;
+  if (span.now < span.low) return `${now}, below the band`;
+  if (span.now > span.high) return `${now}, above the band`;
+  return now;
 }

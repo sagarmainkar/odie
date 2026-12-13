@@ -197,3 +197,21 @@ describe("surplus closing brackets (seen live 8 Dec 2026)", () => {
     expect(readJson('[{"a": 1}]}, "loose words"]')).toBeUndefined();
   });
 });
+
+describe("brackets left open at the end of a finished fence", () => {
+  it("are closed, innermost first", async () => {
+    const { closeOpenBrackets, readFinishedJson } = await import("./lenientJson");
+    expect(closeOpenBrackets('[{"t": "a"}')).toBe('[{"t": "a"}]');
+    expect(closeOpenBrackets('[{"t": "a", "c": [1]')).toBe('[{"t": "a", "c": [1]}]');
+    expect(closeOpenBrackets('[{"t": "a"}, \n')).toBe('[{"t": "a"}]');
+    expect(readFinishedJson('[{"type": "tabs", "tabs": [{"label": "A"}]\n')).toEqual([{ type: "tabs", tabs: [{ label: "A" }] }]);
+  });
+
+  it("are left alone when the cut is inside a string, the closers don't match, or nothing is open", async () => {
+    const { closeOpenBrackets } = await import("./lenientJson");
+    expect(closeOpenBrackets('[{"t": "a')).toBe('[{"t": "a');
+    expect(closeOpenBrackets('[{"c": [1}]')).toBe('[{"c": [1}]');
+    expect(closeOpenBrackets('[{"t": "a ]"}]')).toBe('[{"t": "a ]"}]');
+    expect(closeOpenBrackets('[{"t": "a \\" [ "}')).toBe('[{"t": "a \\" [ "}]');
+  });
+});

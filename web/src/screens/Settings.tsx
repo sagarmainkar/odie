@@ -53,7 +53,7 @@ function Chevron() {
 
 function Row({ ok, title, sub, meta, right, chevron, icon }: { ok?: Dot; title: string; sub?: ReactNode; meta?: ReactNode; right?: ReactNode; chevron?: boolean; icon?: { icon: IconName; color: TileColor } }) {
   return (
-    <div className="flex items-center gap-3 px-4 py-3 min-h-14 border-b border-line last:border-b-0">
+    <div className="set-row flex items-center gap-3 px-4 py-3 min-h-14 border-b border-line last:border-b-0">
       {icon ? (
         // The tile says what it is; a small dot on its corner says how it's doing.
         <span className="relative shrink-0"><Tile icon={icon.icon} color={icon.color} small />{ok !== undefined && <span className="absolute -right-0.5 -bottom-0.5 rounded-full bg-[var(--t-surface-2)] p-[2px] flex"><StatusDot ok={ok} /></span>}</span>
@@ -645,9 +645,9 @@ export function Settings() {
             </Section>
 
             <Section title="Look">
-              {/* The style first (Glass or Newspaper), then day or night, which applies to either. */}
+              {/* The style first (Crisp, the default, then Glass or Newspaper), then day or night, which applies to each. */}
               <div className="p-1 m-3 mb-2 rounded-full bg-well flex gap-1" role="radiogroup" aria-label="Style">
-                {([["glass", "Glass"], ["paper", "Newspaper"]] as const).map(([k, l]) => (
+                {([["crisp", "Crisp"], ["glass", "Glass"], ["paper", "Newspaper"]] as const).map(([k, l]) => (
                   <button key={k} role="radio" aria-checked={style === k} onClick={() => pickStyle(k)}
                     className={`flex-1 h-9 rounded-full text-small font-semibold transition-colors ${style === k ? "glass-solid text-ink shadow-[0_4px_12px_-6px_rgba(0,0,0,.25)]" : "text-muted"}`}>{l}</button>
                 ))}

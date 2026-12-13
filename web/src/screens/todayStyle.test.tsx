@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Today } from "./Today";
 import { PICK_KEY } from "../pick";
 
-// Pulse's head in each style: Glass keeps its greeting; Newspaper sets a masthead with the date line, naming a
+// Pulse's head in each style: Glass and Crisp keep the greeting (Crisp sets it in the sans, no serif word); Newspaper sets a masthead with the date line, naming a
 // personality on its own Pulse. The first render, before anything has loaded.
 afterEach(() => {
   delete document.documentElement.dataset.style;
@@ -19,6 +19,12 @@ describe("Pulse's head", () => {
     const html = renderToStaticMarkup(<Today />);
     expect(html).not.toContain("masthead");
     expect(html).toContain("Pulse · ");
+  });
+  it("in Crisp: the greeting, no masthead", () => {
+    document.documentElement.dataset.style = "crisp";
+    const html = renderToStaticMarkup(<Today />);
+    expect(html).not.toContain("masthead");
+    expect(html).toContain("today-greeting");
   });
   it("in Newspaper: the masthead, dated with the year, and no greeting", () => {
     document.documentElement.dataset.style = "paper";

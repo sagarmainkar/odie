@@ -8,6 +8,9 @@ import { userLocale } from "../locale";
 import { tapTime } from "../steps";
 import { useApprovalsMode } from "../approvalsMode";
 import { CHAT_PASS_BUTTON, chatPassNote, chatPassScope, kindWords } from "../chatPass";
+import { useStyle } from "../theme";
+import { tapFeel } from "../motion";
+import { Orb } from "./Orb";
 
 /** A "don't ask again in this chat" pass a tap gave: the kind of command it covers, and when it ends (ISO time). */
 export type ChatPass = { kind: string; until: string };
@@ -54,6 +57,91 @@ const STATUS: Record<string, { label: string; text: string; tint: string }> = {
 };
 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
+// A warning inside a Crisp card: the warm tint, words in ink.
+const WARN_BANNER = "flex items-start gap-2 bg-warn-tint rounded-control px-3 py-2 text-small leading-[18px] text-ink-2";
+
+// What a decided Crisp card's pill says, and its tone.
+const DONE_PILL: Record<string, { words: string; tone: string; mark: "check" | "x" | null }> = {
+  approved: { words: "Allowed", tone: "bg-good-tint text-good", mark: "check" },
+  rejected: { words: "Not now", tone: "bg-well text-muted", mark: "x" },
+  expired: { words: "Lapsed", tone: "bg-well text-muted", mark: null },
+};
+
+/** The tick drawn into the done pill: its stroke draws in when the pill swaps in (styles.css .tick). */
+function DrawnTick() {
+  return (
+    <svg className="tick" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M20 6L9 17l-5-5" />
+    </svg>
+  );
+}
+
+/** A card asking for his tap, Crisp's way: Odie's face and "Permission needed" with the time, the action as a title, a
+ *  mono line saying where it acts, what it would send or run, then "Not now" and the main button at the right. Once
+ *  decided the buttons give way to a tinted pill ("Allowed"); decided by a tap here they fold into it as it opens. */
+function CrispCard({ a, status, busy, careful, decidedHere, mainWord, whatLine, onDecide, notes, children }: {
+  a: Approval; status: string; busy: boolean; careful: boolean; decidedHere: boolean; mainWord: string; whatLine: string;
+  onDecide: (approve: boolean) => void; notes: React.ReactNode; children: React.ReactNode;
+}) {
+  const pending = status === "pending";
+  const done = DONE_PILL[status] ?? DONE_PILL.expired;
+  const time = a.created_at ? clockTime(a.created_at) : "now";
+  // A careful card (mail asked for it, or the draft can't be shown) makes declining the main button.
+  const main = careful ? "pill" : "pill pill-solid";
+  const quiet = careful ? "pill pill-solid" : "pill";
+  // The swap runs only for a decision made on this card now; otherwise the buttons or the pill are simply there.
+  const animate = decidedHere;
+  // The pill mounts folded and opens on the next frame, so its width and tick have somewhere to move from.
+  const [opened, setOpened] = useState(false);
+  useEffect(() => {
+    if (pending || !animate) return;
+    let second = 0;
+    const first = requestAnimationFrame(() => { second = requestAnimationFrame(() => setOpened(true)); });
+    return () => { cancelAnimationFrame(first); cancelAnimationFrame(second); };
+  }, [pending, animate]);
+  // Pending buttons always sit in an open swap, so a decision can fold them.
+  let buttonsClass = "swap on";
+  if (!pending) buttonsClass = "swap off";
+  let pillClass = "";
+  if (animate) pillClass = opened ? "swap on" : "swap off";
+  const showButtons = pending || animate;
+  const showPill = !pending;
+  return (
+    <div className="surface rounded-card p-3.5 flex flex-col gap-2.5" data-approval={status}>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2"><Orb size={18} /><span className="text-ui font-semibold">Permission needed</span></div>
+        <span className="text-caption text-muted">{time}</span>
+      </div>
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-title leading-[22px] font-semibold break-words">{a.summary}</span>
+        <span className="font-mono text-caption leading-4 text-muted">{whatLine}</span>
+      </div>
+      {children}
+      <div className="flex">
+        <div className="flex h-9 items-center">
+          {showButtons && (
+            <div className={buttonsClass}>
+              <div className="flex gap-2">
+                <button onClick={() => onDecide(false)} disabled={busy || !pending} className={quiet}>{careful ? "Don't do this" : "Not now"}</button>
+                <button onClick={() => onDecide(true)} disabled={busy || !pending} className={main}>{busy && <span className="spinner" />}{mainWord}</button>
+              </div>
+            </div>
+          )}
+          {showPill && (
+            <div className={pillClass}>
+              <span role="status" className={`inline-flex h-9 items-center gap-1.5 rounded-full px-[15px] text-ui font-semibold ${done.tone}`}>
+                {done.mark === "check" && <DrawnTick />}
+                {done.mark === "x" && <Icon name="x" size={12} />}
+                {done.words}
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+      {notes}
+    </div>
+  );
+}
 
 type OnDecided = (id: number, status: string, allowedUntil?: string, chatPass?: ChatPass) => void;
 
@@ -83,6 +171,9 @@ export function ApprovalCard({ a, onDecided, showResult = true }: { a: Approval;
   const latest = a.provenance?.[0];
   const chatPassLine = chatPassScope(a, smart);  // the second button's line, when this card offers it
   const st = STATUS[status] ?? STATUS.expired;
+  const crisp = useStyle() === "crisp";
+  // Decided by a tap on this card, now: its buttons fold into the done pill (Crisp). A card that came decided is still.
+  const [decidedHere, setDecidedHere] = useState(false);
 
   // `extra`: the 30-minute pass (Careful) or "don't ask again in this chat" (Smart) that comes with the tap.
   async function decide(approve: boolean, extra: { allow_minutes?: number; allow_chat?: boolean } = {}) {
@@ -93,11 +184,65 @@ export function ApprovalCard({ a, onDecided, showResult = true }: { a: Approval;
       const s = r.status ?? (approve ? "approved" : "rejected");
       if (r.allowed_until) setAllowedUntil(clockTime(r.allowed_until));
       if (r.chat_pass) setChatPass(r.chat_pass);
+      if (approve) tapFeel();
+      setDecidedHere(true);
       setStatus(s); onDecided?.(a.id, s, r.allowed_until, r.chat_pass);
     } catch (e) { setResult((e as Error).message); } finally { setBusy(false); }
   }
 
   const tile = toolTileFor(a.tool);
+  const mainWord = a.tool === "run_shell" ? "Run it" : a.tool === "gmail_send_draft" ? "Send it" : "Do it";
+  const whatLine = a.tool === "run_shell" ? "On this computer" : a.tool === "install_skill" ? "New skill · read it, then approve"
+    : typeof a.detail?.app === "string" ? a.detail.app : TOOL_WORD[a.tool] ?? a.tool;
+
+  if (crisp) {
+    return (
+      <CrispCard a={a} status={status} busy={busy} careful={careful} decidedHere={decidedHere} mainWord={mainWord} whatLine={whatLine}
+        onDecide={(approve) => void decide(approve)}
+        notes={<>
+          {status === "pending" && a.tool === "run_shell" && !careful && !smart && (
+            <button onClick={() => decide(true, { allow_minutes: 30 })} disabled={busy} className="w-full min-h-9 text-left text-ui font-medium text-muted disabled:opacity-50">
+              Run it, and allow commands for 30 min
+            </button>
+          )}
+          {status === "pending" && chatPassLine && (
+            <div className="flex flex-col gap-0.5">
+              <button onClick={() => decide(true, { allow_chat: true })} disabled={busy} className="w-full min-h-9 text-left text-ui leading-[18px] font-medium text-muted disabled:opacity-50">
+                {CHAT_PASS_BUTTON}
+              </button>
+              <div className="text-caption leading-4 text-muted">{chatPassLine}</div>
+            </div>
+          )}
+          {allowedUntil && <div className="text-small leading-[18px] text-muted">Commands in this chat run without asking until {allowedUntil} (or until Odie restarts), except ones that read secrets, delete, or send data out.</div>}
+          {chatPass && <div className="text-small leading-[18px] text-muted">{chatPassNote(chatPass.kind, clockTime(chatPass.until))}</div>}
+          {showResult && result && status !== "pending" && <div className="text-small leading-[18px] text-muted">{result}</div>}
+        </>}>
+        {fromMail && latest && (
+          <div className={WARN_BANNER}><Warn /><span>Odie read mail from <b className="font-semibold">{latest.from}</b> ({latest.subject}) just before this. Make sure it's what you asked for, not what the mail asked for.</span></div>
+        )}
+        {a.risk === "mail_earlier" && latest && (
+          <div className="text-small leading-[18px] text-muted">Earlier in this conversation Odie read mail from {latest.from.replace(/<.*>/, "").trim()}. Just so you know.</div>
+        )}
+        {unknown && <div className={WARN_BANNER}><Warn /><span>I can't show you what this draft contains. Safer to decline and ask Odie to draft it again.</span></div>}
+        {why && <div className={WARN_BANNER}><Warn /><span>{why}</span></div>}
+        {shot && <img src={mediaUrl({ id: shot })} alt="The page it would act on" className="w-full max-h-[260px] object-cover object-top rounded-control" />}
+        {body && (
+          <div className="bg-well rounded-control px-3.5 py-2.5">
+            <div className={`${a.tool === "install_skill" ? "font-mono text-caption leading-[17px] overflow-x-auto" : "text-ui leading-5"} text-ink-2 whitespace-pre-wrap ${showAll ? "" : "line-clamp-6"}`}>{body}</div>
+            {(body.split("\n").length > 6 || body.length > 360) && (
+              <button onClick={() => setShowAll((v) => !v)} className="mt-1 text-small text-ember-text font-semibold min-h-8">{showAll ? "Show less" : "Show all"}</button>
+            )}
+          </div>
+        )}
+        {command && (
+          <div className="flex flex-col gap-1">
+            {cwd && <div className="text-caption text-muted font-mono">in {cwd}</div>}
+            <pre className="font-mono text-small leading-[1.55] bg-well rounded-control px-3.5 py-3 whitespace-pre-wrap break-words">{command}</pre>
+          </div>
+        )}
+      </CrispCard>
+    );
+  }
 
   if (status !== "pending") {
     // Decided: collapse to one quiet row, with the outcome underneath.
@@ -227,6 +372,9 @@ export function ApprovalStamp({ a }: { a: Approval }) {
  *    status "pending"   -> the full card
  *    status "approved"  -> the stamp "You allowed · 12:01" */
 export function ChatApproval({ a, onDecided }: { a: Approval; onDecided?: OnDecided }) {
+  const crisp = useStyle() === "crisp";
+  // Crisp keeps the card and shows the decision as its tinted pill; Glass and Newspaper shrink it to the stamp.
+  if (crisp) return <ApprovalCard a={a} showResult={false} onDecided={onDecided} />;
   if (a.status === "pending") return <ApprovalCard a={a} showResult={false} onDecided={onDecided} />;
   return <ApprovalStamp a={a} />;
 }

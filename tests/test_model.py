@@ -1,11 +1,12 @@
-"""The model layer (2026-10-14): ADK's LiteLlm for every provider. Odie says one word about thinking, "low" or "medium",
+"""The model layer (2026-10-14): ADK's LiteLlm for every provider. Odie says one word about thinking, the chat's effort
+level from "none" to "max",
 and litellm turns it into whatever each model wants; Claude also gets the setting that makes it drop a thought whose
 conversation changed, instead of refusing the request."""
 import json
 
 from google.adk.models.lite_llm import LiteLlm
 
-from odie.agent.model import (CLAUDE_BETA_HEADER, CLAUDE_THINKING, REPLY_TOKENS, SavingClient, address_of, effort_for, litellm_model,
+from odie.agent.model import (CLAUDE_BETA_HEADER, CLAUDE_THINKING, REPLY_TOKENS, SavingClient, address_of, effort_word, litellm_model,
                               model_for, save_request)
 from odie.models import Provider, Selection
 
@@ -15,8 +16,10 @@ def _sel(pid: str, model: str, base: str = "https://api.example/v1", key: str | 
 
 
 def test_the_effort_word_for_a_turn():
-    assert effort_for(think_harder=False) == "low"      # every turn, chat or background
-    assert effort_for(think_harder=True) == "medium"    # the chat's "Think harder" toggle
+    assert effort_word(False) == "low"      # every background turn (an older caller's False)
+    assert effort_word(True) == "medium"    # the old "Think harder" switch
+    for level in ("none", "low", "medium", "high", "xhigh", "max"):
+        assert effort_word(level) == level  # the chat's level goes as he chose it
 
 
 def test_litellm_routes_on_the_provider_kind():
@@ -37,7 +40,7 @@ def test_the_address_is_the_providers_own():
 
 
 def test_model_for_builds_litellm_with_the_effort_word():
-    llm = model_for(_sel("ollama", "glm-5.3-flash:cloud", base="http://localhost:11434/v1", key=None), think_harder=False)
+    llm = model_for(_sel("ollama", "glm-5.3-flash:cloud", base="http://localhost:11434/v1", key=None), effort="low")
     assert isinstance(llm, LiteLlm) and llm.model == "openai/glm-5.3-flash:cloud"
     args = llm._additional_args
     assert args["reasoning_effort"] == "low"
@@ -46,11 +49,11 @@ def test_model_for_builds_litellm_with_the_effort_word():
     assert args["api_base"] == "http://localhost:11434/v1" and args["api_key"] == "none"
     assert "thinking" not in args and "extra_headers" not in args
     assert isinstance(llm.llm_client, SavingClient)
-    assert model_for(_sel("ollama", "glm-5.3-flash:cloud"), think_harder=True)._additional_args["reasoning_effort"] == "medium"
+    assert model_for(_sel("ollama", "glm-5.3-flash:cloud"), effort="xhigh")._additional_args["reasoning_effort"] == "xhigh"
 
 
 def test_claude_also_gets_the_binding_that_drops_a_stale_thought():
-    args = model_for(_sel("anthropic", "claude-opus-5-5", base="https://api.anthropic.com/v1"), think_harder=False)._additional_args
+    args = model_for(_sel("anthropic", "claude-opus-5-5", base="https://api.anthropic.com/v1"), effort="low")._additional_args
     assert args["reasoning_effort"] == "low" and "api_base" not in args
     assert args["thinking"] == CLAUDE_THINKING == {"type": "adaptive", "display": "summarized",
                                                    "block_binding": {"prefix_mismatch_behavior": "drop_block"}}
@@ -182,3 +185,130 @@ def test_a_background_writer_gets_more_room_where_the_model_allows_it():
     assert reply_tokens_for(_sel("openai", "gpt-4o-mini"), WRITER_REPLY_TOKENS) == 16384     # its own limit still wins
     assert reply_tokens_for(_sel("custom-box", "my-model"), WRITER_REPLY_TOKENS) == 16000
     assert completion_args(_sel("ollama", "m", base="http://localhost:11434/v1"))["max_tokens"] == 32000  # a chat turn
+
+
+# ── effort levels (Dec 2026): his choice goes as he made it; a provider that refuses a word gets the next one below ──
+def _ok(model="m"):
+    import httpx
+    return httpx.Response(200, json={"id": "c1", "object": "chat.completion", "created": 0, "model": model,
+                                     "choices": [{"index": 0, "message": {"role": "assistant", "content": "Hi."}, "finish_reason": "stop"}],
+                                     "usage": {"prompt_tokens": 3, "completion_tokens": 2, "total_tokens": 5}})
+
+
+def test_claude_at_none_goes_without_its_thinking_block():
+    """litellm reads reasoning_effort "none" as no thinking for Claude (it removes the thinking block), so Odie sends no
+    block of its own at none; every other level keeps the adaptive block."""
+    sel = _sel("anthropic", "claude-opus-5-5", base="https://api.anthropic.com/v1")
+    none = model_for(sel, effort="none")._additional_args
+    assert none["reasoning_effort"] == "none" and "thinking" not in none
+    assert model_for(sel, effort="max")._additional_args["thinking"] == CLAUDE_THINKING
+
+
+async def test_a_level_reaches_the_request_of_an_openai_style_model():
+    """The real litellm (drop_params on): "xhigh" and "max" go into the body as they are for an OpenAI-style server, so
+    drop_params does not decide for us; a server that refuses one answers 400, handled below."""
+    import httpx
+
+    from odie.agent.model import complete
+    bodies = []
+
+    def handler(req):
+        bodies.append(json.loads(req.content))
+        return _ok()
+    sel = _sel("ollama", "deepseek-v4.1-flash:1017-cloud", base="http://localhost:11434/v1")
+    for level in ("none", "xhigh", "max"):
+        await complete(sel, [{"role": "user", "content": "hi"}], effort=level, transport=httpx.MockTransport(handler))
+    assert [b["reasoning_effort"] for b in bodies] == ["none", "xhigh", "max"]
+
+
+def test_the_word_below_a_refused_one():
+    from odie.agent.model import effort_below
+    assert [effort_below(w) for w in ("max", "xhigh", "high", "medium", "none", "low")] == ["xhigh", "high", "medium", "low", "low", None]
+
+
+def test_a_refusal_of_the_effort_word_is_recognised():
+    import litellm
+
+    from odie.agent.model import refused_for_effort
+    word = litellm.BadRequestError("Invalid value for reasoning_effort: 'xhigh'", model="x", llm_provider="openai")
+    other = litellm.BadRequestError("max_tokens is too large", model="x", llm_provider="openai")
+    assert refused_for_effort(word) and not refused_for_effort(other)
+    assert not refused_for_effort(ValueError("reasoning_effort"))   # only a provider's refusal counts
+
+
+async def test_a_provider_that_refuses_max_steps_down_and_is_remembered():
+    import httpx
+
+    from odie.agent.model import complete
+    bodies = []
+    takes = ("none", "low", "medium", "high")  # this server stops at high
+
+    def handler(req):
+        body = json.loads(req.content)
+        bodies.append(body)
+        if body["reasoning_effort"] not in takes:
+            return httpx.Response(400, json={"error": {"message": f"Invalid value for reasoning_effort: '{body['reasoning_effort']}'",
+                                                       "type": "invalid_request_error", "param": "reasoning_effort"}})
+        return _ok()
+    sel = _sel("ollama", "stepper", base="http://localhost:11434/v1")
+    reply = await complete(sel, [{"role": "user", "content": "hi"}], effort="max", transport=httpx.MockTransport(handler))
+    assert reply.choices[0].message.content == "Hi."                                   # the turn goes on
+    assert [b["reasoning_effort"] for b in bodies] == ["max", "xhigh", "high"]        # one step at a time
+    await complete(sel, [{"role": "user", "content": "again"}], effort="max", transport=httpx.MockTransport(handler))
+    assert [b["reasoning_effort"] for b in bodies[3:]] == ["high"]                     # remembered: no refusal paid again
+    await complete(sel, [{"role": "user", "content": "lighter"}], effort="medium", transport=httpx.MockTransport(handler))
+    assert bodies[-1]["reasoning_effort"] == "medium"                                  # a word it takes is sent as chosen
+
+
+async def test_a_step_down_skips_words_already_refused():
+    """xhigh was refused on an earlier turn (it now goes as high); max, refused later, goes straight to high too."""
+    import httpx
+
+    from odie.agent.model import complete
+    sent = []
+
+    def handler(req):
+        word = json.loads(req.content)["reasoning_effort"]
+        sent.append(word)
+        if word in ("xhigh", "max"):
+            return httpx.Response(400, json={"error": {"message": f"unsupported reasoning effort '{word}'", "type": "invalid_request_error"}})
+        return _ok()
+    sel = _sel("ollama", "skipper", base="http://localhost:11434/v1")
+    await complete(sel, [{"role": "user", "content": "hi"}], effort="xhigh", transport=httpx.MockTransport(handler))
+    await complete(sel, [{"role": "user", "content": "hi"}], effort="max", transport=httpx.MockTransport(handler))
+    assert sent == ["xhigh", "high", "max", "high"]
+
+
+async def test_a_refusal_of_low_still_fails():
+    import httpx
+    import litellm
+    import pytest
+
+    from odie.agent.model import complete
+
+    def handler(req):
+        return httpx.Response(400, json={"error": {"message": "reasoning_effort is not supported", "type": "invalid_request_error"}})
+    with pytest.raises(litellm.BadRequestError):
+        await complete(_sel("ollama", "nothing-below", base="http://localhost:11434/v1"), [{"role": "user", "content": "hi"}],
+                       effort="low", transport=httpx.MockTransport(handler))
+
+
+async def test_claude_at_none_reaches_anthropic_without_thinking_and_max_with_it():
+    """The real litellm Anthropic route: at none the body has no thinking block and no effort; at max the adaptive block
+    goes with output_config effort "max"."""
+    import httpx
+
+    from odie.agent.model import complete
+    bodies = []
+
+    def handler(req):
+        bodies.append(json.loads(req.content))
+        return httpx.Response(200, json={"id": "m1", "type": "message", "role": "assistant", "model": "claude-opus-5-5",
+                                         "content": [{"type": "text", "text": "Hi."}], "stop_reason": "end_turn",
+                                         "usage": {"input_tokens": 3, "output_tokens": 2}})
+    sel = _sel("anthropic", "claude-opus-5-5", base="https://api.anthropic.com/v1")
+    await complete(sel, [{"role": "user", "content": "hi"}], effort="none", transport=httpx.MockTransport(handler))
+    await complete(sel, [{"role": "user", "content": "hi"}], effort="max", transport=httpx.MockTransport(handler))
+    none, most = bodies
+    assert "thinking" not in none and "output_config" not in none
+    assert most["thinking"]["type"] == "adaptive" and most["output_config"] == {"effort": "max"}

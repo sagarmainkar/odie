@@ -17,12 +17,15 @@ describe("scoreChatReply", () => {
     expect(s.not_drawn[0].as).toBe("inline code");
     expect(s.not_drawn[0].text).toContain("odie-images:");
   });
-  it("finds block JSON shown in a code box, and a fence cut off mid-way left as a placeholder", () => {
+  it("finds block JSON shown in a code box, and a fence cut off mid-way that can't be drawn", () => {
     const boxed = scoreChatReply(fence([{ type: "table", columns: ["a"], rows: [["1"]] }], "odie-block"));
     expect(boxed.not_drawn.map((x) => x.as)).toEqual(["code box"]);
     const cut = scoreChatReply('```odie-blocks\n[{"type": "table", "columns": ["a"], "rows":');
     expect(cut).toMatchObject({ fences: 1, parsed: false });
-    expect(cut.not_drawn.map((x) => x.as)).toEqual(["stuck placeholder"]);
+    // a saved reply is finished, so the chat says "Couldn't draw this": it no longer waits for ever
+    expect(cut.not_drawn.map((x) => x.as)).toEqual(["couldn't draw"]);
+    const mendable = scoreChatReply('```odie-blocks\n[{"type": "divider"}');
+    expect(mendable).toMatchObject({ fences: 1, parsed: true, kinds: ["divider"] });
   });
   it("counts a drawn photo strip and chart, and records items the block parser dropped", () => {
     const images = fence({ images: [{ url: "https://example.com/a.jpg" }] }, "odie-images");

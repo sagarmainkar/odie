@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
+import { RowSkeleton } from "./Skeleton";
 import { hideVoiceMarkup } from "../blocks/voiceMarkup";
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { getJSON, postJSON, todayISO } from "../api";
@@ -15,8 +16,9 @@ function threadsUrl(q: string): string {
 }
 
 /** The threads list and its search. It loads while `active` (the sheet is open; the sidebar always), and again when
- *  `reload` changes (the sidebar bumps it after a reply, so a new thread shows up). */
-function useThreadList(active: boolean, reload: number) {
+ *  `reload` changes (threadsState.tsx bumps it after a reply, so a new thread shows up). Each list (the sheet, the
+ *  Glass threads column, Crisp's wide sidebar) loads its own copy; all of them follow the one shared `reload`. */
+export function useThreadList(active: boolean, reload: number) {
   const [list, setList] = useState<Thread[] | null>(null);
   const [q, setQ] = useState("");
   const pick = usePick();  // the list is the picked personality's (getJSON names it): it loads again on a switch
@@ -37,7 +39,7 @@ function useThreadList(active: boolean, reload: number) {
   return { list, q, setQ, pin };
 }
 
-type ThreadList = ReturnType<typeof useThreadList>;
+export type ThreadList = ReturnType<typeof useThreadList>;
 
 /** Every conversation: a title row (with `actions` at its end), search, pinned first, then by day. Tap to open one;
  *  the star pins it. Drawn inside the sheet on a phone and in the sidebar on a desktop. `pickThread` is the picked
@@ -77,14 +79,14 @@ function ThreadsPanel({ threads, current, pickThread, onOpen, actions }: { threa
         )}
         {!q && (
           <button onClick={() => onOpen(null)} className={`w-full flex items-center gap-3 px-3 py-3 rounded-control text-left ${current === null ? "bg-well" : ""}`}>
-            <span className="w-9 h-9 rounded-control grid place-items-center bg-ember-tint text-ember-text"><Icon name="chat" size={16} /></span>
+            <span className="today-tile w-9 h-9 rounded-control grid place-items-center bg-ember-tint text-ember-text"><Icon name="chat" size={16} /></span>
             <span className="flex-1"><b className="text-body font-semibold block">{firstRow}</b><span className="text-small text-muted">Where new messages go</span></span>
           </button>
         )}
-        {list === null && <div className="px-3 py-4 text-ui text-muted">Loading…</div>}
+        {list === null && <RowSkeleton />}
         {list !== null && listed.length === 0 && <div className="px-3 py-4 text-ui text-muted">{q ? "Nothing matches." : "No earlier chats yet."}</div>}
         {groups.map((g) => (
-          <div key={g.label} className="mt-3">
+          <div key={g.label} className="mt-3 skel-done">
             <div className="section-label px-3 pb-1 text-small leading-5 font-bold text-muted">{g.label}</div>
             {g.items.map((t) => (
               <div key={t.id} className={`flex items-center gap-1 rounded-control ${current === t.id ? "bg-well" : ""}`}>

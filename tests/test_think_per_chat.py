@@ -1,6 +1,6 @@
-"""Think harder, one per chat (odie.thinking): kept by Odie and shared by every app, the default following the last
-choice; and on a local server the effort never changes (the words go at the end of the turn instead), so the server's
-prompt cache survives a flip."""
+"""Effort, one level per chat (odie.thinking): kept by Odie and shared by every app, the default following the last
+choice, old Think harder values (True/False) read as medium/low; and on a local server the effort never changes (the
+level goes as words at the end of the turn instead), so the server's prompt cache survives a change."""
 import asyncio
 
 import httpx
@@ -8,8 +8,8 @@ import pytest
 from google.adk.events import Event
 from google.genai import types
 
-from odie.agent.model import (THINK_HARDER_WORDS, chat_effort_think_harder, completion_args, runs_on_local_server,
-                              think_harder_words)
+from odie.agent.model import (EFFORT_WORDS, THINK_HARDER_WORDS, chat_effort, completion_args, effort_words,
+                              runs_on_local_server)
 from odie.models import Provider, Selection
 from odie.store.db import Store
 
@@ -49,21 +49,27 @@ def test_runs_on_local_server(selection, expected):
     assert runs_on_local_server(selection) is expected
 
 
-def test_a_local_selection_gets_one_effort_and_the_words_only_when_on():
+LEVELS = ("none", "low", "medium", "high", "xhigh", "max")
+
+
+def test_a_local_selection_gets_one_effort_and_the_level_as_words():
     for sel in (LMSTUDIO, CUSTOM, OLLAMA_HERE):
-        on = completion_args(sel, chat_effort_think_harder(sel, True))
-        off = completion_args(sel, chat_effort_think_harder(sel, False))
-        assert on["reasoning_effort"] == off["reasoning_effort"] == "low"
-        assert on == off  # the whole request setup is the same: nothing near the start changes
-        assert think_harder_words(sel, True) == "\n" + THINK_HARDER_WORDS
-        assert think_harder_words(sel, False) == ""
+        built = [completion_args(sel, chat_effort(sel, level)) for level in LEVELS]
+        assert all(b == built[0] for b in built)  # the whole request setup is the same: nothing near the start changes
+        assert built[0]["reasoning_effort"] == "low"
+        assert effort_words(sel, "low") == ""  # the server's own effort: no words
+        assert effort_words(sel, "medium") == "\n" + THINK_HARDER_WORDS  # as Think harder always said it
+        assert effort_words(sel, "high") == "\n" + EFFORT_WORDS["high"] and "effort for this message is high." in EFFORT_WORDS["high"]
+        assert "effort for this message is xhigh." in effort_words(sel, "xhigh")
+        assert "effort for this message is max." in effort_words(sel, "max")
+        assert effort_words(sel, "none") == "\n[Answer this one directly: reasoning effort for this message is none. No extended reasoning.]"
 
 
-def test_a_cloud_selection_is_unchanged():
+def test_a_cloud_selection_gets_the_level_as_its_effort_word():
     for sel in (OPENAI, OLLAMA_CLOUD):
-        assert completion_args(sel, chat_effort_think_harder(sel, True))["reasoning_effort"] == "medium"
-        assert completion_args(sel, chat_effort_think_harder(sel, False))["reasoning_effort"] == "low"
-        assert think_harder_words(sel, True) == "" and think_harder_words(sel, False) == ""
+        for level in LEVELS:
+            assert completion_args(sel, chat_effort(sel, level))["reasoning_effort"] == level
+            assert effort_words(sel, level) == ""
 
 
 # ── the turn itself ──
@@ -106,17 +112,26 @@ async def test_a_local_model_keeps_its_effort_and_model_and_gets_the_words_at_th
 
 
 async def test_a_cloud_model_gets_its_effort_and_no_words(store, monkeypatch):
-    seen = await _turns(store, monkeypatch, OPENAI, [("What can you do?", True), ("Make an audio drama", False)])
-    assert [s["effort"] for s in seen] == ["medium", "low"]
-    assert all(THINK_HARDER_WORDS not in s["text"] for s in seen)
+    seen = await _turns(store, monkeypatch, OPENAI, [("What can you do?", True), ("Make an audio drama", False),
+                                                     ("Plan it all", "max"), ("Just say yes", "none")])
+    assert [s["effort"] for s in seen] == ["medium", "low", "max", "none"]
+    assert seen[2]["model"] is not seen[0]["model"]  # one model object per effort word
+    assert all("reasoning effort for this message" not in s["text"] for s in seen)
+
+
+async def test_a_local_model_gets_the_level_as_words_at_the_end(store, monkeypatch):
+    seen = await _turns(store, monkeypatch, LMSTUDIO, [("Plan it all", "xhigh"), ("Just say yes", "none")])
+    assert [s["effort"] for s in seen] == ["low", "low"]
+    assert seen[0]["text"].endswith(EFFORT_WORDS["xhigh"])
+    assert seen[1]["text"].endswith(EFFORT_WORDS["none"])
 
 
 async def test_a_turn_without_thinking_uses_the_chats_own(store, monkeypatch):
     from odie import thinking
-    thinking.put(store, "chat-2026-10-28", True)
+    thinking.put(store, "chat-2026-10-28", "high")
     seen = await _turns(store, monkeypatch, OPENAI, [("What can you do?", None)])
-    assert seen[0]["effort"] == "medium"
-    thinking.put(store, "chat-2026-10-28", False)
+    assert seen[0]["effort"] == "high"
+    thinking.put(store, "chat-2026-10-28", "low")
     seen = await _turns(store, monkeypatch, LMSTUDIO, [("And now?", None)])
     assert THINK_HARDER_WORDS not in seen[0]["text"]
 
@@ -124,22 +139,22 @@ async def test_a_turn_without_thinking_uses_the_chats_own(store, monkeypatch):
 # ── the setting ──
 def test_each_chat_has_its_own_and_the_default_follows_the_last_change(store):
     from odie import thinking
-    assert thinking.get(store, "chat-2026-10-28") is False  # nothing chosen yet: off
-    thinking.put(store, "chat-2026-10-28", True)
-    assert thinking.get(store, "chat-2026-10-28") is True
-    assert thinking.get(store, "chat-2026-10-28-2") is True  # a new chat starts with the last choice
-    thinking.put(store, "chat-2026-10-27", False)  # an older chat turned off: that's the default now
-    assert thinking.get(store, "chat-2026-10-28") is True  # set chats keep their own
-    assert thinking.get(store, "chat-2026-10-29") is False
+    assert thinking.get(store, "chat-2026-10-28") == "low"  # nothing chosen yet: low, as every turn was
+    thinking.put(store, "chat-2026-10-28", "xhigh")
+    assert thinking.get(store, "chat-2026-10-28") == "xhigh"
+    assert thinking.get(store, "chat-2026-10-28-2") == "xhigh"  # a new chat starts with the last choice
+    thinking.put(store, "chat-2026-10-27", "none")  # an older chat set to none: that's the default now
+    assert thinking.get(store, "chat-2026-10-28") == "xhigh"  # set chats keep their own
+    assert thinking.get(store, "chat-2026-10-29") == "none"
 
 
 def test_a_chat_keeps_the_default_it_started_with(store):
     from odie import thinking
-    thinking.put(store, "chat-2026-10-27", True)
-    assert thinking.settle(store, "chat-2026-10-28") is True  # its first turn: the default, now its own
-    thinking.put(store, "chat-2026-10-26", False)
-    assert thinking.get(store, "chat-2026-10-28") is True  # another chat's change doesn't flip it halfway
-    assert thinking.default(store) is False
+    thinking.put(store, "chat-2026-10-27", "high")
+    assert thinking.settle(store, "chat-2026-10-28") == "high"  # its first turn: the default, now its own
+    thinking.put(store, "chat-2026-10-26", "low")
+    assert thinking.get(store, "chat-2026-10-28") == "high"  # another chat's change doesn't change it halfway
+    assert thinking.default(store) == "low"
 
 
 def test_only_the_latest_chats_are_kept(store, monkeypatch):
@@ -193,22 +208,35 @@ async def test_get_and_put_and_every_open_app_hears_of_it(store):
     app, _, c = await _app(store)
     async with c, app.router.lifespan_context(app):
         got = (await c.get("/api/chat/thinking")).json()
-        assert got["on"] is False and got["session_id"].startswith("chat-")  # today's current chat
+        assert got["level"] == "low" and got["on"] is False and got["session_id"].startswith("chat-")  # today's current chat
         live = app.state.bus.queue()
         try:
-            r = await c.put("/api/chat/thinking", json={"session_id": "chat-2026-10-28", "on": True})
-            assert r.json() == {"session_id": "chat-2026-10-28", "on": True}
+            r = await c.put("/api/chat/thinking", json={"session_id": "chat-2026-10-28", "level": "xhigh"})
+            assert r.json() == {"session_id": "chat-2026-10-28", "level": "xhigh", "on": True}
             event = await asyncio.wait_for(live.get(), 2)
-            assert event == {"type": "thinking", "session_id": "chat-2026-10-28", "on": True}
+            assert event == {"type": "thinking", "session_id": "chat-2026-10-28", "level": "xhigh", "on": True}
         finally:
             app.state.bus.release(live)
-        assert (await c.get("/api/chat/thinking", params={"session_id": "chat-2026-10-28"})).json()["on"] is True
-        assert (await c.get("/api/chat/thinking", params={"session_id": "chat-2026-10-29"})).json()["on"] is True  # the default
-        r = await c.put("/api/chat/thinking", json={"on": False})  # no session: today's
-        assert r.json()["session_id"] == got["session_id"] and r.json()["on"] is False
+        assert (await c.get("/api/chat/thinking", params={"session_id": "chat-2026-10-28"})).json()["level"] == "xhigh"
+        assert (await c.get("/api/chat/thinking", params={"session_id": "chat-2026-10-29"})).json()["level"] == "xhigh"  # the default
+        r = await c.put("/api/chat/thinking", json={"level": "none"})  # no session: today's
+        assert r.json() == {"session_id": got["session_id"], "level": "none", "on": False}
         assert (await c.get("/api/chat/thinking", params={"session_id": "not a chat"})).status_code == 422
-        assert (await c.put("/api/chat/thinking", json={"session_id": "../x", "on": True})).status_code == 422
-        assert (await c.put("/api/chat/thinking", json={"session_id": "chat-2026-10-28"})).status_code == 422  # on is needed
+        assert (await c.put("/api/chat/thinking", json={"session_id": "../x", "level": "high"})).status_code == 422
+        assert (await c.put("/api/chat/thinking", json={"session_id": "chat-2026-10-28"})).status_code == 422  # a level is needed
+        assert (await c.put("/api/chat/thinking", json={"level": "ultra"})).status_code == 422
+
+
+async def test_the_old_switch_still_works(store):
+    """The Mac app sends {"on"} and reads "on": on is medium, off is low, and "on" says more than low."""
+    app, _, c = await _app(store)
+    async with c, app.router.lifespan_context(app):
+        r = await c.put("/api/chat/thinking", json={"session_id": "chat-2026-10-28", "on": True})
+        assert r.json() == {"session_id": "chat-2026-10-28", "level": "medium", "on": True}
+        r = await c.put("/api/chat/thinking", json={"session_id": "chat-2026-10-28", "on": False})
+        assert r.json() == {"session_id": "chat-2026-10-28", "level": "low", "on": False}
+        await c.put("/api/chat/thinking", json={"session_id": "chat-2026-10-28", "level": "max"})
+        assert (await c.get("/api/chat/thinking", params={"session_id": "chat-2026-10-28"})).json()["on"] is True
 
 
 async def test_a_chat_turn_without_thinking_leaves_it_to_the_chat_and_with_it_saves_it(store):
@@ -217,13 +245,39 @@ async def test_a_chat_turn_without_thinking_leaves_it_to_the_chat_and_with_it_sa
     async with c, app.router.lifespan_context(app):
         await c.post("/api/chat", json={"text": "hi", "session_id": "chat-2026-10-28"})
         assert runner.asked[-1]["thinking"] is None  # the runner uses the chat's own (the Mac app sends none)
-        assert thinking.get(store, "chat-2026-10-28") is False
+        assert thinking.get(store, "chat-2026-10-28") == "low"
         live = app.state.bus.queue()
         try:
             await c.post("/api/chat", json={"text": "hi again", "session_id": "chat-2026-10-28", "thinking": True})  # an older web app
             assert runner.asked[-1]["thinking"] is True
-            assert thinking.get(store, "chat-2026-10-28") is True and thinking.default(store) is True
+            assert thinking.get(store, "chat-2026-10-28") == "medium" and thinking.default(store) == "medium"
             event = await asyncio.wait_for(live.get(), 2)
-            assert event == {"type": "thinking", "session_id": "chat-2026-10-28", "on": True}
+            assert event == {"type": "thinking", "session_id": "chat-2026-10-28", "level": "medium", "on": True}
         finally:
             app.state.bus.release(live)
+
+
+# ── reading what was saved before there were levels ──
+def test_old_saved_switches_read_as_levels(store):
+    from odie import thinking
+    store.set_setting(thinking.KEY, {"default": True, "chats": {"chat-2026-10-27": False, "chat-2026-10-28": True}})
+    assert thinking.get(store, "chat-2026-10-27") == "low"
+    assert thinking.get(store, "chat-2026-10-28") == "medium"
+    assert thinking.default(store) == "medium"
+    thinking.put(store, "chat-2026-10-29", "max")  # a new save writes words, and keeps the old chats readable
+    assert store.get_setting(thinking.KEY) == {"default": "max", "chats": {"chat-2026-10-27": "low", "chat-2026-10-28": "medium",
+                                                                           "chat-2026-10-29": "max"}}
+
+
+@pytest.mark.parametrize("saved, level", [(True, "medium"), (False, "low"), ("high", "high"), ("none", "none"),
+                                          (None, "low"), ("ultra", "low"), (3, "low")])
+def test_level_of(saved, level):
+    from odie.thinking import level_of
+    assert level_of(saved) == level
+
+
+@pytest.mark.parametrize("level, on", [("none", False), ("low", False), ("medium", True), ("high", True),
+                                       ("xhigh", True), ("max", True)])
+def test_is_on(level, on):
+    from odie.thinking import is_on
+    assert is_on(level) is on

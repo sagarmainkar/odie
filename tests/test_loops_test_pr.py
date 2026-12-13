@@ -352,7 +352,7 @@ async def test_his_green_pr_is_tested_then_carded_with_merge(store, fake_gh, ori
     assert card["title"] == "asha-dev/app #49 · Threads newest first"
     assert card["why"] == "Tested: 3 pass · CI green · 1 file, +41 −9"
     assert card["main"] == {"label": "Merge", "action": "merge", "value": lid}
-    assert card["other"]["label"] == "Done" and card["later"]["label"] == "Later"
+    assert card["other"]["label"] == "Done" and card["later"]["label"] == "Tomorrow"  # a pull request keeps Done
     assert any("Tested" in e["fact"] for e in card["evidence"])  # Why?
 
 

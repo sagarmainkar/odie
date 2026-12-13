@@ -1,8 +1,10 @@
 // Containers draw blocks that were already drawn: they only arrange them (side by side, in a titled card, in a grid).
 import { AnimatePresence, motion } from "framer-motion";
-import { useState, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { tabComesFrom } from "../motion";
 import { InCard } from "./InCard";
 import { InlineText } from "./InlineText";
+import { tabAfterKey } from "./tabKeys";
 import { wideColumns } from "./wideColumns";
 
 // Kinds that keep their own width in a row (a pill, a link); everything else shares the row's width.
@@ -40,7 +42,7 @@ export function Section({ title, collapsed, children }: { title?: string; collap
 
   if (!collapsed) {
     return (
-      <div className="surface rounded-card px-4 py-3.5 my-2">
+      <div className="surface rounded-card px-4 py-3.5 my-2 section-card">
         {title && <div className="text-title leading-[23px] font-bold tracking-[-0.01em] mb-1"><InlineText text={title} /></div>}
         {body}
       </div>
@@ -63,6 +65,85 @@ export function Section({ title, collapsed, children }: { title?: string; collap
           </motion.div>
         )}
       </AnimatePresence>
+    </div>
+  );
+}
+
+/** Big blocks side by side (a chart beside a table): one under the other on a phone, two or three across when the
+ *  reply is 576px or wider. Each keeps its own height, top-aligned. */
+export function Columns({ children }: { children: ReactNode[] }) {
+  const across = children.length >= 3 ? "@xl:grid-cols-3" : "@xl:grid-cols-2";
+  return (
+    <div className={`grid grid-cols-1 ${across} items-start gap-x-3 my-2`}>
+      {children.map((child, i) => <div key={i} className="min-w-0">{child}</div>)}
+    </div>
+  );
+}
+
+/** Tabs: a row of labels over one panel; only the picked tab's blocks are drawn. The first tab is picked to begin
+ *  with, and a pick isn't saved (a reload starts on the first again). The arrow keys move along the labels. The line
+ *  under the picked label slides to the new one over --dur, and the new panel comes in from the side its tab lies on
+ *  (motion.ts tabComesFrom). */
+export function Tabs({ labels, panel }: { labels: string[]; panel: (i: number) => ReactNode }) {
+  const [shown, setShown] = useState<{ picked: number; from: "right" | "left" | null }>({ picked: 0, from: null });
+  const picked = shown.picked;
+  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  const underline = useRef<HTMLSpanElement | null>(null);
+  const placed = useRef(false);
+  const base = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const pick = (next: number) => setShown((cur) => ({ picked: next, from: tabComesFrom(cur.picked, next) }));
+  const onKey = (e: KeyboardEvent) => {
+    const next = tabAfterKey(picked, labels.length, e.key);
+    if (next === picked) return;
+    e.preventDefault();
+    pick(next);
+    buttons.current[next]?.focus();
+  };
+  // The underline sits under the picked label: placed before paint, at once the first time, sliding after that.
+  useLayoutEffect(() => {
+    const line = underline.current;
+    const label = buttons.current[picked];
+    if (!line || !label) return;
+    const place = () => {
+      line.style.width = `${label.offsetWidth}px`;
+      line.style.transform = `translateX(${label.offsetLeft}px)`;
+    };
+    if (!placed.current) {
+      line.style.transition = "none";
+      place();
+      void line.offsetWidth;  // the first place is taken without a slide
+      line.style.transition = "";
+      placed.current = true;
+    } else {
+      place();
+    }
+    if (typeof ResizeObserver === "undefined") return;
+    const watcher = new ResizeObserver(place);  // the labels' font arriving changes their widths
+    watcher.observe(label);
+    return () => watcher.disconnect();
+  }, [picked]);
+  let comeIn = "";
+  if (shown.from === "right") comeIn = "tab-from-right";
+  if (shown.from === "left") comeIn = "tab-from-left";
+  return (
+    <div className="my-2">
+      <div role="tablist" onKeyDown={onKey} className="tabs-bar relative flex gap-1 overflow-x-auto no-scrollbar border-b border-line">
+        {labels.map((label, i) => {
+          const on = i === picked;
+          const look = on ? "text-ink" : "text-muted hover:text-ink-2";
+          return (
+            <button key={i} type="button" role="tab" id={`${base}-tab-${i}`} aria-controls={`${base}-panel`} aria-selected={on}
+              tabIndex={on ? 0 : -1} ref={(el) => { buttons.current[i] = el; }} onClick={() => pick(i)}
+              className={`shrink-0 h-10 px-3 text-ui font-semibold whitespace-nowrap transition-colors ${look}`}>
+              <InlineText text={label} />
+            </button>
+          );
+        })}
+        <span ref={underline} className="tab-underline absolute bottom-0 left-0 h-[2px] rounded-full bg-accent" aria-hidden="true" />
+      </div>
+      <div role="tabpanel" id={`${base}-panel`} aria-labelledby={`${base}-tab-${picked}`} key={picked} className={`pt-1 ${comeIn}`}>
+        {panel(picked)}
+      </div>
     </div>
   );
 }

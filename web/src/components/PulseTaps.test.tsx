@@ -7,6 +7,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Need, NeedAction } from "../needs";
 import type { OnIt as OnItItem } from "../pulse";
+import type { Running } from "../running";
 import { SETTLE_MS } from "../tapGuard";
 import { NeedsYou } from "./NeedsYou";
 import { OnIt } from "./OnIt";
@@ -161,3 +162,21 @@ describe("Stop on On it", () => {
     expect(onStop).not.toHaveBeenCalled();
   });
 });
+
+describe("the faces on On it", () => {
+  const rows: OnItItem[] = [
+    { id: "job-1", title: "Tidy the photos folder", state: "working", next: "", stop: "job-1" } as OnItItem,
+    { id: 7, title: "Waiting for CI", state: "waiting", next: "CI still running" } as OnItItem,
+  ];
+  const running: Running[] = [{ id: "job-1", kind: "worker", title: "Tidy the photos folder", state: "working", doing: "",
+    doing_tool: "run_shell", started_at: null, steps: [], can_stop: true }];
+
+  it("gives a job's row its rolling face (a button) and a loop's a calm one, never the clock", async () => {
+    await act(async () => root!.render(<OnIt items={rows} who="Odie" running={running} />));
+    const [jobRow, loopRow] = [...host.querySelectorAll("section > div > div")];
+    expect(jobRow.querySelector(".job-face-button .orb")?.className).toContain("is-thinking");
+    expect(loopRow.querySelector(".job-face-button")).toBeNull();
+    expect(loopRow.querySelector(".orb")?.className).toContain("breathe");
+  });
+});
+

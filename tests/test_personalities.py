@@ -781,11 +781,11 @@ async def test_cards_are_listed_and_answered_only_with_their_own_pick(api, runne
 async def test_think_harder_stop_and_context_follow_the_pick(api, runner, monkeypatch):
     mira = personalities.create(runner.store, "Mira")
     pick = f"?personality={mira.id}"
-    assert (await api.get("/api/chat/thinking" + pick)).json() == {"session_id": None, "on": False}  # no thread yet
+    assert (await api.get("/api/chat/thinking" + pick)).json() == {"session_id": None, "level": "low", "on": False}  # no thread yet
     assert (await api.post("/api/chat/stop" + pick, json={})).json() == {"ok": True, "session_id": None}
     hers = await runner.session_for(mira.id, D)
-    assert (await api.get("/api/chat/thinking" + pick)).json() == {"session_id": hers, "on": False}
-    assert (await api.put("/api/chat/thinking" + pick, json={"on": True})).json() == {"session_id": hers, "on": True}
+    assert (await api.get("/api/chat/thinking" + pick)).json() == {"session_id": hers, "level": "low", "on": False}
+    assert (await api.put("/api/chat/thinking" + pick, json={"on": True})).json() == {"session_id": hers, "level": "medium", "on": True}
     assert (await api.post("/api/chat/stop" + pick, json={})).json() == {"ok": True, "session_id": hers}
     assert (await api.get(f"/api/chat/thinking?session_id={hers}")).status_code == 404  # hers, named with no pick
     asked = []

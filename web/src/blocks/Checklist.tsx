@@ -4,6 +4,7 @@ import { InCard } from "./InCard";
 import { InlineText } from "./InlineText";
 import type { ChecklistItem } from "./parse";
 import { useSavedTicks } from "./SavedPlace";
+import { useDetails } from "./useDetails";
 
 type Props = { title?: string; numbered: boolean; items: ChecklistItem[]; ticked: number[]; path: string };
 
@@ -32,7 +33,7 @@ export function Checklist({ title, numbered, items, ticked, path }: Props) {
         {items.map((item, i) => (
           <div key={i}>
             {startsGroup(items, i) && <div className="pt-3 pb-0.5 text-caption font-bold text-muted"><InlineText text={item.group!} /></div>}
-            <ItemRow text={item.text} number={numbered ? i + 1 : null} ticked={ticks.includes(i)} onTap={() => tap(i)} />
+            <ItemRow item={item} number={numbered ? i + 1 : null} ticked={ticks.includes(i)} onTap={() => tap(i)} />
           </div>
         ))}
       </div>
@@ -48,7 +49,24 @@ function startsGroup(items: ChecklistItem[], i: number): boolean {
   return items[i - 1]?.group !== group;
 }
 
-function ItemRow({ text, number, ticked, onTap }: { text: string; number: number | null; ticked: boolean; onTap: () => void }) {
+/** One item: the tick button as it always was, and when the item has details the ⓘ beside it and, while they are open,
+ *  the details under the row (a tap on the item still ticks it). */
+function ItemRow({ item, number, ticked, onTap }: { item: ChecklistItem; number: number | null; ticked: boolean; onTap: () => void }) {
+  const details = useDetails({ info: item.info, infoTitle: item.infoTitle, title: item.text });
+  const tick = <TickButton text={item.text} number={number} ticked={ticked} onTap={onTap} />;
+  if (!details.has) return tick;
+  return (
+    <>
+      <div className="flex items-start [&>:first-child]:flex-1 [&>:first-child]:min-w-0">
+        {tick}
+        <span className="shrink-0 pt-2 pl-2">{details.mark}</span>
+      </div>
+      {details.peek && <div className="pb-2">{details.peek}</div>}
+    </>
+  );
+}
+
+function TickButton({ text, number, ticked, onTap }: { text: string; number: number | null; ticked: boolean; onTap: () => void }) {
   const circle = ticked ? "bg-good border-good text-white" : "border-line-2 text-muted";
   return (
     <button type="button" role="checkbox" aria-checked={ticked} onClick={onTap}

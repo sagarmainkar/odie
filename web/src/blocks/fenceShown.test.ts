@@ -28,3 +28,15 @@ describe("howChatShowsFence", () => {
     expect(howChatShowsFence("odie-images:", '{"images": []}').as).toBe("code");
   });
 });
+
+describe("a fence the model cut short", () => {
+  it("waits while the reply streams, and is mended once the reply is finished", () => {
+    const cut = '[{"type":"divider"}';
+    expect(howChatShowsFence("odie-blocks", cut).as).toBe("waiting");
+    expect(howChatShowsFence("odie-blocks", cut, true).as).toBe("blocks");
+  });
+
+  it("is broken, not waiting for ever, when the reply is finished and it still can't be read", () => {
+    expect(howChatShowsFence("odie-blocks", '[{"type": "divi', true).as).toBe("broken");
+  });
+});

@@ -154,3 +154,50 @@ function closesListWithBlocksAfter(open: string[], closer: string, text: string,
   const after = text.slice(at + 1);
   return /^[\s\]}]*,\s*\{/.test(after);
 }
+
+/**
+ * Closes the brackets the model left open at the end of a finished fence (a café list that ended after its last block
+ * with no final "]"; a tabs board that closed its list but not the tabs block). Walks the text outside strings,
+ * keeping the brackets still open, then adds their closers, innermost first. Only for a fence known to be finished:
+ * mid-stream the same text is simply not all there yet.
+ *   '[{"t": "a"}'            → '[{"t": "a"}]'
+ *   '[{"t": "a", "c": [1]'   → '[{"t": "a", "c": [1]}]'
+ *   '[{"t": "a"}, '          → '[{"t": "a"}]'          (a comma left hanging goes)
+ *   '[{"t": "a'              → unchanged (cut inside a string: what the words were is not guessed)
+ *   '[{"c": [1}]'            → unchanged (a } where ] is due: not guessed)
+ *   '[{"t": "a"}]'           → unchanged (nothing is open)
+ */
+export function closeOpenBrackets(text: string): string {
+  const open: string[] = [];  // the opening brackets not yet closed, outermost first
+  let inString = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      if (ch === "\\") i++;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+    if (ch === "[" || ch === "{") open.push(ch);
+    if (ch === "]" || ch === "}") {
+      const opener = ch === "]" ? "[" : "{";
+      if (open[open.length - 1] !== opener) return text;
+      open.pop();
+    }
+  }
+  if (inString || open.length === 0) return text;
+  const closers = open.reverse().map((opener) => (opener === "[" ? "]" : "}")).join("");
+  const withoutHangingComma = text.replace(/[\s,]+$/, "");
+  return withoutHangingComma + closers;
+}
+
+/**
+ * A finished fence's text read as JSON: as readJson reads it, and if that fails, once more with the brackets left
+ * open at its end closed. undefined when it still isn't JSON.
+ *   '[{"type": "a"}'   → [{type: "a"}]     (readJson alone: undefined, it might still be streaming)
+ */
+export function readFinishedJson(text: string): unknown {
+  const asWritten = readJson(text);
+  if (asWritten !== undefined) return asWritten;
+  return readJson(closeOpenBrackets(text));
+}

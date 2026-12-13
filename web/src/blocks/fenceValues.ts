@@ -4,7 +4,7 @@
 import { createContext } from "react";
 import { userLocale } from "../locale";
 import { evaluate, parseFormula } from "./formula";
-import { formatAmount, type Block } from "./parse";
+import { formatAmount, innerBlocks, type Block } from "./parse";
 
 export type FenceValueState = { values: ReadonlyMap<string, number>; set: (id: string, value: number) => void };
 
@@ -21,7 +21,7 @@ export function startingValues(blocks: Block[], found: Map<string, number> = new
         if (!found.has(input.id)) found.set(input.id, input.value);
       }
     }
-    if ("children" in block) startingValues(block.children, found);
+    startingValues(innerBlocks(block), found);
   }
   return found;
 }

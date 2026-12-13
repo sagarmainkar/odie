@@ -36,7 +36,7 @@ router = APIRouter(prefix="/api")
 
 class ChatIn(BaseModel):
     text: str
-    thinking: bool | None = None  # left out: the chat's own Think harder (odie.thinking); given (an older web app): saved first
+    thinking: bool | None = None  # left out: the chat's own effort (odie.thinking); given (an older web app): True is medium, False low, saved first
     images: list[str] = []
     session_id: str | None = None  # continue an older thread; None = today's
     # Who sent it when he didn't type it: "terminal" is the odie command (odie chat), for an agent or script; "tap" is a
@@ -309,8 +309,24 @@ class StopIn(BaseModel):
 
 
 class ThinkingIn(BaseModel):
-    on: bool
+    level: str | None = None  # one of odie.thinking.LEVELS ("none" to "max")
+    on: bool | None = None    # the old switch (the Mac app): on is medium, off is low
     session_id: str | None = None  # a chat thread; None = today's current chat
+
+
+def _level_asked(body: ThinkingIn) -> str:
+    """The level a PUT asks for: its level when it names one, else the old switch read as a level; anything else is
+    refused.
+      {"level": "high"} -> "high";  {"on": true} -> "medium";  {"on": false} -> "low"
+      {"level": "ultra"} or {} -> 422"""
+    from odie import thinking
+    if body.level is not None:
+        if body.level not in thinking.LEVELS:
+            raise HTTPException(422, f"level must be one of {', '.join(thinking.LEVELS)}")
+        return body.level
+    if body.on is not None:
+        return thinking.level_of(body.on)
+    raise HTTPException(422, "send a level (or on)")
 
 
 def _chat_meant(request: Request, session_id: str | None) -> str | None:
@@ -330,39 +346,41 @@ def _chat_meant(request: Request, session_id: str | None) -> str | None:
     return current(today)
 
 
-async def _set_chat_thinking(request: Request, session_id: str, on: bool) -> dict:
-    """Save a chat's Think harder (and the default for new chats), and tell every open app."""
+async def _set_chat_thinking(request: Request, session_id: str, level) -> dict:
+    """Save a chat's effort (and the default for new chats), and tell every open app. level: a level, or the old
+    True/False (medium/low)."""
     from odie import thinking
     store = request.app.state.store
-    thinking.put(store, session_id, on)
-    store.audit("user", "think_harder", result_summary=f"{session_id}: {'on' if on else 'off'}", session_id=session_id)
-    event = thinking.event(session_id, on)
-    await _publish(request, event)
-    return {"session_id": session_id, "on": bool(on)}
+    chosen = thinking.put(store, session_id, level)
+    store.audit("user", "effort", result_summary=f"{session_id}: {chosen}", session_id=session_id)
+    await _publish(request, thinking.event(session_id, chosen))
+    return thinking.answer(session_id, chosen)
 
 
 @router.get("/chat/thinking")
 async def chat_thinking_get(request: Request, session_id: str | None = None):
-    """This chat's Think harder: {"session_id", "on"}. No session_id: today's current chat."""
+    """This chat's effort: {"session_id", "level", "on"} ("on" for the old switch: odie.thinking.is_on). No session_id:
+    today's current chat."""
     from odie import thinking, threads
     if session_id is not None and not threads.valid_id(session_id):
         raise HTTPException(422, "not a chat thread")
     sid = _chat_meant(request, session_id)
     if sid is None:  # a personality with no thread yet: what its first thread will start with
-        return {"session_id": None, "on": thinking.default(request.app.state.store)}
-    return {"session_id": sid, "on": thinking.get(request.app.state.store, sid)}
+        return thinking.answer(None, thinking.default(request.app.state.store))
+    return thinking.answer(sid, thinking.get(request.app.state.store, sid))
 
 
 @router.put("/chat/thinking")
 async def chat_thinking_put(body: ThinkingIn, request: Request):
-    """Turn this chat's Think harder on or off; new chats start with it too, and every open app hears of it."""
+    """Set this chat's effort, {"level"} or the old {"on"}; new chats start with it too, and every open app hears of it."""
     from odie import threads
+    level = _level_asked(body)
     if body.session_id is not None and not threads.valid_id(body.session_id):
         raise HTTPException(422, "not a chat thread")
     sid = _chat_meant(request, body.session_id)
     if sid is None:  # a personality with no thread yet: the choice is made on its first thread
         sid = await request.app.state.runner.session_for(_personality(request), _today())
-    return await _set_chat_thinking(request, sid, body.on)
+    return await _set_chat_thinking(request, sid, level)
 
 
 @router.post("/chat/stop")
@@ -2965,6 +2983,14 @@ async def jobs_list(request: Request) -> dict[str, Any]:
     running = [_job_view(j) for j in mine if j["status"] in jobs_store.GOING]
     recent = [_job_view(j) for j in mine if j["status"] not in jobs_store.GOING][:8]
     return {"running": running, "recent": recent}
+
+
+@router.get("/running")
+async def running_now(request: Request) -> dict[str, Any]:
+    """Everything going on in the background for the picked one right now, Workers and makers in one shape, for the
+    app's small faces (odie.running). Tool names only: never a tool's arguments or results."""
+    from odie import running
+    return {"running": running.of_owner(request.app.state.store, _personality(request))}
 
 
 @router.get("/jobs/{job_id}")

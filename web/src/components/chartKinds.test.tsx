@@ -18,7 +18,9 @@ describe("chartKind", () => {
     expect(chartKind("doughnut")).toBe("donut");
     expect(chartKind("stacked_bar")).toBe("stacked");
     expect(chartKind("horizontal bar")).toBe("hbar");
-    expect(chartKind("scatter")).toBe("line");
+    expect(chartKind("sankey")).toBe("line");
+    expect(chartKind("heatmap")).toBe("treemap");
+    expect(chartKind("hist")).toBe("histogram");
     expect(chartKind(undefined)).toBe("line");
   });
 });
@@ -124,7 +126,7 @@ describe("parseChart, the new kinds", () => {
       const block = out.blocks[0];
       expect(block.type === "chart" && block.spec.type, kind).toBe(kind);
     }
-    const unknown = readBlocks(JSON.stringify([{ type: "chart", kind: "radar", x: ["a"], series: [{ data: [1] }] }]))!.blocks[0];
+    const unknown = readBlocks(JSON.stringify([{ type: "chart", kind: "sankey", x: ["a"], series: [{ data: [1] }] }]))!.blocks[0];
     expect(unknown.type === "chart" && unknown.spec.type).toBe("line");
   });
 });

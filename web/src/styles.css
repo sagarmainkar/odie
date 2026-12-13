@@ -42,7 +42,9 @@
   --color-accent: var(--t-accent);
   --color-on-accent: var(--t-on-accent);
   --shadow-card: var(--t-shadow-card);
-  --ease-out: cubic-bezier(.2,.8,.2,1);
+  /* Motion (the "Motion" section below): one curve for movement and size, one for colour. */
+  --ease-out: cubic-bezier(0.19, 1, 0.22, 1);
+  --ease-std: cubic-bezier(0.4, 0, 0.2, 1);
   --font-display: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, sans-serif;
   --font-body: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, sans-serif;
 
@@ -152,6 +154,11 @@ html, body, #root { height: 100%; }
 html { background: var(--t-ground); }
 body { margin: 0; color: var(--t-ink); font-family: var(--font-body); -webkit-font-smoothing: antialiased; overscroll-behavior: none; }
 .safe-top { padding-top: max(20px, env(safe-area-inset-top)); }
+/* Opened from an iPhone's Home Screen, recent iOS draws its own blur over the top of the page, to about 23px below the
+   status bar, and nothing in a page can switch it off (WebKit bug 301994; install.ts sitsUnderSystemBlur). The chat's
+   top bar stays put while the chat scrolls, so its face and name sat in that blur; it starts 24px lower there. Pages
+   that scroll as a whole are left alone: their words pass under the blur and out again, as in any iPhone app. */
+:root[data-home-screen="ios"] .chat-head.safe-top { padding-top: calc(env(safe-area-inset-top) + 24px); }
 .safe-bottom { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
@@ -275,8 +282,6 @@ input, button, textarea { font-family: inherit; }
 .bg-iris { background: var(--t-iris); }
 .bubble-me { background: var(--t-bubble); border: 1px solid var(--t-hairline); color: var(--t-ink); }
 .serif { font-family: "Instrument Serif", Georgia, serif; font-style: italic; font-weight: 400; letter-spacing: 0; }
-.rise { animation: rise .6s var(--ease-out) both; }
-@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
 
 /* ---------- tiles: a line icon in a soft-tinted circle ---------- */
 /* One calm style for every tile (where a thing comes from: mail, calendar, a note…), as on the timeline: the brand's
@@ -316,15 +321,28 @@ input, button, textarea { font-family: inherit; }
 .orb.is-listening { animation: orb-breathe 1.6s ease-in-out infinite; }
 .orb.is-listening .face-pupil { transform: scale(1.3); }
 /* Thinking (working): iridescent, eyes rolling, the dotted ring turning. */
-.orb.is-thinking .face-body { fill: url(#odie-iris); }
+.orb.is-thinking .face-body { fill: var(--iris); }
 .orb.is-thinking .face-pupil { animation: face-roll 1.4s ease-in-out infinite; }
 .orb.is-thinking .face-ring { opacity: .7; animation: orb-spin 2.4s linear infinite; }
 /* Speaking: the mouth moves. */
-.orb.is-speaking .face-body { fill: url(#odie-iris); }
+.orb.is-speaking .face-body { fill: var(--iris); }
 .orb.is-speaking .face-mouth { animation: face-talk .32s ease-in-out infinite alternate; }
 /* Waiting for a tap: a raised brow in a warm glow. */
 .orb.is-approval .face-brow { opacity: .85; }
 .orb.is-approval::after { content: ""; position: absolute; inset: -14%; z-index: -1; border-radius: 50%; background: radial-gradient(circle, rgba(255,178,63,.7), transparent 70%); filter: blur(calc(var(--s) * .15)); }
+/* A small face for each background job (JobFaces.tsx): a round button the size of the face, "+2" in the same size.
+   At 24px the big face's eye roll is under a pixel, so a small one rolls its pupils to the eye's edge. */
+.job-face-button, .job-face-more { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 999px; flex: none; }
+.job-face { display: flex; }
+/* Under the top bar's round buttons on a phone (and in Glass and Newspaper), the faces float in a small pill. */
+.job-faces-float { position: absolute; top: 2px; right: 18px; z-index: 20; padding: 2px 4px; border-radius: 999px;
+  background: var(--t-raised); border: 1px solid var(--t-hairline); box-shadow: 0 4px 14px rgba(0,0,0,.06); }
+.job-face .orb.is-thinking .face-pupil { animation-name: face-roll-small; }
+@keyframes face-roll-small { 0% { transform: translate(0, 0); } 25% { transform: translate(7px, -9px); } 50% { transform: translate(0, -11px); } 75% { transform: translate(-7px, -9px); } 100% { transform: translate(0, 0); } }
+.job-steps li { min-width: 0; }
+.job-step-dot { width: 6px; height: 6px; border-radius: 999px; background: currentColor; opacity: .45; flex: none; }
+.job-steps li[data-current="true"] { color: var(--t-ink); font-weight: 600; }
+.job-steps li[data-current="true"] .job-step-dot { background: var(--t-brand); opacity: 1; }
 @keyframes face-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.08); } }
 @keyframes face-roll { 0% { transform: translate(0, 0); } 25% { transform: translate(5px, -5px); } 50% { transform: translate(0, -7px); } 75% { transform: translate(-5px, -5px); } 100% { transform: translate(0, 0); } }
 @keyframes face-talk { from { transform: scaleY(.45); } to { transform: scaleY(1.15); } }
@@ -344,7 +362,7 @@ input, button, textarea { font-family: inherit; }
 .av img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 2px solid var(--t-ground); background: var(--t-well); }
 
 @media (prefers-reduced-motion: reduce) {
-  .wash i, .orb, .orb-halo::after, .face-eye, .face-pupil, .face-ring, .face-mouth, .rise, .av, .av-halo::after { animation: none !important; }
+  .wash i, .orb, .orb-halo::after, .face-eye, .face-pupil, .face-ring, .face-mouth, .av, .av-halo::after { animation: none !important; }
 }
 
 
@@ -356,9 +374,18 @@ input, button, textarea { font-family: inherit; }
 :root[data-tod="night"] .morning-nudge { background: linear-gradient(135deg, rgba(238,127,154,.2), rgba(255,181,74,.12)); }
 
 /* Chart card: the line draws itself, the last point breathes */
-.chart-draw { animation: chart-draw 1.2s cubic-bezier(.2,.8,.2,1) forwards; }
-@keyframes chart-draw { to { stroke-dashoffset: 0; } }
-@media (prefers-reduced-motion: reduce) { .chart-draw { animation: none; stroke-dashoffset: 0; } }
+/* A chart that arrives while he watches draws itself once (ChartBlock.tsx, motion.ts chartArrivalClass): the line
+   traced by its stroke over 900ms, its end point and label appearing as the line reaches them, bars growing from the
+   baseline 40ms apart. From history it is simply there. */
+.chart-draw { stroke-dashoffset: 0; }
+.chart-arrive .chart-draw { animation: chart-draw 900ms var(--ease-out) 150ms backwards; }
+@keyframes chart-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.chart-arrive .chart-end-dot, .chart-arrive .chart-end { animation: fade-only 250ms ease 700ms backwards; }
+.chart-arrive .chart-bar { transform-box: fill-box; transform-origin: 50% 100%; animation: bar-grow var(--dur-enter) var(--ease-out) backwards;
+  animation-delay: calc(min(var(--i, 0), 5) * 40ms + 60ms); }
+.chart-arrive .chart-bar-down { transform-origin: 50% 0; }
+@keyframes bar-grow { from { transform: scaleY(0); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .chart-arrive .chart-draw, .chart-arrive .chart-bar, .chart-arrive .chart-end-dot, .chart-arrive .chart-end { animation: none; } }
 
 /* Charts (ChartBlock.tsx and its marks): drawn at their real width, stopping at 720px; a long line (60+ points) may
    take the board's full width. */
@@ -416,6 +443,130 @@ figure.chart:not(.chart-wide) { max-width: 720px; }
 @keyframes tooltip-in-below { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .tooltip { animation: none; } }
 
+/* Details (blocks/Details.tsx), laid out as hermes-genui's core/info. The ⓘ: a quiet 22px circle with a 40px tap
+   target, accent-tinted on hover and filled while its details are open. */
+.det-mark { position: relative; flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0;
+  border: 0; border-radius: 999px; background: transparent; color: var(--t-muted); cursor: pointer; vertical-align: middle; }
+.det-mark::after { content: ""; position: absolute; inset: -9px; }  /* the 40px target, the circle drawn small */
+.det-mark svg { width: 16px; height: 16px; }
+.det-mark:hover { color: var(--t-accent); background: color-mix(in srgb, var(--t-accent) 12%, transparent); }
+.det-mark[aria-expanded="true"] { color: var(--t-on-accent); background: var(--t-accent); }
+.det-mark:focus-visible { outline: 2px solid var(--t-accent); outline-offset: 2px; }
+/* Over a photo: white on a dark frosted dot, so it reads on any picture. */
+.det-mark-photo { width: 30px; height: 30px; color: #fff; background: rgba(0,0,0,.38); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.det-mark-photo::after { inset: -5px; }
+.det-mark-photo:hover { color: #fff; background: rgba(0,0,0,.55); }
+.det-mark-photo[aria-expanded="true"] { background: var(--t-accent); }
+
+/* The inside, the same in the panel and the peek. */
+.det-head { display: flex; align-items: flex-start; gap: 8px; padding: 12px 10px 4px 14px; }
+.det-title { font-size: 15px; line-height: 20px; font-weight: 700; color: var(--t-ink); outline: none; overflow-wrap: anywhere; }
+.det-meta { margin-top: 2px; font-size: 12.5px; line-height: 17px; color: var(--t-muted); }
+.det-close { flex: none; display: grid; place-items: center; width: 30px; height: 30px; margin: -4px -2px 0 0; border-radius: 999px; color: var(--t-muted); }
+.det-close:hover { background: var(--t-well); color: var(--t-ink); }
+.det-body { padding: 2px 14px 14px; }
+.det-body > :first-child { margin-top: 6px; }
+.det-body > :last-child { margin-bottom: 0; }
+
+/* The inline peek (a narrow board): in reading order under the item, its notch pointing up at the ⓘ. */
+.det-peek { position: relative; margin: 10px 0 8px; border: 1px solid var(--t-line-2); border-radius: 14px; background: var(--t-surface-2);
+  color: var(--t-ink); --det-notch-x: 24px; }
+.det-peek-notch { position: absolute; top: -7px; left: calc(var(--det-notch-x) - 6px); width: 12px; height: 12px; transform: rotate(45deg);
+  background: var(--t-surface-2); border-left: 1px solid var(--t-line-2); border-top: 1px solid var(--t-line-2); }
+.det-peek-at { min-width: 0; }
+/* In a grid that wraps (tiles, photos), the open details take a full-width row right after the item's own row. */
+.tiles-grid, .photo-grid { grid-auto-flow: row dense; }
+.tiles-grid > .det-peek-at, .photo-grid > .det-peek-at { grid-column: 1 / -1; }
+.tiles-grid > .det-peek-at .det-peek, .photo-grid > .det-peek-at .det-peek { margin: 0; }
+/* A calendar card's open event takes a full row of the card. */
+.cal-card > .det-peeks { grid-column: 1 / -1; }
+.cal-card > .det-peeks:empty { display: none; }
+.cal-card > .det-peeks .det-peek { margin: 4px 0 2px; }
+
+/* The anchored panel (a wide board): over the board beside its ⓘ, a notch on the side that faces it. */
+.det-panel { position: absolute; z-index: 10; max-height: min(560px, calc(100vh - 16px)); display: flex; flex-direction: column;
+  border: 1px solid var(--t-line-2); border-radius: 16px; background: var(--t-surface-2); color: var(--t-ink);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: 0 22px 48px -20px rgba(0,0,0,.4); animation: panel-in 200ms var(--ease-out) backwards; transform-origin: 0 var(--det-notch, 50%); }
+/* The notch sits outside the edge, so the panel never clips; its body scrolls under the title instead. */
+.det-panel > .det-body { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.det-panel-notch { position: absolute; width: 12px; height: 12px; transform: rotate(45deg); background: var(--t-surface-2); border: 0 solid var(--t-line-2); }
+.det-panel[data-side="right"] > .det-panel-notch { left: -7px; top: calc(var(--det-notch) - 6px); border-left-width: 1px; border-bottom-width: 1px; }
+.det-panel[data-side="left"] > .det-panel-notch { right: -7px; top: calc(var(--det-notch) - 6px); border-right-width: 1px; border-top-width: 1px; }
+.det-panel[data-side="below"] > .det-panel-notch { top: -7px; left: calc(var(--det-notch) - 6px); border-left-width: 1px; border-top-width: 1px; }
+.det-panel[data-side="above"] > .det-panel-notch { bottom: -7px; left: calc(var(--det-notch) - 6px); border-right-width: 1px; border-bottom-width: 1px; }
+@keyframes det-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+/* The panel grows from 0.98 at the corner nearest its ⓘ: the notch's side, at the notch. */
+.det-panel[data-side="left"] { transform-origin: 100% var(--det-notch, 50%); }
+.det-panel[data-side="below"] { transform-origin: var(--det-notch, 50%) 0; }
+.det-panel[data-side="above"] { transform-origin: var(--det-notch, 50%) 100%; }
+/* The inline peek unfolds with its height and opacity over --dur (grid rows 0fr to 1fr: nothing is measured) and folds
+   the same way when it closes. The inner box reaches 8px above, so the notch is never clipped. */
+.det-fold { display: grid; grid-template-rows: 1fr; animation: fold-open var(--dur) var(--ease-out) backwards; }
+.det-fold > div { min-height: 0; overflow: hidden; margin-top: -8px; padding-top: 8px; }
+.det-fold[data-closing] { animation: fold-shut var(--dur) var(--ease-out) forwards; pointer-events: none; }
+@keyframes fold-open { from { grid-template-rows: 0fr; opacity: 0; } to { grid-template-rows: 1fr; opacity: 1; } }
+@keyframes fold-shut { from { grid-template-rows: 1fr; opacity: 1; } to { grid-template-rows: 0fr; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .det-panel, .det-fold, .det-fold[data-closing] { animation-duration: 1ms; } }
+
+/* The collage: one large and two small in the panel, two side by side in the peek; "+N" over the last tile. */
+.collage { display: grid; gap: 4px; height: 156px; margin: 6px 0 10px; border-radius: 12px; overflow: hidden; }
+.collage-1 { grid-template-columns: 1fr; }
+.collage-2 { grid-template-columns: 1fr 1fr; }
+.collage-3 { grid-template-columns: 1.55fr 1fr; grid-template-rows: 1fr 1fr; }
+.collage-3 > .collage-tile:first-child { grid-row: 1 / 3; }
+.collage-compact { height: 116px; }
+.collage-all { height: auto; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); grid-auto-rows: auto; overflow: visible; border-radius: 0; }
+.collage-all > .collage-tile { height: 96px; border-radius: 8px; }
+.collage-tile { position: relative; display: block; min-width: 0; min-height: 0; padding: 0; border: 0; overflow: hidden; background: var(--t-well); cursor: zoom-in; }
+.collage-tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.collage-tile:focus-visible { outline: 2px solid var(--t-accent); outline-offset: -2px; }
+.collage-more { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.45); color: #fff; font-size: 20px; font-weight: 800; }
+.collage-text { position: absolute; inset: auto 0 0 0; display: flex; flex-direction: column; padding: 14px 8px 6px; text-align: left;
+  background: linear-gradient(to top, rgba(0,0,0,.6), transparent); color: #fff; font-size: 11.5px; line-height: 14px; }
+.collage-caption { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.collage-source { opacity: .8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.collage-compact .collage-text { display: none; }
+.collage-fewer { grid-column: 1 / -1; justify-self: start; height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--t-line-2);
+  background: transparent; color: var(--t-ink-2); font-size: 12.5px; font-weight: 600; }
+
+/* Facts: a two-column table with blank headers as label and value lines, hairlines between. */
+.det-facts { display: grid; grid-template-columns: fit-content(45%) 1fr; margin: 6px 0 8px; font-size: 13.5px; line-height: 19px; }
+.det-fact { display: contents; }
+.det-fact > dt, .det-fact > dd { margin: 0; padding: 6px 0; border-top: 1px solid var(--t-line); }
+.det-fact:first-child > dt, .det-fact:first-child > dd { border-top: 0; }
+.det-fact > dt { padding-right: 12px; color: var(--t-muted); }
+.det-fact > dd { color: var(--t-ink); font-weight: 600; overflow-wrap: anywhere; }
+.det-compact .det-facts { font-size: 13px; }
+
+/* The action row: links and buttons at the end, side by side; in the peek, full-width pills one under another. */
+.det-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--t-line); }
+.det-actions > * { margin: 0 !important; }
+.det-actions > * > * { margin: 0 !important; }
+.det-compact .det-actions { flex-direction: column; align-items: stretch; }
+.det-compact .det-actions .pill { width: 100%; justify-content: center; }
+
+/* A block with its own details: its ⓘ in its top-right corner; a chart's caption row leaves it room. */
+.block-with-details figcaption { padding-right: 34px; }
+.block-with-details:has(> figure.chart):not(:has(.chart-wide)) { max-width: 720px; }
+
+/* A table's first column (the row's name) stays put while the rest scrolls sideways; its open details stay at the
+   card's left edge, as wide as the card. */
+/* The surface colours are see-through, so the pinned cell lays its colour over the page's ground: nothing scrolls through. */
+.table-block .tbl-pin { position: sticky; left: 0; z-index: 1; background: linear-gradient(var(--t-surface-2), var(--t-surface-2)), var(--t-ground); }
+.table-block .tbl-best .tbl-pin { background: linear-gradient(var(--t-brand-tint), var(--t-brand-tint)), linear-gradient(var(--t-surface-2), var(--t-surface-2)), var(--t-ground); }
+.table-block .tbl-pin::after { content: ""; position: absolute; top: 0; bottom: 0; right: -1px; width: 1px; background: var(--t-line); }
+.table-block .tbl-peek { position: sticky; left: 0; width: calc(100cqw - 16px); max-width: 100%; margin-left: 8px; white-space: normal; text-align: left; font-weight: 400; }
+.table-block .tbl-peek .det-peek { margin: 4px 0 0; }
+.table-block .tbl-open:hover > td { background-color: var(--t-well); }
+.table-block .tbl-open:hover > td.tbl-pin { background: linear-gradient(var(--t-well), var(--t-well)), linear-gradient(var(--t-surface-2), var(--t-surface-2)), var(--t-ground); }
+
+/* Paper (Newspaper): square corners, no blur or shadow. */
+:root[data-style="paper"] .det-peek, :root[data-style="paper"] .det-panel { border-radius: 2px; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-style="paper"] .det-panel { background: var(--t-surface-2); }
+:root[data-style="paper"] .collage, :root[data-style="paper"] .collage-all > .collage-tile { border-radius: 2px; }
+:root[data-style="paper"] .det-mark[aria-expanded="true"] { background: var(--t-ink); color: var(--t-ground); }
+:root[data-style="paper"] .collage-fewer { border-radius: 2px; }
+
 /* Up next cards: the soft surface like every card, the date in a quiet well inside it; the kind is said by its chip
    and its drawing. A card with a photo keeps the photo under its veil (below). */
 .kind-card { background: var(--t-raised); border-color: var(--t-hairline); }
@@ -448,7 +599,7 @@ figure.chart:not(.chart-wide) { max-width: 720px; }
 /* Trace, questions and changes blocks (motion after Beautiful UI, MIT) */
 @keyframes trace-up { from { opacity: 0; transform: translateY(4px); } }
 @keyframes trace-in { from { opacity: 0; } }
-.trace-row { animation: trace-up 320ms cubic-bezier(.23,1,.32,1) both; }
+.trace-row { animation: trace-up var(--dur) var(--ease-out) both; }
 .trace-fade { animation: trace-in 350ms ease-out both; }
 @media (prefers-reduced-motion: reduce) { .trace-row, .trace-fade { animation: none; } }
 
@@ -654,3 +805,491 @@ figure.chart:not(.chart-wide) { max-width: 720px; }
 .masthead-strip { margin: 0; padding: 8px 0 9px; border-bottom: 1px solid var(--t-ink); text-align: center;
   font-size: 11.5px; line-height: 16px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--t-ink-2); }
 .masthead-needs { color: var(--t-warn-ink); }
+
+/* ---------- Chart kinds added 13 Dec 2026 (ScatterChart, WaterfallChart, ColumnMarks' histogram and range, and the
+   nine stats kinds in StatCharts.tsx): the text and marks they draw beyond the shared chart rules above. ---------- */
+.chart-band { fill-opacity: .22; stroke-width: 1.25; }
+.chart-gauge-big { font-weight: 800; letter-spacing: -0.03em; fill: var(--t-ink); font-variant-numeric: tabular-nums; }
+.chart-gauge-sub { font-size: 12px; fill: var(--t-muted); }
+.chart-funnel-label, .chart-bullet-label { fill: var(--t-ink-2); font-size: 12px; }
+.chart-funnel-value { font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.chart-funnel-conv, .chart-bullet-num { font-variant-numeric: tabular-nums; }
+.chart-bullet-num { font-size: 12px; }
+.chart-radar-name { fill: var(--t-ink-2); font-size: 12px; }
+.chart-bubble-name { fill: var(--t-ink-2); font-size: 11.5px; }
+.chart-treemap-label { font-size: 12.5px; font-weight: 650; fill: var(--t-ink); pointer-events: none; }
+.chart-treemap-value { font-size: 12px; fill: var(--t-ink-2); font-variant-numeric: tabular-nums; pointer-events: none; }
+.chart-treemap-tile { cursor: pointer; }
+
+/* ---------- Crisp (theme.ts: data-style="crisp" on <html>, the default style) ----------
+   Near-white and neutral, like a native app: a flat page with no wash, white cards held by a fine ring instead of a
+   border, one grotesque (Geist) at weights 400/500/600, Geist Mono only for file names, commands and step details. The
+   user's bubble and the main buttons are solid ink; Odie's violet marks only its name over a reply, links, Why? and
+   focus; colour otherwise only says a status (green good, amber warn, red bad). Dark follows the same Auto / Light /
+   Dark rule as the other styles. Every rule starts with :root[data-style="crisp"], so Glass (no attribute) and
+   Newspaper are untouched. Muted and dim text reach 4.5:1 and 3:1 on the page, the card and the well, by day and at
+   night (textContrast.test.ts). */
+:root[data-style="crisp"] {
+  --t-ground: #FBFBFB; --t-side: #F3F3F4; --t-surface: #FFFFFF; --t-surface-2: #FFFFFF; --t-edge: transparent;
+  --t-well: #EDEDEF; --t-line: rgba(0,0,0,.09); --t-line-2: rgba(0,0,0,.16);
+  --t-ink: #0B0B0C; --t-ink-2: #3A3A3F; --t-muted: #5F5F67; --t-dim: #7E7E86;
+  --t-brand: #7D8CFF; --t-brand-text: #6848F3; --t-brand-tint: #EFEBFF; --t-on-brand: #FFFFFF;
+  --t-solid: #232325; --t-on-solid: #FFFFFF;
+  --t-bubble: #232325;
+  --t-good: #0B7A45; --t-good-tint: #E3F5EB;
+  --t-warn: #8A5300; --t-warn-ink: #8A5300; --t-warn-tint: #FBF0DC;
+  --t-bad: #B3261E; --t-bad-tint: #FBE9E7;
+  --t-overlay: rgba(251,251,251,.94);
+  --t-raised: #FFFFFF; --t-hairline: rgba(0,0,0,.09);
+  --t-accent: #232325; --t-on-accent: #FFFFFF;
+  /* The ring: a half-pixel edge and a breath of shadow, in place of a border. */
+  --t-ring: 0 0 0 .5px rgba(0,0,0,.16), 0 1px 2px rgba(0,0,0,.04);
+  --t-shadow-card: var(--t-ring);
+  /* Charts: calm tones that hold on white and on the night card (3:1 or more on both, chartPalette in
+     textContrast.test.ts). The places keep their meaning for the heatmap: 1 the sequential tone, 3 green, 6 red. */
+  --t-chart-1: #0F7F86; --t-chart-2: #6E5BD8; --t-chart-3: #1E8A52; --t-chart-4: #A86A00;
+  --t-chart-5: #6B6B75; --t-chart-6: #C4392F; --t-chart-7: #3F6FB0; --t-chart-8: #B4467A;
+  --code-keyword: #B3261E; --code-string: #0B7A45; --code-number: #8A5300; --code-comment: #6B6B75; --code-title: #5B3FE0; --code-name: #1F5FA8;
+  --font-body: "Geist Variable", "Geist", system-ui, sans-serif;
+  --font-display: "Geist Variable", "Geist", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --text-tiny: 11px; --text-caption: 12px; --text-small: 13px; --text-ui: 14px; --text-body: 15px; --text-title: 16px;
+  --text-heading: 20px; --text-display-sm: 23px; --text-display: 30px; --text-display-lg: 30px;
+  --radius-inner: 12px; --radius-control: 14px; --radius-tile: 18px; --radius-card: 18px;
+}
+:root[data-style="crisp"][data-tod="night"] {
+  --t-ground: #08090B; --t-side: #101012; --t-surface: #161618; --t-surface-2: #161618; --t-edge: transparent;
+  --t-well: #232325; --t-line: rgba(255,255,255,.10); --t-line-2: rgba(255,255,255,.18);
+  --t-ink: #F5F5F7; --t-ink-2: #D4D4D8; --t-muted: #9A9AA2; --t-dim: #85858D;
+  --t-brand: #7D8CFF; --t-brand-text: #A999FF; --t-brand-tint: #231D40; --t-on-brand: #08090B;
+  --t-solid: #F5F5F7; --t-on-solid: #08090B;
+  --t-bubble: #F5F5F7;
+  --t-good: #4ED08A; --t-good-tint: #12301F;
+  --t-warn: #F2B866; --t-warn-ink: #F2B866; --t-warn-tint: #33260F;
+  --t-bad: #FF8A80; --t-bad-tint: #3A1714;
+  --t-overlay: rgba(8,9,11,.94);
+  --t-raised: #161618; --t-hairline: rgba(255,255,255,.10);
+  --t-accent: #F5F5F7; --t-on-accent: #08090B;
+  --t-ring: 0 0 0 .5px rgba(255,255,255,.16);
+  --t-shadow-card: var(--t-ring);
+  --t-chart-1: #3CC2C4; --t-chart-2: #A999FF; --t-chart-3: #4ED08A; --t-chart-4: #F2B866;
+  --t-chart-5: #A0A0AA; --t-chart-6: #FF8A80; --t-chart-7: #7FA8E8; --t-chart-8: #F28CB8;
+  --code-keyword: #FF8A80; --code-string: #4ED08A; --code-number: #F2B866; --code-comment: #85858D; --code-title: #A999FF; --code-name: #7FA8E8;
+  color-scheme: dark;
+}
+/* A personality's light changes nothing here: no wash, and the user's bubble stays ink. */
+:root[data-style="crisp"][data-light] { --t-bubble: #232325; }
+:root[data-style="crisp"][data-tod="night"][data-light] { --t-bubble: #F5F5F7; }
+
+/* Type: one family, body 15/21 tracked in a hair; weights 400, 500 and 600 only. */
+:root[data-style="crisp"] body { letter-spacing: -0.01em; }
+:root[data-style="crisp"] :is(b, strong, .font-bold, .font-extrabold, .font-black, h1, h2, h3, h4, th) { font-weight: 600; }
+:root[data-style="crisp"] .serif { font-family: inherit; font-style: normal; font-weight: inherit; letter-spacing: inherit; font-size: inherit; color: inherit; }
+:root[data-style="crisp"] .section-label { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--t-muted); letter-spacing: -0.005em; }
+:root[data-style="crisp"] .section-head { letter-spacing: -0.015em; }
+:root[data-style="crisp"] .md { font-size: 15px; line-height: 21px; letter-spacing: -0.01em; }
+:root[data-style="crisp"] .md h1, :root[data-style="crisp"] .md h2 { font-size: 17px; line-height: 23px; letter-spacing: -0.015em; }
+:root[data-style="crisp"] .md h3, :root[data-style="crisp"] .md h4 { font-size: 15px; line-height: 21px; }
+:root[data-style="crisp"] .md code, :root[data-style="crisp"] .md pre { font-family: var(--font-mono); letter-spacing: 0; }
+:root[data-style="crisp"] .md code { font-size: 13px; }
+:root[data-style="crisp"] .font-mono { letter-spacing: 0; }
+
+/* Flat grounds: no wash, no blur, no soft drop shadows. */
+:root[data-style="crisp"] .wash i { display: none; }
+:root[data-style="crisp"] [class*="backdrop-blur"] { -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-style="crisp"] [class*="shadow-["], :root[data-style="crisp"] [class*="drop-shadow-["] { box-shadow: none; filter: none; }
+:root[data-style="crisp"] .orb-halo::after, :root[data-style="crisp"] .av-halo::after { display: none; }
+:root[data-style="crisp"] .bg-iris { background: var(--t-brand); }
+
+/* Cards: white with the ring, no border. The soft surface stays in the components layer, so a bg-* on the same
+   element still wins, as in Glass. */
+@layer components {
+  :root[data-style="crisp"] .surface { background: var(--t-raised); border-color: transparent; box-shadow: var(--t-ring); }
+}
+:root[data-style="crisp"] .glass { background: var(--t-surface); -webkit-backdrop-filter: none; backdrop-filter: none; border-color: transparent; box-shadow: var(--t-ring); }
+:root[data-style="crisp"] .glass-solid { background: var(--t-surface-2); }
+:root[data-style="crisp"] .morning-sky, :root[data-style="crisp"] .morning-nudge { background: var(--t-surface); border-color: transparent; box-shadow: var(--t-ring); }
+:root[data-style="crisp"] .tooltip { background: var(--t-solid); color: var(--t-on-solid); border-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-style="crisp"] .chart-tip { -webkit-backdrop-filter: none; backdrop-filter: none; border-color: transparent; box-shadow: var(--t-ring), 0 8px 24px -12px rgba(0,0,0,.25); }
+
+/* Buttons. The main one is solid ink (.pill-solid), a secondary one sits on the well (.pill), both 36px pills at 14px.
+   An icon-only pill (px-0: Back, Refresh, Threads) is a round 40px disc, the card's colour with the ring. */
+:root[data-style="crisp"] .pill { height: 36px; min-width: 36px; padding: 0 15px; background: var(--t-well); -webkit-backdrop-filter: none; backdrop-filter: none; border: 0; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
+:root[data-style="crisp"] .pill-flat { background: var(--t-well); }
+:root[data-style="crisp"] .pill-solid { background: var(--t-solid); color: var(--t-on-solid); }
+:root[data-style="crisp"] .pill.px-0 { width: 40px; height: 40px; min-width: 40px; padding: 0; background: var(--t-surface); box-shadow: var(--t-ring); }
+/* A button sitting on a well is a card-coloured pill with the ring. */
+:root[data-style="crisp"] .bg-well .pill:not(.pill-solid), :root[data-style="crisp"] .pill-onwell { background: var(--t-surface); box-shadow: var(--t-ring); }
+:root[data-style="crisp"] .chat-head .pill { background: var(--t-surface); box-shadow: var(--t-ring); }
+
+/* Chips: quiet wells at 13px 500; status chips keep their tint. */
+:root[data-style="crisp"] .chip { font-size: 13px; font-weight: 500; letter-spacing: -0.005em; }
+:root[data-style="crisp"] .chip-soft { background: var(--t-well); color: var(--t-ink); }
+:root[data-style="crisp"] .kind-chip { background: var(--t-well); }
+
+/* Icon tiles: a rounded square on the well, one ink colour; only a warning keeps its warm tint. */
+:root[data-style="crisp"] .tile { border-radius: 12px; background: var(--t-well); color: var(--t-ink-2); }
+:root[data-style="crisp"] .tile-sm { border-radius: 10px; }
+:root[data-style="crisp"] .tile-warn { background: var(--t-warn-tint); color: var(--t-warn-ink); }
+
+/* The user's message: solid ink, radius 18 on every corner. */
+:root[data-style="crisp"] .bubble-me { background: var(--t-solid); color: var(--t-on-solid); border: 0; border-radius: 18px; padding: 9px 13px; font-size: 15px; line-height: 21px; }
+
+/* The chat's header: the page's own colour, no fade; the title centred between round buttons. */
+:root[data-style="crisp"] .chat-head { -webkit-mask-image: none; mask-image: none; background: var(--t-ground); }
+
+/* Up next: white cards with the ring; the drawings stay (the owner's "beautiful calendar cards"), a photo keeps its veil. */
+:root[data-style="crisp"] .kind-card { background: var(--t-surface); border-color: transparent; box-shadow: var(--t-ring); }
+:root[data-style="crisp"] .kind-inner { background: var(--t-well); border-color: transparent; }
+:root[data-style="crisp"] .badge-mark { box-shadow: var(--t-ring); }
+:root[data-style="crisp"] .done-stamp { background: var(--t-good-tint); color: var(--t-good); }
+:root[data-style="crisp"] .done-stamp.done-cancelled { background: var(--t-well); color: var(--t-muted); }
+
+/* Settings' rows: the divider starts past the icon tile. */
+:root[data-style="crisp"] .set-row { border-bottom-color: transparent; background-image: linear-gradient(var(--t-line), var(--t-line));
+  background-size: calc(100% - 64px) 1px; background-position: right bottom; background-repeat: no-repeat; }
+:root[data-style="crisp"] .set-row:last-child { background-image: none; }
+
+/* Toggles: green when on. */
+:root[data-style="crisp"] .switch-track[data-on="true"] { background: var(--t-good); }
+:root[data-style="crisp"] .switch-track[data-on="false"] { background: var(--t-well); }
+:root[data-style="crisp"] .switch-thumb { background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+
+/* Segmented choices (Settings' Look and Approvals): the picked one a card with the ring. */
+:root[data-style="crisp"] [role="radiogroup"] > [role="radio"][aria-checked="true"] { background: var(--t-surface); box-shadow: var(--t-ring); }
+
+/* Focus: a violet ring on anything that can be tapped. */
+:root[data-style="crisp"] :is(a, button, summary, [role="radio"], [role="switch"], [tabindex]):focus-visible { outline: 2px solid var(--t-brand-text); outline-offset: 2px; }
+
+/* The reply, Crisp's way (Chat.tsx, replyRuns.ts): Odie's name in violet, then each run of prose in a well-coloured
+   bubble, and each drawn piece (a board, a chart, a diagram) as its own full-width card between them. */
+.reply-who { display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--t-brand-text); }
+.reply-say { background: var(--t-well); border-radius: 18px; padding: 9px 13px; max-width: 88%; align-self: flex-start; }
+.reply-drawn { align-self: stretch; }
+.reply-drawn > .md > :first-child { margin-top: 0; }
+.reply-drawn > .md > :last-child { margin-bottom: 0; }
+
+/* The composer, Crisp's way: one pill field (plus inside on the left, the mic inside on the right) and a round send
+   button beside it, the card's colour until there is a draft, then solid ink. */
+.crisp-field { background: var(--t-surface); box-shadow: var(--t-ring); border-radius: 22px; min-height: 44px; }
+.crisp-send { width: 44px; height: 44px; flex: none; border-radius: 999px; display: grid; place-items: center; background: var(--t-surface); color: var(--t-ink); box-shadow: var(--t-ring); }
+.crisp-send.has-draft { background: var(--t-solid); color: var(--t-on-solid); box-shadow: none; }
+.crisp-send:disabled { color: var(--t-ink); }
+
+/* The folded steps line, Crisp's way (Steps.tsx): a small well chip with an icon, what it did, the count, a chevron. */
+.steps-chip { background: var(--t-well); border-radius: 14px; padding: 8px 12px 8px 10px; }
+.steps-list { background: var(--t-well); border-radius: 14px; padding: 4px 13px 8px; }
+
+/* A decided approval in the chat: a tinted pill with a tick. */
+:root[data-style="crisp"] .approval-stamp[data-status="approved"] { align-self: flex-start; height: 36px; padding: 0 15px; border-radius: 999px; background: var(--t-good-tint); color: var(--t-good); font-size: 14px; }
+:root[data-style="crisp"] .approval-stamp[data-status="rejected"] { color: var(--t-muted); }
+
+/* Timeline stops (Rich.tsx): the icon in a small circle on the rail, Odie's tint in Glass, the well in Crisp. */
+.stop-mark { background: var(--t-brand-tint); color: var(--t-brand-text); }
+:root[data-style="crisp"] .stop-mark { background: var(--t-well); color: var(--t-ink-2); }
+:root[data-style="crisp"] [data-block="timeline"] [data-stop] .font-bold { font-weight: 500; }
+:root[data-style="crisp"] .crisp-field .pill { width: 36px; height: 36px; min-width: 36px; background: transparent; box-shadow: none; color: var(--t-muted); }
+
+/* ---------- Motion (every style) ----------
+   Motion only answers an event: something arrived, he tapped, a state changed. Nothing loops except "working" and
+   "waiting". It is short and ends sharp: --dur-fast for colour and a press, --dur for size, folding and layout,
+   --dur-enter for something arriving; --ease-out for movement and size, --ease-std for colour only. Only opacity,
+   transform and filter move (and max-height or grid rows where something folds). motion.ts holds the decisions. */
+:root { --dur-fast: 150ms; --dur: 300ms; --dur-enter: 450ms; }
+
+/* Arriving: a message (his bubble, Odie's) rises 8px into place; a drawn board or card also comes out of a 6px blur.
+   Only what arrives while the chat is open gets these classes (motion.ts risesIn); history is simply there. */
+/* The fill is backwards only: the start holds through a delay, and once it ends nothing is kept on the element. A kept
+   end state (fill both) leaves Safari holding a filter or transform layer on something that stays, which it may draw
+   soft; every arriving keyframe also ends on none, never on blur(0) or translateY(0). */
+.rise, .msg-rise { animation: rise var(--dur-enter) var(--ease-out) backwards; }
+.build { animation: build var(--dur-enter) var(--ease-out) backwards; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes build { from { opacity: 0; filter: blur(6px); transform: translateY(8px); } to { opacity: 1; filter: none; transform: none; } }
+/* A board's direct pieces follow 40ms apart, at most six steps, the rest together (motion.ts staggerDelay). */
+.build :is([data-block]:not([data-block="timeline"]), .stagger) > * { animation: rise var(--dur-enter) var(--ease-out) backwards; animation-delay: 240ms; }
+.build :is([data-block]:not([data-block="timeline"]), .stagger) > :nth-child(1) { animation-delay: 40ms; }
+.build :is([data-block]:not([data-block="timeline"]), .stagger) > :nth-child(2) { animation-delay: 80ms; }
+.build :is([data-block]:not([data-block="timeline"]), .stagger) > :nth-child(3) { animation-delay: 120ms; }
+.build :is([data-block]:not([data-block="timeline"]), .stagger) > :nth-child(4) { animation-delay: 160ms; }
+.build :is([data-block]:not([data-block="timeline"]), .stagger) > :nth-child(5) { animation-delay: 200ms; }
+
+/* Working and waiting: the steps chip's icon breathes; three dots lift in turn before the first word; a board still
+   streaming in is a skeleton card with a moving shimmer. */
+.breathe { animation: breathe 1.6s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: .3; } }
+.typing-dots { display: flex; gap: 4px; align-items: center; height: 21px; padding-left: 2px; }
+.typing-dots span { width: 5px; height: 5px; border-radius: 9px; background: var(--t-muted); opacity: .5; animation: type 1.2s infinite; }
+.typing-dots span:nth-child(2) { animation-delay: .15s; }
+.typing-dots span:nth-child(3) { animation-delay: .3s; }
+@keyframes type { 30% { opacity: 1; transform: translateY(-2px); } 60% { opacity: .5; transform: none; } }
+.skel { background: linear-gradient(90deg, var(--t-well) 25%, var(--t-surface-2) 50%, var(--t-well) 75%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+
+/* Folding: the steps list opens and closes over --dur; its chevron turns with it. */
+.steps-fold { transition: grid-template-rows var(--dur) var(--ease-out), opacity var(--dur) var(--ease-out); }
+.fold-chevron { transition: transform var(--dur) var(--ease-out); }
+.steps-list > span[aria-hidden="true"] { display: none; }
+:root[data-style="crisp"] .steps-list [data-arg] { background: var(--t-surface); font-family: var(--font-mono); letter-spacing: 0; }
+:root[data-style="crisp"] .steps-list [data-arg] span { font-family: var(--font-mono); }
+
+/* A decision on a card: the buttons collapse (width and opacity) and the done pill opens in their place, its tick
+   drawn in. A card decided before it was shown has the pill and no motion (no .swap class on it). */
+.swap { overflow: hidden; white-space: nowrap; padding: 3px; margin: -3px; transition: max-width var(--dur) var(--ease-out), opacity 200ms ease; }
+.swap.on { max-width: 320px; opacity: 1; }
+.swap.off { max-width: 0; opacity: 0; }
+.tick path { stroke-dasharray: 24; stroke-dashoffset: 0; }
+.swap .tick path { stroke-dashoffset: 24; transition: stroke-dashoffset 250ms ease 180ms; }
+.swap.on .tick path { stroke-dashoffset: 0; }
+
+/* Details (an ⓘ): an inline detail opens with height and opacity; a floating panel fades and scales from 0.98 at the
+   corner nearest its ⓘ (set --panel-origin). */
+.detail-open { animation: detail-open var(--dur) var(--ease-out) both; overflow: hidden; }
+@keyframes detail-open { from { opacity: 0; max-height: 0; } to { opacity: 1; max-height: 600px; } }
+.panel-in { transform-origin: var(--panel-origin, top right); animation: panel-in 200ms var(--ease-out) both; }
+@keyframes panel-in { from { opacity: 0; transform: scale(.98); } }
+
+/* Pressing: buttons scale to 0.97; colours change over --dur-fast on the colour curve. The send button turning solid
+   ink is this colour change, not a pop. */
+.pill, .crisp-send, .press, .pill-solid { transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-std), color var(--dur-fast) var(--ease-std), box-shadow var(--dur-fast) var(--ease-std); }
+.pill:active, .crisp-send:active, .press:active { transform: scale(.97); }
+/* Toggles: the thumb slides over 200ms. */
+.switch-thumb { transition: left 200ms var(--ease-out), background-color var(--dur-fast) var(--ease-std); }
+.switch-track { transition: background-color var(--dur-fast) var(--ease-std); }
+
+/* Moving between screens (App.tsx, motion.ts canSlideScreens): a 250ms cross-fade with a 12px slide in the direction
+   of travel, where the browser has view transitions. */
+::view-transition-old(root) { animation: 250ms var(--ease-out) both vt-out; }
+::view-transition-new(root) { animation: 250ms var(--ease-out) both vt-in; }
+:root[data-slide="back"]::view-transition-old(root) { animation-name: vt-out-back; }
+:root[data-slide="back"]::view-transition-new(root) { animation-name: vt-in-back; }
+@keyframes vt-out { to { opacity: 0; transform: translateX(-12px); } }
+@keyframes vt-in { from { opacity: 0; transform: translateX(12px); } }
+@keyframes vt-out-back { to { opacity: 0; transform: translateX(12px); } }
+@keyframes vt-in-back { from { opacity: 0; transform: translateX(-12px); } }
+
+/* Less motion: no slide, blur, scale, shimmer or breathing; what fades does so in 100ms at most; the tick is just there. */
+@media (prefers-reduced-motion: reduce) {
+  .rise, .msg-rise, .build, .build :is([data-block]:not([data-block="timeline"]), .stagger) > * { animation: fade-only 100ms linear both !important; animation-delay: 0ms !important; }
+  .breathe, .skel, .typing-dots span { animation: none; }
+  .steps-fold, .fold-chevron, .swap, .switch-thumb, .detail-open, .panel-in { transition-duration: 100ms; animation-duration: 100ms; }
+  .swap .tick path, .tick path { transition: none; stroke-dashoffset: 0; }
+  .pill:active, .crisp-send:active, .press:active { transform: none; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+}
+@keyframes fade-only { from { opacity: 0; } }
+:root[data-style="crisp"] [data-block="timeline"] [data-day] .bg-solid { background: var(--t-well); color: var(--t-ink); font-weight: 500; }
+:root[data-style="crisp"] .today-greeting { font-size: 30px; line-height: 34px; font-weight: 600; letter-spacing: -0.035em; }
+/* Section heads on Today (Needs you, Up next…): 13px, 600, muted, sentence case. "Why?" is Odie's violet. */
+:root[data-style="crisp"] .section-head { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--t-muted); letter-spacing: -0.005em; }
+:root[data-style="crisp"] .section-head * { font-size: inherit; }
+:root[data-style="crisp"] .why-link { color: var(--t-brand-text); }
+/* Wide screens: the chat reads in a 640px column, centred; the threads list sits on the secondary ground. */
+:root[data-style="crisp"] .threads-sidebar > aside { background: var(--t-side); }
+:root[data-style="crisp"] nav[aria-label="Tabs"] { background: var(--t-side); }
+@media (min-width: 1024px) {
+  :root[data-style="crisp"] .chat-col { padding-left: max(18px, calc((100% - 640px) / 2)); padding-right: max(18px, calc((100% - 640px) / 2)); }
+  :root[data-style="crisp"] .chat-col-edge { margin-left: max(18px, calc((100% - 640px) / 2)); margin-right: max(18px, calc((100% - 640px) / 2)); }
+  :root[data-style="crisp"] .chat-composer, :root[data-style="crisp"] .chat-aside { margin-left: max(12px, calc((100% - 652px) / 2)); margin-right: max(12px, calc((100% - 652px) / 2)); }
+}
+/* Tabs (for a tabs block): the underline slides to the chosen tab over --dur. */
+.tab-underline { transition: transform var(--dur) var(--ease-out), width var(--dur) var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .tab-underline { transition-duration: 100ms; } }
+
+/* ---------- Crisp: the blocks (blocks/*.tsx) ----------
+   Inside a board colour only says a status. Odie's tint becomes the well and its violet ink the second ink, so icon
+   tiles, a highlighted table row, a rank, a callout and a quote's rule are grey; links stay violet, and the green
+   "Best", the tick and the amber and red states keep their colours. Busy-day dots and progress fills are second ink. */
+:root[data-style="crisp"] .blocks { --color-ember-tint: var(--t-well); --t-brand-tint: var(--t-well); --color-brand: var(--t-ink-2); }
+:root[data-style="crisp"] .blocks .bg-ember-tint.text-ember-text, :root[data-style="crisp"] .blocks .bg-ember-tint > .text-ember-text { color: var(--t-ink-2); }
+:root[data-style="crisp"] .blocks .border-ember-text { border-color: var(--t-ink); }
+:root[data-style="crisp"] .blocks .bg-ember-tint.text-ember-text.border-ember-text { color: var(--t-ink); }
+/* A row's letter: a well-coloured rounded square with the letter in ink, not a coloured disc. */
+:root[data-style="crisp"] .row-initial { background: var(--t-well) !important; color: var(--t-ink); border-radius: 12px; font-weight: 600; }
+/* Words that only label (a streak's name, a saved event's time): second ink, not violet. */
+:root[data-style="crisp"] .blocks .uppercase.text-ember-text, :root[data-style="crisp"] [data-block="calendar_add"] .text-ember-text:not(a) { color: var(--t-ink-2); }
+
+/* Up next: each card takes its content's height, its lines 12px apart; the time still sits at the foot when a
+   neighbour is taller. */
+:root[data-style="crisp"] [data-block="upnext"] .kind-card { min-height: 0; gap: 12px; padding: 14px; }
+:root[data-style="crisp"] [data-block="upnext"] .kind-card > * { margin-top: 0; padding-top: 0; min-height: 0; }
+:root[data-style="crisp"] [data-block="upnext"] .kind-card > :last-child { margin-top: 0; }
+:root[data-style="crisp"] [data-block="upnext"] .stagger { align-items: flex-start; }
+:root[data-style="crisp"] [data-block="upnext"] .kind-card > :first-child > :last-child { width: 36px; height: 36px; border-radius: 12px; }
+
+/* Calendar: the weekday beside the next event is muted; "Ask about it" is a secondary pill on the well, on the
+   next event's line where the card has room and under it where it has not; the week's chosen day's dot is the
+   solid's own ink. */
+:root[data-style="crisp"] .cal-card .text-ember-text { color: var(--t-muted); font-weight: 500; }
+:root[data-style="crisp"] .cal-card .cal-title { flex-basis: 100%; }
+:root[data-style="crisp"] .cal-card .cal-ask { margin-left: 0; height: 32px; padding: 0 12px; font-size: 13px; background: var(--t-well); color: var(--t-ink); }
+@container (min-width: 28rem) { :root[data-style="crisp"] .cal-card .cal-ask { margin-left: auto; } }
+:root[data-style="crisp"] .cal-week .bg-solid i { background: var(--t-on-solid); }
+:root[data-style="crisp"] .cal-events > span { border-color: transparent; background: var(--t-well); }
+
+/* Suggestions: each change a card with the ring; Accept and Skip both secondary pills on the well. */
+:root[data-style="crisp"] [data-block="suggestions"] .rounded-control { border-color: transparent; background: var(--t-surface); box-shadow: var(--t-ring); border-radius: 14px; }
+:root[data-style="crisp"] [data-block="suggestions"] .pill-solid { background: var(--t-well); color: var(--t-ink); }
+
+/* A titled section: its first and last blocks sit on the card's own padding, not on a margin of their own too. */
+:root[data-style="crisp"] .section-card > .flex-col > :first-child { margin-top: 0; }
+:root[data-style="crisp"] .section-card > .flex-col > :last-child { margin-bottom: 0; }
+:root[data-style="crisp"] .section-card .list-block > :last-child [class*="py-3"] { padding-bottom: 4px; }
+:root[data-style="crisp"] .section-card .list-block > :first-child [class*="py-3"] { padding-top: 6px; }
+
+/* A quote: a fine grey rule, upright words. Person: a well disc with the letters in ink. */
+:root[data-style="crisp"] [data-block="quote"] { border-left-width: 2px; border-color: var(--t-line-2); }
+:root[data-style="crisp"] [data-block="quote"] blockquote { font-style: normal; }
+
+/* Details: the panel is a card with the ring (no blur, no soft drop), the inline peek is the well; both radius 14,
+   the notch in the same colour so it reads in both looks. The ⓘ while open is solid ink. */
+:root[data-style="crisp"] .det-panel { border: 0; border-radius: 14px; background: var(--t-surface); box-shadow: var(--t-ring), 0 12px 32px -16px rgba(0,0,0,.22);
+  -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-style="crisp"][data-tod="night"] .det-panel { box-shadow: var(--t-ring), 0 12px 32px -16px rgba(0,0,0,.6); }
+:root[data-style="crisp"] .det-panel-notch { background: var(--t-surface); border-color: transparent; border-radius: 2px;
+  box-shadow: -.5px .5px 0 rgba(0,0,0,.16); }
+:root[data-style="crisp"] .det-panel[data-side="left"] > .det-panel-notch { box-shadow: .5px -.5px 0 rgba(0,0,0,.16); }
+:root[data-style="crisp"] .det-panel[data-side="below"] > .det-panel-notch { box-shadow: -.5px -.5px 0 rgba(0,0,0,.16); }
+:root[data-style="crisp"] .det-panel[data-side="above"] > .det-panel-notch { box-shadow: .5px .5px 0 rgba(0,0,0,.16); }
+:root[data-style="crisp"][data-tod="night"] .det-panel-notch { box-shadow: -.5px .5px 0 rgba(255,255,255,.16); }
+:root[data-style="crisp"][data-tod="night"] .det-panel[data-side="left"] > .det-panel-notch { box-shadow: .5px -.5px 0 rgba(255,255,255,.16); }
+:root[data-style="crisp"][data-tod="night"] .det-panel[data-side="below"] > .det-panel-notch { box-shadow: -.5px -.5px 0 rgba(255,255,255,.16); }
+:root[data-style="crisp"][data-tod="night"] .det-panel[data-side="above"] > .det-panel-notch { box-shadow: .5px .5px 0 rgba(255,255,255,.16); }
+:root[data-style="crisp"] .det-peek { border: 0; border-radius: 14px; background: var(--t-well); }
+:root[data-style="crisp"] .det-peek-notch { background: var(--t-well); border: 0; border-radius: 2px; }
+:root[data-style="crisp"] .det-title { font-weight: 600; }
+:root[data-style="crisp"] .det-fact > dd { font-weight: 500; }
+:root[data-style="crisp"] .det-close:hover { background: var(--t-surface); }
+:root[data-style="crisp"] .det-peek .det-close:hover { background: var(--t-surface); }
+:root[data-style="crisp"] .det-peek .bg-well { background: var(--t-surface); }
+:root[data-style="crisp"] .det-peek .det-fact > dt, :root[data-style="crisp"] .det-peek .det-fact > dd { border-top-color: var(--t-line-2); }
+:root[data-style="crisp"] .collage { border-radius: 10px; }
+:root[data-style="crisp"] .collage-more { font-weight: 600; }
+:root[data-style="crisp"] .collage-fewer { border: 0; background: var(--t-surface); box-shadow: var(--t-ring); font-weight: 600; }
+:root[data-style="crisp"] .det-actions .pill { height: 32px; padding: 0 12px; font-size: 13px; }
+:root[data-style="crisp"] .det-panel .det-actions .pill:not(.pill-solid) { background: var(--t-well); box-shadow: none; }
+:root[data-style="crisp"] .det-peek .det-actions .pill:not(.pill-solid) { background: var(--t-surface); box-shadow: var(--t-ring); }
+
+
+/* ---------- Crisp: the composer's own pieces (components/CrispComposer.tsx) ----------
+   Think harder, when on, is a small well chip on its own row above the field: 26px, the brain at 14px, 13px 500, one
+   line. Its row folds open and shut with height and opacity over --dur. Talk is a round 44px disc beside Send. */
+.think-row { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows var(--dur) var(--ease-out), opacity var(--dur) var(--ease-out); }
+.think-row[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
+.think-row > div { min-height: 0; overflow: hidden; display: flow-root; }
+.think-chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; margin-left: 2px; padding: 0 10px; border-radius: 999px; background: var(--t-well); color: var(--t-ink);
+  font-size: 13px; line-height: 18px; font-weight: 500; white-space: nowrap; margin-bottom: 6px; }
+.think-chip svg { width: 14px; height: 14px; }
+.crisp-talk { width: 44px; height: 44px; flex: none; border-radius: 999px; display: grid; place-items: center; background: var(--t-well); color: var(--t-ink); }
+@media (prefers-reduced-motion: reduce) { .think-row { transition-duration: 1ms; } }
+
+/* The chat header's face holds still at rest in Crisp (motion answers events; nothing loops but working and waiting).
+   An endless scale animation makes Safari draw the face, and what shares its layer, from a cached picture that can
+   look soft beside the sharp buttons. It still moves while Odie listens, thinks, speaks or waits. */
+:root[data-style="crisp"] .chat-head .orb.breathe, :root[data-style="crisp"] .chat-head .av.breathe { animation: none; }
+/* A tab's panel comes in 14px from the side its tab lies on (blocks/Containers.tsx Tabs). */
+.tab-from-right { animation: from-right 350ms var(--ease-out) backwards; }
+.tab-from-left { animation: from-left 350ms var(--ease-out) backwards; }
+@keyframes from-right { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+@keyframes from-left { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tab-from-right, .tab-from-left { animation: fade-only 100ms linear backwards; } }
+/* A photo opened large fades in, the photo scaling up from 0.96 (blocks/PhotoLarge.tsx). */
+.photo-large { animation: fade-only 200ms var(--ease-std) backwards; }
+.photo-large > img { animation: photo-in var(--dur) var(--ease-out) backwards; }
+@keyframes photo-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .photo-large > img { animation: fade-only 100ms linear backwards; } }
+
+/* The chat's header in Crisp: round discs at the sides, the face, name and chevron centred between them, the status
+   line under the name in 12px muted. Both sides take equal room so the middle sits in the true centre. */
+:root[data-style="crisp"] .chat-head { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+:root[data-style="crisp"] .chat-head > :first-child { justify-self: start; }
+:root[data-style="crisp"] .chat-head > :last-child { justify-self: end; }
+:root[data-style="crisp"] .chat-head-status { font-size: 12px; line-height: 16px; }
+/* The placeholder stays on one line in a narrow field (320px), cut with an ellipsis, so the empty field never grows. */
+.crisp-field textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root[data-style="crisp"] [data-block="quote"] blockquote { border: 0; padding: 0; margin: 0; color: var(--t-ink); }
+:root[data-style="crisp"] [data-block="result"] ul { margin-bottom: 0; }
+:root[data-style="crisp"] [data-block="result"] > :last-child { margin-bottom: 0; }
+/* Scrolling: the chat's header and composer gain a hairline (the line token) only once content is under them, fading
+   in over --dur-fast (Chat.tsx data-edge, motion.ts edgeLines). */
+.chat-head, .chat-composer { transition: box-shadow var(--dur-fast) var(--ease-std); }
+:root[data-style="crisp"] .chat-head[data-edge="true"] { box-shadow: 0 1px 0 var(--t-line); }
+:root[data-style="crisp"] .chat-composer { position: relative; }
+:root[data-style="crisp"] .chat-composer::before { content: ""; position: absolute; left: -12px; right: -12px; top: 0; height: 1px; background: var(--t-line);
+  opacity: 0; transition: opacity var(--dur-fast) var(--ease-std); pointer-events: none; }
+:root[data-style="crisp"] .chat-composer[data-edge="true"]::before { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .chat-head, .chat-composer, .chat-composer::before { transition: none; } }
+/* A busy button keeps its label's width (held by an invisible copy) and shows a 14px ring in its place
+   (components/BusyLabel.tsx); the swap fades over --dur-fast. */
+.busy-swap { display: inline-grid; place-items: center; }
+.busy-swap::before { content: attr(data-label); grid-area: 1 / 1; visibility: hidden; white-space: nowrap; }
+.busy-ring { grid-area: 1 / 1; width: 14px; height: 14px; border-radius: 999px; border: 1.5px solid currentColor; border-right-color: transparent;
+  animation: busy-spin .7s linear infinite, fade-only var(--dur-fast) var(--ease-std) backwards; }
+@keyframes busy-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .busy-ring { animation: busy-spin 1.4s linear infinite; } }
+/* Skeleton rows (components/Skeleton.tsx): hidden for the first 150ms so a quick load never flashes them, then a
+   slow breathe; the real content fades in over --dur (.skel-done). */
+.skel-rows { animation: fade-only var(--dur) var(--ease-std) 150ms backwards; }
+:where(.skel-block) { border-radius: 6px; }
+.skel-block { display: block; background: var(--t-well); animation: skel-breathe 1.6s ease-in-out infinite; }
+@keyframes skel-breathe { 50% { opacity: .55; } }
+.skel-done { animation: fade-only var(--dur) var(--ease-std) backwards; }
+@media (prefers-reduced-motion: reduce) { .skel-rows, .skel-done { animation: none; } .skel-block { animation: none; } }
+/* Crisp: the chat list's "Today's chat" tile is the well with second ink, like the blocks' tiles (colour = status). */
+:root[data-style="crisp"] .today-tile { background: var(--t-well); color: var(--t-ink-2); }
+/* While a reply streams, a new block that isn't prose (a table, a code fence, a rule) fades in over 120ms. React keeps
+   the earlier ones mounted, so only the newest animates, once. Prose fades word by word instead (below). */
+.md.is-streaming > :not(p, ul, ol, h1, h2, h3, h4, blockquote) { animation: fade-only 120ms var(--ease-std) backwards; }
+/* Words: the newest words of the prose fade in (freshWords.ts wraps only the last 120ms of text, each piece's span
+   carrying its age as a negative delay, so a reused span carries on its fade). */
+.md .fresh { animation: fade-only 120ms linear backwards; }
+@media (prefers-reduced-motion: reduce) { .md.is-streaming > *, .md .fresh { animation: none; } }
+/* M4: a swipeable Pulse card (components/SwipeCard.tsx). Vertical panning stays the page's; the card follows a
+   sideways finger with no transition, springs back over --dur with --ease-out, and slides out in 180ms. Under it a
+   flat well-coloured strip says the move on the side being revealed. */
+.swipe-wrap { position: relative; border-radius: inherit; }
+.swipe-card { position: relative; touch-action: pan-y; }
+.swipe-wrap[data-moving="back"] .swipe-card { transition: transform var(--dur) var(--ease-out); }
+.swipe-wrap[data-moving="out"] .swipe-card { transition: transform 180ms var(--ease-std); }
+.swipe-strip { position: absolute; inset: 0; border-radius: inherit; background: var(--t-well); color: var(--t-ink-2); display: flex; align-items: center;
+  gap: 8px; padding: 0 22px; font-size: 14px; font-weight: 600; }
+.swipe-strip[data-side="right"] { justify-content: flex-end; }
+@media (prefers-reduced-motion: reduce) { .swipe-wrap[data-moving] .swipe-card { transition: none; } }
+
+/* ---------- Crisp's one sidebar on a wide screen (components/CrispSidebar.tsx, crispSidebar.ts) ----------
+   300px on the side ground with a hairline on its right, full height. Collapsed, it folds to no width over --dur and
+   the screen beside it grows into the room (its list keeps 300px, so nothing in it reflows while it moves). Rows: a
+   40px tile, the title at 14px 500, the last line at 12.5px muted, the time at 12px; the open row is a card with the
+   ring, radius 14; hover is a slightly darker side ground. */
+.crisp-sidebar { --side-hover: color-mix(in srgb, var(--t-side) 94%, var(--t-ink)); width: 300px; overflow: hidden;
+  background: var(--t-side); box-shadow: inset -1px 0 0 var(--t-line); transition: width var(--dur) var(--ease-out); }
+.crisp-sidebar[data-open="false"] { width: 0; }
+@media (prefers-reduced-motion: reduce) { .crisp-sidebar { transition: none; } }
+.crisp-sidebar .side-name { font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -0.01em; }
+.crisp-sidebar .side-hoverable:hover, .crisp-sidebar .side-round:hover, .crisp-sidebar .side-foot:hover { background: var(--side-hover); }
+.crisp-sidebar .side-round { background: var(--t-surface); color: var(--t-ink-2); box-shadow: 0 0 0 0.5px var(--t-line); }
+.crisp-sidebar .crisp-search { background: var(--t-surface); box-shadow: 0 0 0 0.5px var(--t-line); }
+.crisp-sidebar .side-search-input { font-size: 14px; }
+.crisp-sidebar .side-group { font-size: 12.5px; line-height: 20px; font-weight: 600; color: var(--t-muted); }
+.crisp-sidebar .side-row { border-radius: 14px; color: var(--t-ink); }
+.crisp-sidebar .side-row:hover { background: var(--side-hover); }
+.crisp-sidebar .side-row.is-open { background: var(--t-raised); box-shadow: var(--t-ring); }
+.crisp-sidebar .side-tile { border-radius: 12px; background: var(--t-surface); color: var(--t-ink-2); box-shadow: 0 0 0 0.5px var(--t-line); }
+.crisp-sidebar .side-row.is-open .side-tile { background: var(--t-well); box-shadow: none; }
+.crisp-sidebar .side-title { font-size: 14px; line-height: 20px; font-weight: 500; }
+.crisp-sidebar .side-time { font-size: 12px; line-height: 16px; color: var(--t-muted); }
+.crisp-sidebar .side-line { font-size: 12.5px; line-height: 18px; color: var(--t-muted); }
+.crisp-sidebar .side-foot { color: var(--t-ink-2); }
+.crisp-sidebar .side-foot.is-on { background: var(--t-surface); color: var(--t-ink); box-shadow: 0 0 0 0.5px var(--t-line); }
+/* Collapsed: one round button at the main area's top left brings it back. */
+.sidebar-show { position: fixed; top: 14px; left: 14px; z-index: 30; width: 36px; height: 36px; border-radius: 999px; display: grid; place-items: center;
+  background: var(--t-surface); color: var(--t-ink-2); box-shadow: 0 0 0 0.5px var(--t-line); }
+/* Crisp's slim chat header on a wide screen (Chat.tsx, crispWide): the chat's icon and title at the left (15px 600),
+   the round actions at the right; it makes room for the Show sidebar button while the sidebar is collapsed, and
+   gains its hairline once the conversation scrolls under it. */
+.chat-head-wide { background: var(--t-ground); transition: padding-left var(--dur) var(--ease-out), box-shadow var(--dur-fast) var(--ease-std); }
+.chat-head-wide[data-shifted="true"] { padding-left: 62px; }
+.chat-head-wide[data-edge="true"] { box-shadow: 0 1px 0 var(--t-line); }
+.chat-head-wide .chat-head-title { font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -0.01em; }
+.chat-head-wide .pill { width: 36px; min-width: 36px; height: 36px; padding: 0; background: var(--t-raised); box-shadow: var(--t-ring); }
+@media (prefers-reduced-motion: reduce) { .chat-head-wide { transition: none; } }
+.crisp-sidebar .side-search-input::-webkit-search-cancel-button { -webkit-appearance: none; }

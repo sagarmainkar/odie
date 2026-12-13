@@ -184,3 +184,12 @@ create table if not exists job_actions (
   error text
 );
 create index if not exists job_actions_job on job_actions(job_id, id);
+-- Boards the model drew with show_blocks (odie.blocks.boards): its reply keeps a short tag, the server puts the board
+-- back in its place as an ```odie-blocks fence wherever the reply is read. Kept with the chat they were drawn in.
+create table if not exists boards (
+  id text primary key,
+  session_id text not null,
+  blocks_json text not null,
+  created_at text not null
+);
+create index if not exists boards_session on boards(session_id);

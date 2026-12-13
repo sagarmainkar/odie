@@ -101,7 +101,9 @@ function Mini({ it }: { it: UpItem }) {
   );
 }
 
-/** Today: what's coming up in the next two weeks, from the calendar, SMS, mail and tasks. */
+/** Today: what's coming up in the next two weeks, from the calendar, SMS, mail and tasks: the next one large, the
+ *  rest as small cards to swipe through, in every style. (Crisp listed them as plain rows for a day; the owner missed
+ *  the cards, 13 Dec 2026.) */
 export function UpNext({ items, loading }: { items: UpItem[] | null; loading: boolean }) {
   if (loading && !items) return <div className="h-[300px] rounded-card surface animate-pulse" aria-label="Loading" />;
   if (!items) return null;

@@ -17,3 +17,16 @@ describe("Odie's face", () => {
     expect(renderToStaticMarkup(<Orb state="speaking" halo />)).toContain("orb is-speaking orb-halo");
   });
 });
+
+describe("several faces on one page", () => {
+  it("each draw with their own gradients, so a hidden one never blanks the others", () => {
+    const html = renderToStaticMarkup(<><Orb state="thinking" /><Orb state="thinking" /></>);
+    const ids = [...html.matchAll(/id="(odie-iris-[^"]+)"/g)].map((m) => m[1]);
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids).size).toBe(2);
+    for (const id of ids) expect(html).toContain(`--iris:url(#${id})`);
+    const shines = [...html.matchAll(/id="(odie-shine-[^"]+)"/g)].map((m) => m[1]);
+    expect(new Set(shines).size).toBe(2);
+    for (const id of shines) expect(html).toContain(`fill="url(#${id})"`);
+  });
+});

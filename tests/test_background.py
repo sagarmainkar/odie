@@ -122,8 +122,12 @@ async def test_trackers_run_as_a_part(isolated_settings, tmp_path):
     morning = []
     if learning.owners_due(s, now):
         morning = ["learning"]  # from 08:30 the morning learning check's part is due too (phase 6)
+    from odie.app import main
+    weekly = []
+    if main.now_proposals_due(s, now):
+        weekly = ["now"]  # on a Sunday from 09:00 the week's Now proposals are due too
     ran = await bg.tick()  # the watch is due at once (never checked); the follow-up ladder runs every wake-up
-    assert ran == ["watch", "trackers", *evening, *morning, "ladder"] and calls == ["trackers"]
+    assert ran == ["watch", "trackers", *weekly, *evening, *morning, "ladder"] and calls == ["trackers"]
 
 
 async def test_the_background_route(isolated_settings, tmp_path):

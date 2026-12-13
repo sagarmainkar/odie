@@ -36,6 +36,24 @@ describe("block catalogue", () => {
     }
     expect(kinds.sort()).toEqual(["area", "combo", "donut", "hbar", "pie", "stacked"]);
   });
+  it("draws each chart kind's own example as that kind, with nothing dropped", () => {
+    const kinds = [];
+    for (const entry of (catalog as any).chart_kinds) {
+      const out = readBlocks(JSON.stringify([entry.example]))!;
+      expect(out.dropped, entry.kind).toEqual([]);
+      const block = out.blocks[0];
+      expect(block.type === "chart" && block.spec.type, entry.kind).toBe(entry.kind);
+      kinds.push(entry.kind);
+    }
+    expect(kinds.length).toBe(13);
+  });
+  it("draws the details example with its stop's details, nothing dropped", () => {
+    const out = readBlocks(JSON.stringify([(catalog as any).info.example]))!;
+    expect(out.dropped).toEqual([]);
+    const timeline = out.blocks[0];
+    if (timeline.type !== "timeline") throw new Error("not a timeline");
+    expect(timeline.groups[0].items[0].info?.map((b) => b.type)).toEqual(["images", "table", "link"]);
+  });
   it("draws the shared-values example whole, its text using the calculator's inputs", () => {
     const out = readBlocks(JSON.stringify(catalog.shared_example))!;
     expect(out.blocks.map((b) => b.type)).toEqual(["calculator", "callout"]);

@@ -1,5 +1,6 @@
 """Loops on Pulse (proactive design §8): cards are a view of the ledger. A ready loop is one card, never two, with the
-same three buttons as every card (odie.watch.needs): its one move, Done and Later; with "Why?" (its evidence, each
+same three buttons as every card (odie.watch.needs): its one move, "it's handled" and "not now", the last two in the
+card's own words (odie.watch.options: a bill's are "Paid" and "Thursday"); with "Why?" (its evidence, each
 line with its time) and a small menu (Split, when a merge was wrong). The move is written by code: for a pull request
 or an issue, its page from the loop's checked ref; for a pull request Odie tested (odie.loops.pr_test), [Merge] when
 the tests passed and CI isn't failing, [Show failures] when they failed; for anything else, the draft Odie wrote
@@ -12,6 +13,7 @@ from datetime import datetime, time, timedelta
 
 from odie.loops import github, ledger, pr_test
 from odie.watch import cards as card_text
+from odie.watch import options
 
 ON_IT_STATES = ("new", "working", "waiting")
 BATCH = "batch:sunday"
@@ -156,9 +158,10 @@ def menu_of(loop: dict) -> list[dict]:
 
 
 def card(loop: dict, tested: dict | None = None, evidence: list[dict] | None = None,
-         now: datetime | None = None) -> dict:
+         now: datetime | None = None, put_off_before: int = 0) -> dict:
     """A ready loop as a Pulse card, in the shape odie.watch.needs gives every card (the Mac app reads the same
-    fields); with its test (when Odie tested it), its evidence (Why?) and its menu (Split)."""
+    fields); with its test (when Odie tested it), its evidence (Why?) and its menu (Split). put_off_before: how many
+    times he already put it off, so the third button can say "Sunday" when that is where it will go."""
     ref = f"loop:{loop['id']}"
     main = move_of(loop)
     if not loop["playbook"]:
@@ -172,13 +175,37 @@ def card(loop: dict, tested: dict | None = None, evidence: list[dict] | None = N
     decide = main["label"] == "Tell me more"  # no move of Odie's: the choice is his
     out = {"ref": ref, "title": title, "why": loop["result"], "brief": loop["brief"], "icon": icon_of(loop),
            "badge": badge_of(loop, when), "ask": ask_of(loop), "main": main,
-           "other": {"label": "Done", "action": "loop_done", "value": loop["id"]},
-           "later": {"label": "Later", "action": "later", "value": ref}, "pile": pile_of(loop),
+           "other": {"label": handled_word(loop), "action": "loop_done", "value": loop["id"]},
+           "later": {"label": put_off_word(loop, when, put_off_before), "action": "later", "value": ref},
+           "pile": pile_of(loop),
            "since": loop.get("shown_at") or loop["updated_at"], "decide": decide,
            "evidence": why_lines(evidence or []), "more": menu_of(loop)}
     if output:
         out["output"] = output
     return out
+
+
+def handled_word(loop: dict) -> str:
+    """The second button's word: the card's own way of saying it is handled (odie.watch.options); a pull request or an
+    issue keeps the plain "Done". A bill -> "Paid"; a reply owed, or any card Odie drafted a reply for ->
+    "No reply"; a pull request -> "Done"."""
+    if loop["playbook"]:
+        return options.DONE
+    if loop["card"].get("draft"):
+        return options.NO_REPLY
+    return options.handled_label(loop["kind"], pile_of(loop))
+
+
+def put_off_word(loop: dict, now: datetime, put_off_before: int) -> str:
+    """The third button's word: when the card would come back if he put it off now. The third time it goes to
+    Sunday's batch (later(), below), so the button says so.
+      a bill due Friday, asked on Monday, never put off -> "Thursday"
+      the same bill, already put off twice              -> "Sunday"
+      a card with no date                               -> "Tomorrow" """
+    if put_off_before + 1 >= LATERS_TO_SUNDAY:
+        return "Sunday"
+    word, _until = options.put_off(loop.get("due_at"), now)
+    return word
 
 
 def waits_for_sunday(loop: dict, now: datetime) -> bool:
@@ -225,7 +252,8 @@ def cards(store, pid: str, now: datetime) -> list[dict]:
     from odie.loops import recipes
     ready = ready_loops(store, pid, now)
     batch = [lp for lp in ready if waits_for_sunday(lp, now)]
-    out = [card(lp, pr_test.result_for(store, lp["id"]), ledger.events(store, lp["id"]), now)
+    out = [card(lp, pr_test.result_for(store, lp["id"]), ledger.events(store, lp["id"]), now,
+                put_off_before=ledger.laters(store, lp["id"]))
            for lp in ready if lp not in batch]
     if batch:
         out.append(batch_card(batch))

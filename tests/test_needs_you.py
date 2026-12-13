@@ -51,8 +51,9 @@ def test_a_loop_becomes_a_card_with_its_three_buttons(store):
     [c] = needs.cards(store, NOW)
     assert c["title"] == "Reply to Asha" and c["why"] == "Asks if Saturday 4pm works" and c["icon"] == "heart"
     assert c["main"] == {"label": "Show the draft", "action": "chat", "value": f"Show the draft for loop #{lid}"}
-    assert c["other"] == {"label": "Done", "action": "loop_done", "value": lid}  # the model's way out is no button
-    assert c["later"] == {"label": "Later", "action": "later", "value": f"loop:{lid}"}
+    # The second and third buttons in the card's own words (13 Dec 2026): a drafted reply, no date.
+    assert c["other"] == {"label": "No reply", "action": "loop_done", "value": lid}  # the model's way out is no button
+    assert c["later"] == {"label": "Tomorrow", "action": "later", "value": f"loop:{lid}"}
     assert "SECRET-DRAFT-BODY" not in str(c)  # a drafted reply never goes on a card: chat shows it when asked
     assert c["evidence"] and c["evidence"][0]["fact"] == "Reply to Asha"  # Why?, on every card
 
@@ -111,8 +112,10 @@ def test_the_users_reminders_follow_with_tell_me_more_done_and_later(store):
     bill = got[1]
     assert bill["icon"] == "rupee" and bill["badge"] == "Overdue"
     assert bill["main"] == {"label": "Tell me more", "action": "chat", "value": f"Tell me about task #{overdue}: Pay electricity bill ₹2,480"}
-    assert bill["other"] == {"label": "Done", "action": "done_task", "value": overdue}
-    assert bill["later"] == {"label": "Later", "action": "later", "value": f"task:{overdue}"}
+    assert bill["other"] == {"label": "Paid", "action": "done_task", "value": overdue}
+    assert bill["later"] == {"label": "Tonight", "action": "later", "value": f"task:{overdue}"}  # overdue, at noon
+    assert [got[2]["other"]["label"], got[2]["later"]["label"]] == ["Done", "Thursday"]  # due Friday 30 Oct: the morning before
+    assert [got[3]["other"]["label"], got[3]["later"]["label"]] == ["Done", "Tomorrow"]  # no date
     assert got[2]["badge"] == "30 Oct, 09:00" and got[3]["badge"] == ""
 
 
@@ -138,8 +141,8 @@ def test_a_reply_task_from_mail_opens_the_email(store):
     assert c["icon"] == "mail"
     assert c["main"] == {"label": "Open it", "action": "chat",
                          "value": "Open the email from Priya Nair about Can we move our 1:1?"}
-    assert c["other"] == {"label": "Done", "action": "done_task", "value": tid}
-    assert c["later"] == {"label": "Later", "action": "later", "value": f"task:{tid}"}
+    assert c["other"] == {"label": "No reply", "action": "done_task", "value": tid}
+    assert c["later"] == {"label": "Tomorrow", "action": "later", "value": f"task:{tid}"}
     assert c["decide"] is False  # Odie has a move: opening the mail
 
 
@@ -196,7 +199,7 @@ def test_the_fields_the_mac_app_reads_are_all_there(store):
         "ref": f"loop:{lid}", "title": "Reply to Asha", "why": "Asks if Saturday 4pm works", "icon": "heart", "badge": "",
         "ask": f"Tell me about loop #{lid}: Reply to Asha",
         "main": {"label": "Show the draft", "action": "chat", "value": f"Show the draft for loop #{lid}"},
-        "other": {"label": "Done", "action": "loop_done", "value": lid}}
+        "other": {"label": "No reply", "action": "loop_done", "value": lid}}
 
 
 def test_a_task_with_an_unreadable_created_at_has_no_since(store):

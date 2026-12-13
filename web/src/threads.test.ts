@@ -11,6 +11,10 @@ describe("threads", () => {
       ["Pinned", ["a"]], ["Today", ["b"]], ["Yesterday", ["c"]], ["This week", ["d"]], [g[4].label, ["e"]]]);
     expect(g[4].label).toMatch(/August 2026/);
   });
+  it("puts Pinned first even when the list gives a newer chat before the pinned one", () => {
+    const g = groupThreads([t({ id: "b" }), t({ id: "a", pinned: true, date: "2026-09-01" }), t({ id: "c", date: "2026-10-04" })], "2026-10-05");
+    expect(g.map((x) => x.label)).toEqual(["Pinned", "Today", "Yesterday"]);
+  });
   it("keeps live messages in their own chat", () => {
     expect(belongsHere("chat-2026-10-05-2", null, "2026-10-05")).toBe(true);
     expect(belongsHere("chat-2026-10-02", null, "2026-10-05")).toBe(false);

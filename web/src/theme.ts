@@ -8,15 +8,20 @@ const KEY = "odie.theme";
 // The browser bar matches each wash's base colour.
 const BASE: Record<Tod, string> = { dawn: "#F7F3EE", noon: "#F3F5F9", evening: "#F6F1F0", night: "#110F18" };
 
-// The style, under the look: Glass (the washes and frosted cards, the default) or Newspaper (ink on paper, set in
-// serifs). Auto, Light and Dark still choose day or night in either; Newspaper's night is its dark edition. The choice
-// is kept in this browser like the look, and shows as data-style="paper" on <html> (no attribute for Glass).
-export type Style = "glass" | "paper";
+// The style, under the look: Crisp (near-white, one sans, fine hairlines, the default), Glass (the washes and frosted
+// cards) or Newspaper (ink on paper, set in serifs). Auto, Light and Dark still choose day or night in each;
+// Newspaper's night is its dark edition. The choice is kept in this browser like the look: nothing is stored for Crisp,
+// "glass" or "paper" for the others. On <html> it shows as data-style="crisp" or data-style="paper"; Glass has no
+// attribute, so its rules (the unprefixed ones in styles.css) stay exactly as they were.
+export type Style = "crisp" | "glass" | "paper";
 const STYLE_KEY = "odie.style";
 const STYLE_CHANGED = "odie:style";
 // The browser bar in Newspaper: the paper's own colour by day, the dark edition's charcoal at night.
 const PAPER_DAY = "#F3F2EE";
 const PAPER_NIGHT = "#1E1D1B";
+// The browser bar in Crisp: its page colour, by day and at night.
+const CRISP_DAY = "#FBFBFB";
+const CRISP_NIGHT = "#08090B";
 
 export function timeOfDay(hour: number): Tod {
   return hour >= 5 && hour < 11 ? "dawn" : hour >= 11 && hour < 16 ? "noon" : hour >= 16 && hour < 19 ? "evening" : "night";
@@ -51,13 +56,17 @@ export function getLook(): Look {
   return "auto";  // also covers the old "system" value
 }
 
-/** The browser bar's colour: the wash's base in Glass; the paper, or the dark edition's charcoal, in Newspaper.
+/** The browser bar's colour: the wash's base in Glass; the paper, or the dark edition's charcoal, in Newspaper; the
+ *  page's near-white or near-black in Crisp.
  *    ("dawn", "glass")  -> "#F7F3EE" (the morning wash)
  *    ("noon", "paper")  -> "#F3F2EE" (paper, whatever the hour)
- *    ("night", "paper") -> "#1E1D1B" (the dark edition) */
+ *    ("night", "paper") -> "#1E1D1B" (the dark edition)
+ *    ("evening", "crisp") -> "#FBFBFB"; ("night", "crisp") -> "#08090B" */
 export function barColour(tod: Tod, style: Style): string {
   if (style === "glass") return BASE[tod];
-  if (tod === "night") return PAPER_NIGHT;
+  const night = tod === "night";
+  if (style === "crisp") return night ? CRISP_NIGHT : CRISP_DAY;
+  if (night) return PAPER_NIGHT;
   return PAPER_DAY;
 }
 
@@ -69,33 +78,40 @@ export function applyLook(pref: Look, hour = new Date().getHours(), dark = syste
   return tod;
 }
 
-/** The style kept in this browser; Glass when none was chosen or storage can't be read. */
+/** The style kept in this browser: Glass or Newspaper when one was chosen, else Crisp (also when storage can't be
+ *  read, or holds something else).
+ *    nothing stored -> "crisp";  "glass" -> "glass";  "paper" -> "paper";  "sepia" -> "crisp" */
 export function getStyle(): Style {
   try {
-    if (localStorage.getItem(STYLE_KEY) === "paper") return "paper";
+    const kept = localStorage.getItem(STYLE_KEY);
+    if (kept === "glass" || kept === "paper") return kept;
   } catch { /* private mode */ }
-  return "glass";
+  return "crisp";
 }
 
-/** The style on screen now, read from <html>; Glass where there is no page (tests, the server render). */
+/** The style on screen now, read from <html>. No attribute is Glass (a page the app never styled, as in a component
+ *  test, draws as Glass did); with no page at all (the server render) it is the default, Crisp.
+ *    data-style="crisp" -> "crisp";  data-style="paper" -> "paper";  no attribute -> "glass" */
 export function shownStyle(): Style {
-  if (typeof document === "undefined") return "glass";
-  if (document.documentElement?.dataset?.style === "paper") return "paper";
+  if (typeof document === "undefined") return "crisp";
+  const shown = document.documentElement?.dataset?.style;
+  if (shown === "crisp" || shown === "paper") return shown;
   return "glass";
 }
 
-// Puts the style on <html>: data-style="paper" for Newspaper, no attribute at all for Glass.
+// Puts the style on <html>: data-style="crisp" or "paper", no attribute at all for Glass.
 function showStyle(style: Style) {
   const root = document.documentElement;
-  if (style === "paper") root.dataset.style = "paper";
-  else delete root.dataset.style;
+  if (style === "glass") delete root.dataset.style;
+  else root.dataset.style = style;
 }
 
 /** Switches the style (Settings → Look), keeps it, recolours the browser bar, and tells the screens that draw
- *  something of their own for it (Pulse's masthead). Glass removes the key, as Auto does for the look. */
+ *  something of their own for it (Pulse's masthead, the chat's reply bubbles). Crisp, the default, removes the key, as
+ *  Auto does for the look; Glass and Newspaper are stored. */
 export function applyStyle(style: Style) {
   showStyle(style);
-  try { if (style === "paper") localStorage.setItem(STYLE_KEY, style); else localStorage.removeItem(STYLE_KEY); } catch { /* ignore */ }
+  try { if (style === "crisp") localStorage.removeItem(STYLE_KEY); else localStorage.setItem(STYLE_KEY, style); } catch { /* ignore */ }
   applyLook(getLook());
   window.dispatchEvent(new Event(STYLE_CHANGED));
 }
@@ -110,9 +126,12 @@ export function useStyle(): Style {
   return useSyncExternalStore(onStyleChange, shownStyle, shownStyle);
 }
 
-/** The line under Settings → Look (Settings.tsx), for the style picked: Glass explains its washes; Newspaper its two editions.
- *  "glass" -> "Auto follows your phone: … rose in the evening."; "paper" -> "Ink on paper, set in serifs. Auto …" */
+/** The line under Settings → Look (Settings.tsx), for the style picked: Crisp says what it is; Glass explains its
+ *  washes; Newspaper its two editions.
+ *  "crisp" -> "Clean and neutral, … light otherwise."; "glass" -> "Auto follows your phone: … rose in the evening.";
+ *  "paper" -> "Ink on paper, set in serifs. Auto …" */
 export function lookNote(style: Style): string {
+  if (style === "crisp") return "Clean and neutral, set in one typeface. Auto follows your phone: dark in dark mode, light otherwise.";
   if (style === "paper") return "Ink on paper, set in serifs. Auto follows your phone: the dark edition in dark mode, paper in light mode.";
   return "Auto follows your phone: dark in dark mode; in light mode the colour follows the time of day, warm in the morning, sky at noon, rose in the evening.";
 }

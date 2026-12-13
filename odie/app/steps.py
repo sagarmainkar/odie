@@ -203,13 +203,18 @@ def answer_of(tool: str, call_id: str, invocation_id: str, response: object, ask
       run_shell {"result": "a.txt"}                        -> ("done", "a.txt", {"by": "pass"})
       run_shell {"result": "a.txt"}, asked                 -> ("done", "a.txt", None)
       web_search {"result": "3 hits"}                      -> ("done", "3 hits", None)
+      show_blocks {"result": 'Drawn. …\n::blocks{id="3f9a"}'} -> ("done", "Drawn. …\n", None) (the board is in the reply)
     """
     state = response_kind(response)
     if state == "wait":
         return state, "", None
     if state == "no":
         return state, "", {"by": "no"}
+    result = result_text(response)
+    if tool == "show_blocks":
+        from odie.blocks import boards
+        result = boards.without_tags(result)  # a step's output never shows a raw tag
     if asked:
-        return state, result_text(response), None
+        return state, result, None
     allowed = allowed_of(tool, call_id, invocation_id, {}, response, [])  # no rows: only the pass rule
-    return state, result_text(response), allowed
+    return state, result, allowed

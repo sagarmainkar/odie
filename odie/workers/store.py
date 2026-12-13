@@ -44,6 +44,16 @@ class Job:
         return self.started_by == "odie"
 
 
+def _tell_faces(store: Store, job_id: str) -> None:
+    """A job was queued, started, took a step or ended: the app's faces read their list again (odie.running), for the
+    job's owner only."""
+    from odie import running
+    row = store.one("select personality from jobs where id=?", (job_id,))
+    if row is None:
+        return
+    running.changed(row["personality"] or "")
+
+
 def new_id() -> str:
     """A short id nobody will mistake for a word: "job-3f9a2c"."""
     return "job-" + secrets.token_hex(3)
@@ -63,6 +73,7 @@ def create(store: Store, kind: str, title: str, brief: str, session_id: str | No
                   "values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                   (job.id, kind, title, brief, personality or None, started_by, loop_id, "queued", session_id,
                    str(folder), budget_seconds, taint, json.dumps(job.read_dirs), uses, keep_to, CURRENT, now_iso()))
+    _tell_faces(store, job.id)
     return job
 
 
@@ -89,6 +100,7 @@ def started(store: Store, job: Job) -> int:
     """The run is starting: one more run, and the start time. Returns the run number (1 for the first)."""
     store.execute("update jobs set status='running', runs=runs+1, started_at=? where id=?", (now_iso(), job.id))
     job.runs = store.one("select runs from jobs where id=?", (job.id,))["runs"]
+    _tell_faces(store, job.id)
     return job.runs
 
 
@@ -99,6 +111,7 @@ def ended(store: Store, job_id: str, status: str, outcome: str | None = None, re
         raise ValueError(f"not an end: {status}")
     store.execute("update jobs set status=?, outcome=?, report=?, error=?, ended_at=? where id=?",
                   (status, outcome, report, error, now_iso(), job_id))
+    _tell_faces(store, job_id)
 
 
 def queued_again(store: Store, job_id: str, allowed: list) -> None:
@@ -106,6 +119,7 @@ def queued_again(store: Store, job_id: str, allowed: list) -> None:
     to keep until the new run says so."""
     store.execute("update jobs set status='queued', outcome=null, error=null, ended_at=null, cleared=0, "
                   "needed_json='[]', keep='', kept_json='{}', allowed_json=? where id=?", (json.dumps(allowed), job_id))
+    _tell_faces(store, job_id)
 
 
 def record_action(store: Store, job_id: str, tool: str, args: Any = None, result_chars: int | None = None,
@@ -116,6 +130,7 @@ def record_action(store: Store, job_id: str, tool: str, args: Any = None, result
         args_json = json.dumps(args, default=str)[:4000]
     store.execute("insert into job_actions(job_id,ts,tool,args_json,result_chars,refused,error) values(?,?,?,?,?,?,?)",
                   (job_id, now_iso(), tool, args_json, result_chars, refused, error))
+    _tell_faces(store, job_id)
 
 
 def note_needed(store: Store, job_id: str, need: dict) -> None:

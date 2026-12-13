@@ -51,7 +51,7 @@ describe("a mermaid diagram", () => {
       <ReplyPlace.Provider value={{ text: "", streaming: true }}><Diagram code={FLOW} /></ReplyPlace.Provider>,
     ));
     expect(loadDiagrams).not.toHaveBeenCalled();
-    expect(host.querySelector('[aria-label="Drawing chart"]')).not.toBeNull();
+    expect(host.querySelector('[aria-label="Drawing"]')).not.toBeNull();
   });
 
   it("draws in the night colours at night", async () => {

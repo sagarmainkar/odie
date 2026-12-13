@@ -1,7 +1,9 @@
 import { clean, firstList, https, icon, keepFirst, str, textOrNumber, type Trail } from "./fields";
 import type { IconName } from "../../components/Icon";
+import type { ReadChild } from "./containers";
+import { capDetails, readItemInfo, type ItemInfo } from "./info";
 
-export type TileItem = { title: string; subtitle?: string; image?: string; icon?: IconName; run?: string; ask?: string };
+export type TileItem = { title: string; subtitle?: string; image?: string; icon?: IconName; run?: string; ask?: string } & ItemInfo;
 export type TilesBlock = { type: "tiles"; items: TileItem[] };
 
 const SUBTITLE_MAX = 80;
@@ -11,22 +13,24 @@ const SUBTITLE_MAX = 80;
  * app's names (otherwise that field is left off, the tile stays).
  *   {type: "tiles", items: [{title: "Kyoto", image: "javascript:x", icon: "nope", run: "Plan Kyoto"}, {subtitle: "no title"}]}
  *   → {type: "tiles", items: [{title: "Kyoto", run: "Plan Kyoto"}]}
+ * A tile may carry details (info: up to 6 small blocks shown on tap, parse/info.ts).
  * Dropped: no item with a title.
  */
-export function readTiles(raw: any, here: Trail): TilesBlock | null {
+export function readTiles(raw: any, here: Trail, readChild: ReadChild): TilesBlock | null {
   const list = firstList([raw.items, raw.tiles]);
   if (!list) return here.drop("tiles needs items");
   const items: TileItem[] = [];
   list.forEach((item: any, i: number) => {
+    const tileAt = here.at("items").at(i);
     const tile = readTile(item);
     if (!tile) {
-      here.at("items").at(i).drop("tile has no title");
+      tileAt.drop("tile has no title");
       return;
     }
-    items.push(tile);
+    items.push({ ...tile, ...readItemInfo(item, tileAt, readChild) });
   });
   if (!items.length) return here.drop("tiles has no item with a title");
-  return { type: "tiles", items: keepFirst(items, 8, here, "tiles") };
+  return { type: "tiles", items: capDetails(keepFirst(items, 8, here, "tiles"), here) };
 }
 
 // The fields a tile's title may come in, best first. Models writing from memory give tiles a `label` (or only a

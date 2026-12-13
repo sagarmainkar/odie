@@ -2,8 +2,10 @@
 cards. First the loops that need the user (odie.loops.cards: everything the watch found, one card per real thing),
 then the "Track this?" offers from chat (odie.loops.offers), then jobs that need him, then his own open reminders, dues and to-dos, soonest due first (a reminder Odie made for a
 loop is that loop's, never a card of its own). Every card has the same three buttons (18 Nov 2026): its one move
-("main"), Done ("other": off the list and no longer followed, whether it was done or won't be) and Later ("later":
-hidden until 09:00 the next morning, then back). What a button does is decided here, the app only carries it out:
+("main"), "it's handled" ("other": off the list and no longer followed, whether it was done or won't be) and "not now"
+("later": hidden for a while, then back). Since 13 Dec 2026 the last two are in the card's own words
+(odie.watch.options): a bill's read "Paid" and "Thursday" (the morning before it is due), a card with no date
+"Done" and "Tomorrow" (09:00 the next morning). What a button does is decided here, the app only carries it out:
   "chat": send the value as the user's chat request ("Show the draft for loop #3");
   "dismiss": Sunday's "Still care?" card's "Drop them", a "Track this?" offer's No (POST /api/watch/done with its ref);
   "track": a "Track this?" offer's Track (POST /api/offers/<id>/track: a loop of his, with its reminder);
@@ -26,7 +28,7 @@ from __future__ import annotations
 import re
 from datetime import datetime, time, timedelta
 
-from odie.watch import bills, report, threads
+from odie.watch import bills, options, report, threads
 from odie.watch import cards as card_text
 from odie.watch.owner import ODIE, key
 
@@ -112,25 +114,34 @@ def later_until(now: datetime) -> str:
 
 
 def later(store, ref: str, now: datetime, owner: str = ODIE) -> str | None:
-    """Puts a card off until later_until(now) and says until when, or None when there is no such card. A loop
-    ("loop:3") is hidden till then (its third Later: till Sunday, odie.loops.cards.later); Sunday's batch goes to next
-    Sunday; a task ("task:12") is snoozed as the old Tomorrow button did, so it also rings then."""
+    """Puts a card off and says until when, or None when there is no such card. When it comes back follows its date
+    (odie.watch.options.put_off: the morning before it is due, this evening when it is due today or tomorrow, else
+    09:00 tomorrow), which is what its third button said. A loop ("loop:3") is hidden till then (its third time: till
+    Sunday, odie.loops.cards.later); Sunday's batch goes to next Sunday; a task ("task:12") is snoozed, so it also
+    rings then."""
     from odie.loops import cards as loop_cards
-    until = later_until(now)
+    from odie.loops import ledger
     if ref == loop_cards.BATCH:
         return loop_cards.later_batch(store, owner, now)
     if ref.startswith("loop:"):
         loop_id = ref[len("loop:"):]
         if not loop_id.isdigit():
             return None
+        loop = ledger.get(store, int(loop_id))
+        due_at = None
+        if loop is not None:
+            due_at = loop.get("due_at")
+        _word, until = options.put_off(due_at, now)
         return loop_cards.later(store, int(loop_id), until, owner, now)
     if ref.startswith("task:"):
         task_id = ref[len("task:"):]
         if not task_id.isdigit():
             return None
         mine, values = bills.whose_tasks(owner)  # only a task on this owner's Pulse: never another one's
-        if store.one(f"select id from tasks where id=? and {mine}", (int(task_id), *values)) is None:
+        task = store.one(f"select id, due_at from tasks where id=? and {mine}", (int(task_id), *values))
+        if task is None:
             return None
+        _word, until = options.put_off(task["due_at"], now)
         store.snooze_task(int(task_id), until)
         return until
     return None
@@ -155,9 +166,9 @@ def shows_as_task(task, loops_reminders: set[int]) -> bool:
     return task["source_kind"] != threads.SOURCE_KIND
 
 
-def later_button(ref: str) -> dict:
+def later_button(ref: str, label: str = "Tomorrow") -> dict:
     """Every card's Later button: puts the card with this ref off until 09:00 the next morning."""
-    return {"label": "Later", "action": "later", "value": ref}
+    return {"label": label, "action": "later", "value": ref}
 
 
 def task_card(task, now: datetime) -> dict:
@@ -175,11 +186,14 @@ def task_card(task, now: datetime) -> dict:
     if mail:
         sender, subject = mail.groups()
         main = {"label": "Open it", "action": "chat", "value": f"Open the email from {sender} about {subject}"}
-    done = {"label": "Done", "action": "done_task", "value": tid}
-    decide = main["label"] == TELL_ME_MORE  # only "Tell me more": Odie has no move, the choice is the user's
     icon = task_icon(task)
+    done = {"label": options.handled_label_for_task(icon, owes_a_reply=mail is not None), "action": "done_task",
+            "value": tid}
+    put_off_word, _until = options.put_off(task["due_at"], now)
+    decide = main["label"] == TELL_ME_MORE  # only "Tell me more": Odie has no move, the choice is the user's
     return {"ref": ref, "title": task["title"], "why": why, "icon": icon,
-            "badge": due_badge(task["due_at"], now), "ask": ask, "main": main, "other": done, "later": later_button(ref),
+            "badge": due_badge(task["due_at"], now), "ask": ask, "main": main, "other": done,
+            "later": later_button(ref, put_off_word),
             "pile": pile_of_task(icon), "since": local_since(task["created_at"], now), "decide": decide}
 
 

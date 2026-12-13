@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Icon } from "./Icon";
-import { allowedPill, argLine, cutAtWord, metaLine, outputHead, stepsCount, type Tool } from "../steps";
+import { useStyle } from "../theme";
+import { allowedPill, argLine, cutAtWord, metaLine, outputHead, stepsCount, stepsLine, type Tool } from "../steps";
 
 export type { Tool };
 
@@ -18,7 +19,7 @@ const TOOL_LABEL: Record<string, [string, string]> = {
   speak: ["Recording", "Recorded"], browser_open: ["Opening the page", "Opened a page"], browser_click: ["Clicking", "Clicked"],
   browser_type: ["Typing", "Typed"], browser_scroll: ["Scrolling", "Scrolled"], browser_sign_in: ["Asking you to sign in", "Asked you to sign in"], find_images: ["Finding photos", "Found photos"], find_clips: ["Finding clips", "Found clips"],
   make_file: ["Making the file", "Made a file"], attach_file: ["Attaching", "Attached a file"],
-  block_guide: ["Checking how to draw", "Checked how to draw"],
+  block_guide: ["Checking how to draw", "Checked how to draw"], show_blocks: ["Drawing", "Drew it"],
   make_slides: ["Making the slides", "Made the slides"], make_document: ["Writing the document", "Wrote the document"],
   load_skill: ["Loading a skill", "Loaded a skill"], unload_skill: ["Putting a skill away", "Put a skill away"],
   odie_features: ["Checking what I can do", "Checked what I can do"], related_notes: ["Finding related notes", "Found related notes"],
@@ -33,10 +34,18 @@ const TOOL_LABEL: Record<string, [string, string]> = {
  *    {name: "GMAIL_FETCH_EMAILS", done: false}  -> "Using gmail fetch emails"
  *    {name: "GMAIL_FETCH_EMAILS", done: true}   -> "Used gmail fetch emails" */
 export function toolLabel(t: Tool): string {
+  if (t.name === "show_blocks" && t.done && sentBack(t)) return "Tidied the drawing";
   const known = TOOL_LABEL[t.name];
   if (known) return known[t.done ? 1 : 0];
   const words = t.name.replace(/[_-]+/g, " ").trim().toLowerCase();
   return `${t.done ? "Used" : "Using"} ${words}`;
+}
+
+/** Whether show_blocks sent a board back to be fixed ("Not drawn. Fix these…"): the model fixes it and draws again,
+ *  so the step reads as a calm tidy-up, never as an error.
+ *    {name: "show_blocks", result: "Not drawn. Fix these…"} -> true;  {…, result: "Drawn. Now write…"} -> false */
+function sentBack(t: Tool): boolean {
+  return (t.result ?? "").startsWith("Not drawn");
 }
 
 /** "Searched mail, checked calendar": each distinct step once, in the order it happened. */
@@ -142,9 +151,14 @@ function StepRow({ t, spinning, delay }: { t: Tool; spinning: boolean; delay: nu
  * header while it works, steps fading in along a thin line (spinner, then a tick), and once done a quiet summary that
  * opens to show them again. `more`: something else the reply made, joined to the same line once it is done
  * ("26 steps · 8 screenshots"), that opens its own detail under the line. */
-export function Steps({ tools, running, more }: { tools: Tool[]; running: boolean; more?: { label: string; detail: ReactNode } }) {
+export function Steps({ tools, running, more, worked }: {
+  tools: Tool[]; running: boolean; more?: { label: string; detail: ReactNode };
+  /** Seconds from the first step to the reply's first words, when the app timed them. */
+  worked?: number;
+}) {
   const [manual, setManual] = useState<boolean | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
+  const crisp = useStyle() === "crisp";
   if (!tools.length) return null;
   const current = [...tools].reverse().find((t) => !t.done);
   const working = running && !!current;
@@ -154,18 +168,38 @@ export function Steps({ tools, running, more }: { tools: Tool[]; running: boolea
   const joined = more && !working ? more : null;
   let title = working ? `${toolLabel(current!)}…` : cutAtWord(stepsSummary(tools), SUMMARY_FITS);
   if (joined) title = stepsCount(tools.length);
+  // Crisp: the line is a small well chip, what it did over the count (or the step running now over "Working"), and
+  // the opened list sits in a well under it.
+  const count = stepsCount(tools.length);
+  let chipSub = stepsLine(tools.length, worked);
+  if (working) chipSub = `Working · ${count}`;
+  const chip = (
+    <button type="button" onClick={() => setManual(!open)} aria-expanded={open}
+      className="steps-chip press flex w-fit max-w-full min-h-9 items-center gap-2.5 text-left">
+      <Icon name="spark" size={16} filled className={`shrink-0 text-muted ${working ? "breathe" : ""}`} />
+      <span className="flex min-w-0 flex-col">
+        <span role="status" className="truncate text-ui leading-[18px] font-medium text-ink">{working ? `${toolLabel(current!)}…` : cutAtWord(stepsSummary(tools), SUMMARY_FITS)}</span>
+        <span className="truncate text-caption leading-4 text-muted">{chipSub}</span>
+      </span>
+      <span className="flex shrink-0 text-muted fold-chevron" style={{ transform: open ? "rotate(90deg)" : "none" }}>
+        <Icon name="next" size={12} />
+      </span>
+    </button>
+  );
   return (
     <div className="flex flex-col py-0.5">
       <div className="flex max-w-full items-center gap-1.5">
+      {crisp ? chip : (
       <button type="button" onClick={() => setManual(!open)} aria-expanded={open}
         className="-mx-1.5 flex w-fit max-w-full min-h-9 items-center gap-2 rounded-inner px-1.5 py-1 text-left active:bg-well">
         <Icon name="spark" size={16} filled className={`shrink-0 ${working ? "text-ink-2" : "text-dim"}`} />
-        {!working && !joined && <span className="shrink-0 text-caption text-dim">{stepsCount(tools.length)} ·</span>}
+        {!working && !joined && <span className="shrink-0 text-caption text-dim">{stepsLine(tools.length, worked)} ·</span>}
         <span role="status" className={`min-w-0 truncate text-ui font-semibold ${working ? "shimmer-text" : "text-ink-2 trace-fade"}`}>{title}</span>
         <span className="flex shrink-0 text-dim transition-transform duration-300" style={{ transform: open ? "rotate(180deg)" : "none" }}>
           <Icon name="expand" size={12} />
         </span>
       </button>
+      )}
       {joined && (
         <>
           <span aria-hidden="true" className="text-dim">·</span>
@@ -179,9 +213,9 @@ export function Steps({ tools, running, more }: { tools: Tool[]; running: boolea
         </>
       )}
       </div>
-      <div className="grid transition-[grid-template-rows,opacity] duration-[400ms]" style={{ gridTemplateRows: open ? "1fr" : "0fr", opacity: open ? 1 : 0, transitionTimingFunction: "cubic-bezier(.23,1,.32,1)" }}>
+      <div className="steps-fold grid" style={{ gridTemplateRows: open ? "1fr" : "0fr", opacity: open ? 1 : 0 }}>
         <div className="overflow-hidden">
-          <div className="relative mt-0.5 ml-[6px] pl-4">
+          <div className={crisp ? "steps-list relative mt-1.5" : "relative mt-0.5 ml-[6px] pl-4"}>
             <span aria-hidden="true" className="absolute left-[2px] top-1 bottom-2 w-px bg-line-2" />
             <div className="flex flex-col py-1">
               {tools.map((t, i) => (

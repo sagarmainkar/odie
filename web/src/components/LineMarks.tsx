@@ -31,7 +31,7 @@ export function LineMarks({ spec, layout, gid, hover }: Props) {
       })}
       {layout.ends.map((e) => (
         <g key={e.series}>
-          <circle cx={xAt(e.at)} cy={e.dotY} r="3.5" fill={e.dot} className="chart-dot" />
+          <circle cx={xAt(e.at)} cy={e.dotY} r="3.5" fill={e.dot} className="chart-dot chart-end-dot" />
           {e.text && <text x={xAt(e.at) + 8} y={e.y + 4} className="chart-end" style={{ fill: e.ink }}>{e.text}</text>}
         </g>
       ))}
@@ -49,7 +49,7 @@ export function LineMarks({ spec, layout, gid, hover }: Props) {
 }
 
 /** Faint lines across the plot at the layout's round values, each value written at its left end ("-10%", "0%"). */
-function Gridlines({ spec, layout }: { spec: ChartSpec; layout: XYLayout }) {
+export function Gridlines({ spec, layout }: { spec: ChartSpec; layout: XYLayout }) {
   const { left, right, yAt } = layout;
   return (
     <g>

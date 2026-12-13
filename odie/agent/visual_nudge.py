@@ -18,12 +18,22 @@ NUDGE = ("[If this reads better drawn, draw it: pick Visual blocks from the menu
          "then write them in an ```odie-blocks fence.]")
 NUDGE_FULL = ("[If this reads better drawn, draw it with the Visual blocks: an ```odie-blocks fence, as in your "
               "instructions.]")
+# The same two when the model draws through show_blocks (odie.blocks.DRAW "tool", the default).
+NUDGE_TOOL = ("[If this reads better drawn, draw it: pick Visual blocks from the menu, call block_guide with their "
+              "names, then show_blocks.]")
+NUDGE_FULL_TOOL = "[If this reads better drawn, draw it with the Visual blocks: show_blocks, as in your instructions.]"
 
 
 def nudge_line() -> str:
-    """The nudge for the block guide in use: the menu's points at block_guide, the full catalogue's at the
-    instructions. GUIDE "menu" -> NUDGE;  GUIDE "full" -> NUDGE_FULL."""
+    """The nudge for the block guide and the way of drawing in use: the menu's points at block_guide, the full
+    catalogue's at the instructions; each ends at show_blocks, or at the fence with ODIE_DRAW=fence.
+      GUIDE "menu", DRAW "tool"  -> NUDGE_TOOL;       GUIDE "full", DRAW "tool"  -> NUDGE_FULL_TOOL
+      GUIDE "menu", DRAW "fence" -> NUDGE;            GUIDE "full", DRAW "fence" -> NUDGE_FULL"""
     from odie import blocks
+    if blocks.DRAW == "tool":
+        if blocks.GUIDE == "menu":
+            return NUDGE_TOOL
+        return NUDGE_FULL_TOOL
     if blocks.GUIDE == "menu":
         return NUDGE
     return NUDGE_FULL

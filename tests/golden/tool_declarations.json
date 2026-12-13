@@ -22,7 +22,7 @@
     }
   },
   {
-    "description": "The fields and an example for each visual block you are about to draw. Pick the blocks from the menu in\nyour instructions and call this once with their names, e.g. [\"timeline\", \"callout\"]; then write the blocks in\nyour reply in an ```odie-blocks fence, exactly as the examples show.",
+    "description": "The fields and an example for each visual block you are about to draw. Pick the blocks from the menu in\nyour instructions and call this once with their names, e.g. [\"timeline\", \"callout\"]; then draw them with\nshow_blocks, exactly as the examples show.",
     "name": "block_guide",
     "parameters_json_schema": {
       "properties": {
@@ -894,6 +894,27 @@
         "command"
       ],
       "title": "run_shellParams",
+      "type": "object"
+    }
+  },
+  {
+    "description": "Draw visual blocks in your reply. Give all the blocks as one list, in order, each written as the menu and\nblock_guide show, e.g. [{\"type\": \"timeline\", ...}, {\"type\": \"callout\", ...}]. The list is checked: \"Not drawn\"\nlists what to fix, so fix it and call again. When it is drawn you get a ::blocks{id=\"...\"} line: put it on its\nown line in your reply, exactly as given, where the board goes.",
+    "name": "show_blocks",
+    "parameters_json_schema": {
+      "properties": {
+        "blocks": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Blocks",
+          "type": "array"
+        }
+      },
+      "required": [
+        "blocks"
+      ],
+      "title": "show_blocksParams",
       "type": "object"
     }
   },

@@ -1,7 +1,7 @@
 // Scoring one saved model reply for the blocks eval (scripts/blocks_eval.sh). It reads the reply with the app's own
 // parser (readBlocks), so "dropped" means exactly what the phone would drop, with the parser's own reasons.
 import { parseImages } from "../../components/ImageStrip";
-import { readBlocks, type Block, type Diagnostic } from "../parse";
+import { innerBlocks, readBlocks, type Block, type Diagnostic } from "../parse";
 
 /** What a question wants drawn. `expect`: groups of kinds; every group needs at least one of its kinds drawn.
  *  [] means the reply should have no blocks at all. `nice`: kinds that make it better but aren't required. */
@@ -54,7 +54,7 @@ export function kindsOf(blocks: Block[]): string[] {
   const kinds: string[] = [];
   for (const b of blocks) {
     kinds.push(b.type);
-    if ("children" in b) kinds.push(...kindsOf(b.children));
+    kinds.push(...kindsOf(innerBlocks(b)));
   }
   return kinds;
 }

@@ -1,6 +1,6 @@
 {
   "about": "Blocks the Odie app draws: a JSON list in a ```odie-blocks fence, drawn in order (photos use their own ```odie-images fence). Unknown kinds and broken items are skipped, never shown as code. Only https image URLs a tool returned.",
-  "containers": "row, section and grid hold blocks in `children`, one level deep: a section may hold a row or grid, nothing deeper (deeper ones are drawn flat).",
+  "containers": "row, section, grid and columns hold blocks in `children`, one level deep: a section may hold a row or grid, nothing deeper (deeper ones are drawn flat). tabs go at the top level only; a tab's children may be any blocks but tabs.",
   "atoms": "Small pieces for inside containers (or on their own) when no block above fits.",
   "inline": "In any block text and in normal reply text: :badge[Best value] draws a pill (:badge[Sold out]{warn}, :badge[Open]{good}; braces hold only good or warn); :icon[plane] draws an icon (names below). Emoji are fine.",
   "shared_values": "A calculator's input ids work in any text of the same fence: {n} or {round(emi(p, r, n) * n * 12)} shows the live value as sliders move.",
@@ -8,12 +8,23 @@
                                                        {"id": "y", "label": "Years", "min": 1, "max": 30, "step": 1, "value": 10, "unit": "years"}],
                       "outputs": [{"label": "Worth at 12%", "formula": "sip(m, 12, y)", "unit": "₹"}]},
                      {"type": "callout", "tone": "tip", "text": "You put in ₹{m * y * 12}; the rest, ₹{round(sip(m, 12, y) - m * y * 12)}, is growth."}],
+  "info": {
+    "for": "Details behind a small ⓘ, shown on tap: in a panel beside the ⓘ on a wide screen, under the item on a phone. Items that take info: timeline stops, list rows, table rows ({cells, info}), upnext items, calendar events, tiles, kpis, checklist items, each photo in images. Any other block takes it on the block itself (row, section, grid, columns, tabs, heading, text, divider and badge take none); a chart also takes point_info.",
+    "use_when": "A fact or two, photos, a link or a booking people would tap for, without crowding the item. Only where a tap helps, never on every row.",
+    "fields": "info: 1-6 blocks of these: images (first: a collage), image, text, heading, table (columns [\"\", \"\"]: label and value lines), chart, kpis, stat, list, link, button, actions, badge, callout, source, divider, row, section, calendar_add, person, quote, weather; links and buttons last make one row. No info inside info. info_title (optional, max 60) names it; the item's title shows otherwise, so no heading repeating it. chart point_info: {\"<x label>\": [blocks]}, up to 12 of its own labels. At most 12 items with info in a block, 24 in a reply. Photos only https a tool returned; a quote only from a page read this turn, with its source.",
+    "example": {"type": "timeline", "groups": [{"label": "Day 1", "items": [
+      {"time": "07:00", "title": "Fushimi Inari", "icon": "walk", "info": [
+        {"type": "images", "images": [{"url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/16/KyotoFushimiInariLarge.jpg/960px-KyotoFushimiInariLarge.jpg", "caption": "The gates at dawn"}]},
+        {"type": "table", "columns": ["", ""], "rows": [["Entry", "Free"], ["Open", "24 hours"]]},
+        {"type": "link", "text": "Directions", "url": "https://maps.google.com/?q=Fushimi+Inari+Taisha"}]},
+      {"time": "12:30", "title": "Lunch at Nishiki Market", "icon": "food"}]}]}
+  },
   "blocks": [
     {
       "kind": "chart",
       "for": "A trend, a comparison, or parts of a whole.",
-      "use_when": "line: trends. bar: periods or items. pie, donut: parts of a whole (budget split, portfolio mix). stacked: a total and its parts over time. area: growth that builds up (a SIP). combo: two related measures (revenue and margin %).",
-      "fields": "kind: line | bar | pie | donut | stacked | hbar | area | combo. title. x: labels. series: [{name, data: numbers (null for a gap)}], 1-3 series (stacked, area: up to 6; pie, donut: 1). combo: bars for the first series, lines for the rest; a line in another unit adds its own unit: \"%\". unit: \"%\", \"₹\", \"₹Cr\", \"$M\", \"pts\" or a short word. source: optional site name. tone: \"change\": one line green above its start, orange below. figure: false: no big number.",
+      "use_when": "line: trends. bar: periods or items. pie, donut: parts of a whole (budget split, portfolio mix). stacked: a total and its parts over time. area: growth that builds up (a SIP). combo: two related measures (revenue and margin %). scatter, bubble: two measures per item. waterfall: steps to a total. histogram: a spread of values. range: low to high per item. gauge, bullet: a value against a goal. funnel: stages that narrow. pareto: the few causes that matter most. radar: items scored on 3-8 axes. control: readings against their normal band. box: spreads compared. treemap: parts of a whole by size, coloured by move.",
+      "fields": "kind: line | bar | pie | donut | stacked | hbar | area | combo. title. x: labels. series: [{name, data: numbers (null for a gap)}], 1-3 series (stacked, area: up to 6; pie, donut: 1). combo: bars for the first series, lines for the rest; a line in another unit adds its own unit: \"%\". unit: \"%\", \"₹\", \"₹Cr\", \"$M\", \"pts\" or a short word. source: optional site name. tone: \"change\": one line green above its start, orange below. figure: false: no big number. info: details on tap (see info). More kinds, each with fields of its own: scatter, waterfall, histogram, range, gauge, bullet, funnel, pareto, radar, control, bubble, box, treemap.",
       "example": {"type": "chart", "kind": "bar", "title": "Revenue vs net profit", "x": ["Sep 2025", "Dec 2025", "Mar 2026", "Jun 2026"], "unit": "₹Cr",
                   "series": [{"name": "Revenue", "data": [65799, 67087, 70698, 72275]}, {"name": "Net profit", "data": [12131, 10720, 13784, 13420]}]},
       "more_examples": [
@@ -117,7 +128,7 @@
       "kind": "table",
       "for": "Options compared across the same attributes.",
       "use_when": "Comparing phones, plans, flights or hotels on price, specs and ratings. A plain ranking is a list, not a table.",
-      "fields": "columns: names, up to 8. rows: one cell per column (text; inline syntax works), up to 30. highlight: {row: n} or {column: n}, from 0, tinted and badged Best (optional). caption (optional).",
+      "fields": "columns: names, up to 10 (the first stays put while a wide table scrolls sideways). rows: one cell per column (text; inline syntax works), up to 30. highlight: {row: n} or {column: n}, from 0, tinted and badged Best (optional). caption (optional).",
       "example": {"type": "table", "columns": ["Phone", "Price", "Battery", "Camera"], "highlight": {"row": 0},
                   "rows": [["Pixel 10a", "₹44,999", "4,800 mAh", ":badge[Best]{good}"], ["Galaxy A76", "₹42,999", "5,000 mAh", "Good"], ["Nothing 4", "₹39,999", "5,000 mAh", "OK"]]}
     },
@@ -125,7 +136,7 @@
       "kind": "list",
       "for": "Rich rows: a rank, icon or photo, a title, a line under it, a value on the right.",
       "use_when": "Rankings, top picks, search results, places nearby.",
-      "fields": "items: [{title, subtitle, value: short, icon or image (https), run: a follow-up the user might ask, which makes the row tappable (give each item one), or url: https}], up to 12. ranked: true numbers them. title (optional).",
+      "fields": "items: [{title, subtitle, value: short, bar: a number drawn as a small bar, icon or image (https), run: a follow-up the user might ask, which makes the row tappable (give each item one), or url: https}], up to 12. ranked: true numbers them. max: the number a full bar means (default: the largest). title (optional).",
       "example": {"type": "list", "title": "Cafés in Koramangala", "ranked": true, "items": [
         {"title": "Third Wave Coffee", "subtitle": "80 Feet Road", "value": "4.5★", "run": "Directions to Third Wave Coffee"},
         {"title": "Dyu Art Café", "subtitle": "Garden seating, quiet", "value": "4.4★", "icon": "leaf", "run": "Is Dyu Art Café open now?"}]}
@@ -134,9 +145,72 @@
       "kind": "checklist",
       "for": "Things to tick off, with \"3 of 9 done\"; ticks are saved.",
       "use_when": "Packing lists, to-dos, documents to bring, steps to follow.",
-      "fields": "title (optional). items: [text, or {text, group}], up to 40; items of one group sit under its heading. numbered: true for steps in order.",
+      "fields": "title (optional). items: [text, or {text, group, info}], up to 40; items of one group sit under its heading. numbered: true for steps in order.",
       "example": {"type": "checklist", "title": "Ooty packing", "items": [{"text": "Warm jacket", "group": "Clothes"}, {"text": "Woollen socks", "group": "Clothes"},
                                                                        {"text": "ID card", "group": "Papers"}, {"text": "Toy train tickets", "group": "Papers"}]}
+    },
+    {
+      "kind": "upnext",
+      "for": "What's coming, as cards you swipe: the date, a calm icon for its kind, the title and the time or amount; a tap asks about it.",
+      "use_when": "Upcoming events, bills, deliveries, birthdays, the sights of a trip.",
+      "fields": "title (optional). items 1-12: [{date: YYYY-MM-DD, title, kind: birthday | bill | travel | delivery | meeting | medical | meal | school | show | fitness | general, icon, time, amount, ask: put in the composer}].",
+      "example": {"type": "upnext", "title": "Up next", "items": [{"date": "2026-11-17", "title": "Emma's birthday", "kind": "birthday", "time": "08:00"}, {"date": "2026-11-18", "title": "Electricity bill", "kind": "bill", "amount": "₹2,340"}]}
+    },
+    {
+      "kind": "calendar",
+      "for": "A day at a glance: a big date, the next event with Ask about it, the day's events in order, the week with a dot on busy days.",
+      "use_when": "Today, one day's plan or agenda. Several days: a timeline.",
+      "fields": "date: YYYY-MM-DD. title (optional). events ≤12: [{title, start: \"09:30\", end, place}]. week ≤7: [{date, count}]. ask: fills the composer.",
+      "example": {"type": "calendar", "date": "2026-11-14", "events": [{"title": "Standup", "start": "09:30", "end": "09:45", "place": "Zoom"}, {"title": "Dentist", "start": "16:00"}], "week": [{"date": "2026-11-13", "count": 0}, {"date": "2026-11-14", "count": 2}], "ask": "What's on today?"}
+    },
+    {
+      "kind": "weather",
+      "for": "Weather now: the temperature large, the sky and the place, today's high and tonight's low.",
+      "use_when": "The top of a day or a trip; a stop's details. Only numbers a tool returned.",
+      "fields": "temp: number. place. condition. high, low: numbers.",
+      "example": {"type": "weather", "temp": 17, "place": "Pune", "condition": "Cloudy", "high": 30, "low": 16}
+    },
+    {
+      "kind": "calendar_add",
+      "for": "One event and a button that saves it to the reader's calendar (an .ics file).",
+      "use_when": "An event with a date to keep: a talk, a booking, a deadline. Mostly inside details.",
+      "fields": "title ≤80. start: YYYY-MM-DD or YYYY-MM-DDTHH:MM. end (optional, not before start). place ≤80. note ≤300.",
+      "example": {"type": "calendar_add", "title": "Keynote", "start": "2027-03-12T10:00", "end": "2027-03-12T11:00", "place": "Hall A"}
+    },
+    {
+      "kind": "person",
+      "for": "One named person: a round photo or initials, the name and the role.",
+      "use_when": "A speaker, host or contact the reader may want to know. Mostly inside details.",
+      "fields": "name ≤60. role ≤80. image: https a tool returned. url: https.",
+      "example": {"type": "person", "name": "Ada Lovelace", "role": "Speaker", "url": "https://en.wikipedia.org/wiki/Ada_Lovelace"}
+    },
+    {
+      "kind": "quote",
+      "for": "A short line someone else wrote, with where it came from.",
+      "use_when": "A review or a reader's words that back a claim, from a page read this turn. Mostly inside details.",
+      "fields": "text ≤300. source ≤60 (required: the site or person). author ≤60. rating: 0 to 5. url: https.",
+      "example": {"type": "quote", "text": "Lovely view at sunset", "author": "Asha", "source": "Google Maps", "rating": 4.5}
+    },
+    {
+      "kind": "suggestions",
+      "for": "Proposed changes to accept or skip, each with a reason.",
+      "use_when": "You propose, the reader decides: a short list of changes, each accepted or skipped in one tap. Follow-up questions and next-step (\"suggestion\") buttons: actions.",
+      "fields": "title (optional). items 1-20: [{text, reason, accept: message sent on tap, skip: message sent on tap}].",
+      "example": {"type": "suggestions", "title": "Suggested", "items": [{"text": "Move the deadline to Friday", "reason": "two plans slipped", "accept": "Move the deadline to Friday", "skip": "Keep the deadline"}]}
+    },
+    {
+      "kind": "tasks",
+      "for": "Action items: a status mark, the title, owner, due date and priority.",
+      "use_when": "A queue of tasks or work orders: what to do, who owns it, when it's due. Things to tick off yourself: a checklist.",
+      "fields": "title (optional). items 1-40: [{title, owner, due, status: todo | doing | blocked | done, priority: low | med | high, note, run: sent on tap}].",
+      "example": {"type": "tasks", "title": "This week", "items": [{"title": "Fix the roof leak", "owner": "Leo", "due": "Fri", "status": "doing", "priority": "high"}, {"title": "Order shingles", "owner": "Sam", "due": "Thu", "status": "todo", "priority": "med"}]}
+    },
+    {
+      "kind": "result",
+      "for": "A finished result: a draft, a comparison or an answer, with its sources.",
+      "use_when": "A finished piece to show on its own: the draft reply itself, the answer with where it came from.",
+      "fields": "body (required). title. sources ≤6: [{label, url}]. model.",
+      "example": {"type": "result", "title": "Draft reply", "body": "Thanks for the quote. Friday works for us.", "sources": [{"label": "Your mail, 12 Nov"}]}
     },
     {
       "kind": "calculator",
@@ -205,6 +279,24 @@
       "fields": "children: 2-6 small blocks.",
       "example": {"type": "grid", "children": [{"type": "bar", "label": "Food", "value": 7200, "max": 8000, "unit": "₹"}, {"type": "bar", "label": "Travel", "value": 2100, "max": 4000, "unit": "₹"}]}
     },
+    {
+      "kind": "columns",
+      "group": "container",
+      "for": "2-3 big blocks side by side; they stack on a phone.",
+      "use_when": "A dashboard: a chart beside a table, two lists compared.",
+      "fields": "children: 2-3 blocks (no section, columns or tabs).",
+      "example": {"type": "columns", "children": [{"type": "chart", "kind": "bar", "title": "Revenue, ₹Cr", "x": ["Mar 2026", "Jun 2026"], "series": [{"name": "Revenue", "data": [70698, 72275]}]},
+                                                  {"type": "table", "columns": ["Quarter", "Margin"], "rows": [["Mar 2026", "19.5%"], ["Jun 2026", "18.6%"]]}]}
+    },
+    {
+      "kind": "tabs",
+      "group": "container",
+      "for": "2-6 labelled tabs, one view shown at a time. Top level only.",
+      "use_when": "A view per option, stock or scenario: rent or buy, this plan or that.",
+      "fields": "tabs: [{label (max 30), children: any blocks but tabs}], 2-6.",
+      "example": {"type": "tabs", "tabs": [{"label": "Rent", "children": [{"type": "stat", "label": "Monthly rent", "value": 45000, "unit": "₹"}]},
+                                           {"label": "Buy", "children": [{"type": "stat", "label": "Monthly EMI", "value": 52000, "unit": "₹"}]}]}
+    },
     {"kind": "heading", "group": "atom", "for": "A title line between blocks.", "use_when": "Labelling a part of the reply.", "fields": "text.",
      "example": {"type": "heading", "text": "Day 1 · Ooty"}},
     {"kind": "text", "group": "atom", "for": "A short paragraph.", "use_when": "A line of explanation in a section.", "fields": "text (inline syntax, **bold** and [links](https://…) work).",
@@ -223,6 +315,34 @@
      "example": {"type": "bar", "label": "Budget used", "value": 62}},
     {"kind": "divider", "group": "atom", "for": "A thin line.", "use_when": "Separating parts of a section.", "fields": "none.",
      "example": {"type": "divider"}}
+  ],
+  "chart_kinds": [
+    {"kind": "scatter", "fields": "title: \"Price against mileage\" names the axes (up the side, then along the bottom). series ≤2: [{name, points: [{x, y, label}]}], ≤200 points; a point needs both numbers. unit: of y. No x labels.",
+     "example": {"type": "chart", "kind": "scatter", "title": "Price against mileage", "unit": "₹L", "series": [{"name": "Hatchbacks", "points": [{"x": 24, "y": 5.6, "label": "Swift"}, {"x": 21, "y": 7.1, "label": "i20"}, {"x": 26, "y": 4.3, "label": "Alto"}]}]}},
+    {"kind": "waterfall", "fields": "title. series: 1, [{points: [{label, value: signed step} or {label, total: true}]}]; an opening total carries its value, a closing total is worked out; a step with null stops the bars after it. unit.",
+     "example": {"type": "chart", "kind": "waterfall", "title": "Revenue to profit", "unit": "₹Cr", "series": [{"points": [{"label": "Revenue", "value": 120, "total": true}, {"label": "Costs", "value": -70}, {"label": "Tax", "value": -12}, {"label": "Other income", "value": 6}, {"label": "Profit", "total": true}]}]}},
+    {"kind": "histogram", "fields": "title. x: bins, low to high (\"0-50\"). series: 1, [{name, data: counts}]; null: not counted. unit.",
+     "example": {"type": "chart", "kind": "histogram", "title": "Delivery times", "unit": "min", "x": ["0-15", "15-30", "30-45", "45-60", "60+"], "series": [{"name": "Orders", "data": [4, 18, 11, 5, 2]}]}},
+    {"kind": "range", "fields": "title. x: labels. series: 1, [{name, low: [..], high: [..], now: [..] (the dot, optional)}], one per x; or points [{label, low, high, now}] with no x. unit.",
+     "example": {"type": "chart", "kind": "range", "title": "Temperature this week", "unit": "°C", "x": ["Mon", "Tue", "Wed", "Thu"], "series": [{"name": "Low to high", "low": [18, 19, 17, 20], "high": [31, 33, 30, 34], "now": [26, 29, 24, 33]}]}},
+    {"kind": "gauge", "fields": "title. series: [{data: [value]}] (one number). min (default 0), max (default 100), target: a goal mark. bands: range ends worst to best, drawn as quiet bands. unit.",
+     "example": {"type": "chart", "kind": "gauge", "title": "Savings goal", "unit": "%", "series": [{"data": [68]}], "min": 0, "max": 100, "target": 75}},
+    {"kind": "bullet", "fields": "title. x: row labels. series: [{name, data: actual}, {name, data: target}] (target optional; reaching it turns the bar green), one shared scale. bands: range ends. unit.",
+     "example": {"type": "chart", "kind": "bullet", "title": "Savings goals", "unit": "₹", "x": ["Emergency fund", "Trip", "New phone"], "series": [{"name": "Saved", "data": [72000, 30000, 45000]}, {"name": "Goal", "data": [100000, 40000, 40000]}]}},
+    {"kind": "funnel", "fields": "title. x: stage labels in order. series: 1, [{name, data: counts}] (a null stage is skipped). Each step's conversion is drawn. unit.",
+     "example": {"type": "chart", "kind": "funnel", "title": "Sign-ups", "x": ["Visits", "Sign-ups", "Paid"], "series": [{"name": "People", "data": [1000, 200, 40]}]}},
+    {"kind": "pareto", "fields": "title. x: category names. series: 1, [{name, data: counts}]; drawn largest first with the running share. Zero and negative values are dropped. unit.",
+     "example": {"type": "chart", "kind": "pareto", "title": "Why orders came back", "x": ["Late", "Damaged", "Wrong item", "Other"], "series": [{"name": "Returns", "data": [50, 30, 12, 8]}]}},
+    {"kind": "radar", "fields": "title. x: the axes (3-8 read best). series: 1-3, [{name, data: one value per axis}], all on one scale. unit.",
+     "example": {"type": "chart", "kind": "radar", "title": "Phones compared", "x": ["Camera", "Battery", "Screen", "Speed", "Price"], "series": [{"name": "Pixel 10a", "data": [9, 7, 8, 7, 7]}, {"name": "Galaxy A76", "data": [7, 9, 8, 6, 8]}]}},
+    {"kind": "control", "fields": "title. x: time labels. series: 1, [{name, data: readings in time order}]. Draws the mean and 3-sigma limits and marks any reading outside them. unit.",
+     "example": {"type": "chart", "kind": "control", "title": "Morning commute", "unit": "min", "x": ["Mon", "Tue", "Wed", "Thu", "Fri", "Mon", "Tue", "Wed"], "series": [{"name": "Minutes", "data": [32, 35, 31, 34, 33, 36, 30, 34]}]}},
+    {"kind": "bubble", "fields": "title. x: numbers place the dots (words are spaced evenly and name them). labels: [names], one per x. series: [{name, data: y}, {name, data: bubble size}] (size optional). xLabel, yLabel name the axes. unit.",
+     "example": {"type": "chart", "kind": "bubble", "title": "Funds: risk and return", "xLabel": "Risk", "x": [8, 12, 18], "labels": ["Debt", "Hybrid", "Small cap"], "series": [{"name": "Return %", "data": [7, 11, 19]}, {"name": "Size ₹Cr", "data": [500, 1200, 300]}]}},
+    {"kind": "box", "fields": "title. series: one per group (1-8), [{name, data: that group's raw numbers}]; x labels name the groups (a series name stands in). Draws median, quartiles, whiskers and a value scale. unit.",
+     "example": {"type": "chart", "kind": "box", "title": "Commute by route", "unit": "min", "x": ["Ring road", "Old city"], "series": [{"data": [28, 31, 33, 35, 36, 42]}, {"data": [24, 26, 30, 38, 45, 51]}]}},
+    {"kind": "treemap", "fields": "title. x: part names. series: 1, [{name, data: sizes}] (zero or negative dropped). change: [signed move per x, null for none] colours it: green up, red down, deeper for a bigger move. With change and no series the size is the move. changeUnit (default \"%\"). unit.",
+     "example": {"type": "chart", "kind": "treemap", "title": "Sectors today", "x": ["IT", "Banks", "Auto", "Pharma"], "series": [{"name": "Weight %", "data": [30, 40, 20, 10]}], "change": [1.8, -2.3, 0.4, -0.6]}}
   ],
   "icons": ["mail", "rupee", "bell", "cal", "check", "clock", "chart", "photo", "spark", "chat", "brain", "sun", "moon", "sunset", "note", "globe", "search",
             "heart", "plane", "bed", "food", "walk", "pin", "trophy", "lock", "star", "leaf", "flame", "ticket", "info", "alert"]

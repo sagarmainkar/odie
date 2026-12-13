@@ -31,10 +31,15 @@ def test_the_catalogue_stays_within_its_token_budget(monkeypatch):
     To 4,060 with the design pass (3 Nov 2026): a kpis trend, a line's tone and figure, and how to lay out a comparison
     (hbar's own line went, as bars now lie down by themselves). Since 12 Oct 2026 it's in the system prompt on every
     request (read once, then from the provider's cache); since 8 Dec 2026 only in the full guide
-    (ODIE_BLOCK_GUIDE=full); the menu guide's short menu is held to its own budget in tests/test_block_guide.py."""
+    (ODIE_BLOCK_GUIDE=full); the menu guide's short menu is held to its own budget in tests/test_block_guide.py. To
+    5,450 on 13 Dec 2026: the full guide has no block_guide, so it carries details (info), tabs, columns and the 13
+    chart kinds from hermes-genui with their fields (about 1,350 tokens); the default menu guide grew by about 120. To
+    6,700 on 13 Dec 2026 (blocks parity with hermes-genui): upnext, calendar, weather, calendar_add, person, quote,
+    suggestions, tasks and result, with the fuller details (info) spec, came to about 1,270 tokens (5,337 -> 6,604).
+    Drawing through show_blocks (the default) adds how to call it, about 60 tokens: to 6,800."""
     from odie import blocks
     monkeypatch.setattr(blocks, "GUIDE", "full")
-    assert len(blocks.visuals_prompt()) / 4 <= 4060
+    assert len(blocks.visuals_prompt()) / 4 <= 6800
 
 
 def test_the_form_tells_the_model_when_to_use_it_and_how_answers_come_back():
@@ -107,10 +112,12 @@ def test_chart_gallery_examples_stay_out_of_the_prompt():
     assert {e["kind"] for e in chart["more_examples"]} == {"pie", "donut", "stacked", "hbar", "area", "combo"}
     t = catalog_text()
     assert "kind: line | bar | pie | donut | stacked | hbar | area | combo" in t
+    assert "## More chart kinds" in t and "- gauge: title." in t and "## Details" in t
     assert "Portfolio mix" not in t and "more_examples" not in t
 
 
 def test_a_skill_may_write_any_chart_kind():
     from odie.skills import builder
     assert builder.check_text('```odie-chart {"type": "donut", "x": []}', []) == []
-    assert builder.check_text('{"type": "radar"}', []) != []
+    assert builder.check_text('```odie-chart {"type": "radar", "x": []}', []) == []  # a kind added 13 Dec 2026
+    assert builder.check_text('{"type": "rocket"}', []) != []
