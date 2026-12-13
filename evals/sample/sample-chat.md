@@ -16,3 +16,4 @@
 | 10 | Make me four flashcards on how Atlas's health score works. | flip · search_notes | 8.9 s |
 | 11 | Show Saturday of the Yosemite trip again with the details behind a tap, the cabins as cards, and the budget as steps. | timeline, tiles, chart (waterfall), with details · written by hand | – |
 | 12 | Apple or Microsoft: put them side by side as tabs. | tabs, kpis, text, table, chart (range), tiles, source, with details · written by hand | – |
+| 13 | Plan 3 days in Mussoorie: up next with 7 sights, Saturday on a calendar, the days as tabs with weather and pictures behind each stop, 4 hotels compared, the daily cost, and the hotels' rooms to book. | upnext, calendar, tabs, timeline, table (9 columns), chart, section, list, actions, source, with details · written by hand | – |

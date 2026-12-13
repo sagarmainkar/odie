@@ -2,6 +2,7 @@ import { useContext } from "react";
 import { Icon } from "../components/Icon";
 import { PrivateReply } from "../privateReply";
 import { ChatActions } from "./ChatActions";
+import { ItemPeek, StripPeeks } from "./ItemPeek";
 import { useDetails } from "./useDetails";
 import type { Day, Step, Stop, TileItem } from "./parse";
 import { showsPhoto } from "./tileLook";
@@ -18,21 +19,24 @@ const WASH = [
 /** Cover cards: a tile with a photo is a cover (the photo, a frosted icon chip, the title and a line over it); a tile
  *  with no photo to show is a compact card (its icon, title and line on a soft surface), so a set of tiles without
  *  pictures never draws as tall empty colour washes. A tap asks (fills the composer) or runs. A tile with details has
- *  an ⓘ in its top-right corner (a cover) or at its end (a compact card). */
+ *  an ⓘ in its top-right corner (a cover) or at its end (a compact card); its details open right after it as a
+ *  full-width row of the grid (ItemPeek.tsx), so on a phone they open under the tile tapped. */
 export function Tiles({ items }: { items: TileItem[] }) {
   const held = useContext(PrivateReply);  // a private chat's tiles go without their web photos
   const anyPhoto = items.some((t) => showsPhoto(t, held));
   // Covers sit two across on a phone; compact cards alone need the width, so one across until the reply is 384px.
   const across = anyPhoto ? "grid-cols-2" : "grid-cols-1 @sm:grid-cols-2";
   return (
-    <div className={`grid ${across} ${wideColumns(items.length)} items-start gap-2.5 my-2`}>
-      {items.map((t, i) => <Tile key={i} tile={t} wash={WASH[i % WASH.length]} held={held} />)}
-    </div>
+    <StripPeeks has={items.some((t) => t.info?.length)} inline>
+      <div className={`tiles-grid grid ${across} ${wideColumns(items.length)} items-start gap-2.5 my-2`}>
+        {items.map((t, i) => <Tile key={i} tile={t} wash={WASH[i % WASH.length]} held={held} />)}
+      </div>
+    </StripPeeks>
   );
 }
 
 // The ⓘ over a cover's photo: white on a dark frosted dot, so it reads on any picture.
-const MARK_ON_PHOTO = "size-9 rounded-full grid place-items-center text-white bg-black/35 backdrop-blur-sm aria-expanded:bg-black/55";
+const MARK_ON_PHOTO = "det-mark-photo";
 
 function Tile({ tile, wash, held }: { tile: TileItem; wash: string; held: boolean }) {
   const { send, fill, busy } = useContext(ChatActions);
@@ -41,7 +45,7 @@ function Tile({ tile, wash, held }: { tile: TileItem; wash: string; held: boolea
   const act = tile.run ? () => send(tile.run!) : tile.ask ? () => fill(tile.ask!) : undefined;
   const disabled = !act || (!!tile.run && busy);
   if (!photo) {
-    return (
+    const compact = (
       <div className="surface rounded-tile flex items-center min-w-0">
         <button type="button" onClick={act} disabled={disabled}
           className="flex-1 min-w-0 min-h-[60px] flex items-center gap-3 pl-3 pr-2 py-2.5 text-left rounded-tile active:bg-well disabled:active:bg-transparent">
@@ -51,9 +55,11 @@ function Tile({ tile, wash, held }: { tile: TileItem; wash: string; held: boolea
             {tile.subtitle && <span className="block text-small leading-4 mt-0.5 text-muted line-clamp-2">{tile.subtitle}</span>}
           </span>
         </button>
-        {details.has && <span className="shrink-0 pr-1.5">{details.mark}</span>}
+        {details.has && <span className="shrink-0 pr-2.5">{details.mark}</span>}
       </div>
     );
+    if (!details.has) return compact;
+    return <>{compact}<ItemPeek peek={details.peek} /></>;
   }
   const cover = (
     <button type="button" onClick={act} disabled={disabled}
@@ -73,10 +79,13 @@ function Tile({ tile, wash, held }: { tile: TileItem; wash: string; held: boolea
   );
   if (!details.has) return cover;
   return (
-    <div className="relative min-w-0">
-      {cover}
-      <span className="absolute top-2 right-2">{details.mark}</span>
-    </div>
+    <>
+      <div className="relative min-w-0">
+        {cover}
+        <span className="absolute top-2 right-2">{details.mark}</span>
+      </div>
+      <ItemPeek peek={details.peek} />
+    </>
   );
 }
 
@@ -200,12 +209,18 @@ export function Timeline({ title, groups }: { title?: string; groups: { label: s
   );
 }
 
-/** One stop: its time, its icon on the rail, its title (with an ⓘ at the end when it carries details), place and note. */
+/** One stop: its time, its icon on the rail, its title (with an ⓘ at the end when it carries details), place and note.
+ *  A stop with details opens them on a tap anywhere on it (the ⓘ is the keyboard way in), right under the stop, in line
+ *  with its title (outside the stop, so a tap inside the details is never a tap on it). */
 function TimelineStop({ stop: s, columns, timed, last }: { stop: Stop; columns: string; timed: boolean; last: boolean }) {
   const meta = [s.time, s.place].filter(Boolean).join(" · ");
   const details = useDetails({ info: s.info, infoTitle: s.infoTitle, title: s.title, meta: meta || undefined });
-  return (
-    <div className={`grid ${columns} gap-x-2.5`} data-stop>
+  let tap: (() => void) | undefined;
+  if (details.has) tap = details.open;
+  let peekIndent = "ml-[38px]";
+  if (timed) peekIndent = "ml-[54px]";
+  const stop = (
+    <div className={`grid ${columns} gap-x-2.5 ${details.has ? "cursor-pointer" : ""}`} data-stop onClick={tap}>
       {timed && <span className="text-small leading-[18px] font-semibold tabular-nums text-muted pt-[5px]">{s.time ?? ""}</span>}
       <span className="flex flex-col items-center" aria-hidden="true">
         <span className="stop-mark size-7 shrink-0 rounded-full grid place-items-center">
@@ -216,11 +231,18 @@ function TimelineStop({ stop: s, columns, timed, last }: { stop: Stop; columns: 
       <div className="min-w-0 pt-[3px] pb-4">
         <div className="flex items-start gap-1">
           <div className="flex-1 min-w-0 text-body leading-[21px] font-bold">{s.title}</div>
-          {details.has && <span className="-my-2 -mr-2">{details.mark}</span>}
+          {details.has && <span className="shrink-0 -my-px">{details.mark}</span>}
         </div>
         {s.place && <div className="flex items-center gap-1 text-small leading-[18px] text-muted mt-0.5"><Icon name="pin" size={12} />{s.place}</div>}
         {s.note && <div className="text-ui leading-[20px] text-ink-2 mt-0.5">{s.note}</div>}
       </div>
     </div>
+  );
+  if (!details.peek) return stop;
+  return (
+    <>
+      {stop}
+      <div className={`${peekIndent} -mt-2 mb-4`}>{details.peek}</div>
+    </>
   );
 }

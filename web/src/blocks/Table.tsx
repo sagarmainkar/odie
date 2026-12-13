@@ -2,6 +2,7 @@ import { useContext, useState } from "react";
 import { useDetails } from "./useDetails";
 import { InCard } from "./InCard";
 import { InlineText } from "./InlineText";
+import { plainInline } from "./inlineSyntax";
 import type { Highlight, ItemInfo } from "./parse";
 import { bigNumber, changeOf, isChangeColumn, miniBar } from "./tableCells";
 import { cellNumber, isNumberColumn, nextSort, sortedOrder, type SortState } from "./tableSort";
@@ -12,10 +13,11 @@ type Props = { columns: string[]; rows: string[][]; highlight?: Highlight; capti
 const MINI_BARS_FROM = 3;
 
 /** Options compared side by side. Tap a header to sort (up, down, back); the highlighted row or column is tinted
- *  and badged "Best"; a wide table scrolls sideways inside its card, never the page. In a change column (tableCells.ts,
- *  isChangeColumn) rises are green and falls orange, with a mini bar from 3 rows up; a big amount is shortened, every
- *  digit kept in its title. A row with details has an ⓘ after its first cell (the row's name), so it never scrolls
- *  out of sight with the columns. */
+ *  and badged "Best"; a wide table scrolls sideways inside its card, never the page, with its first column (the
+ *  row's name) pinned, so 9 columns stay readable on a phone. In a change column (tableCells.ts, isChangeColumn) rises
+ *  are green and falls orange, with a mini bar from 3 rows up; a big amount is shortened, every digit kept in its
+ *  title. A row with details has an ⓘ after its first cell, and a tap on the row opens them, in a row of their own
+ *  under it that stays at the card's left edge while the table scrolls sideways (as hermes-genui draws them). */
 export function Table({ columns, rows, highlight, caption, rowInfo }: Props) {
   const inCard = useContext(InCard);
   const [sort, setSort] = useState<SortState>(null);
@@ -29,14 +31,14 @@ export function Table({ columns, rows, highlight, caption, rowInfo }: Props) {
   const frame = inCard ? "my-2" : "surface rounded-tile my-2 overflow-hidden";
 
   return (
-    <div className={frame}>
+    <div className={`${frame} @container table-block`}>
       {caption && <div className={`${inCard ? "" : "px-4"} pt-3 text-small font-bold text-muted`}><InlineText text={caption} /></div>}
       <div className="overflow-x-auto overscroll-x-contain [-webkit-overflow-scrolling:touch]">
         <table className="min-w-full border-collapse text-ui leading-[20px] [overflow-wrap:normal]">
           <thead>
             <tr>
               {columns.map((name, c) => (
-                <th key={c} aria-sort={ariaSort(sort, c)} className={`p-0 border-b border-line ${c === bestColumn ? "bg-ember-tint" : ""}`}>
+                <th key={c} aria-sort={ariaSort(sort, c)} className={`p-0 border-b border-line ${c === 0 ? "tbl-pin" : ""} ${c === bestColumn ? "bg-ember-tint" : ""}`}>
                   <button type="button" onClick={() => setSort(nextSort(sort, c))}
                     className={`w-full flex items-center gap-1 py-2.5 ${cellPadding(c, columns.length, inCard)} text-caption font-bold text-muted whitespace-nowrap ${numeric[c] ? "justify-end" : ""}`}>
                     <span>{name}</span>
@@ -63,12 +65,16 @@ type RowLook = {
 };
 
 /** One row: its cells as the table's columns style them, "Best" after the first cell of the highlighted row, and the
- *  ⓘ after the first cell when the row carries details. */
+ *  ⓘ after the first cell when the row carries details; a tap on the row opens them too, in a row under it. */
 function TableRow({ cells, details: own, best, look }: { cells: string[]; details?: ItemInfo; best: boolean; look: RowLook }) {
   const name = cells[0] ?? "Row";
-  const details = useDetails({ info: own?.info, infoTitle: own?.infoTitle, title: name });
+  const details = useDetails({ info: own?.info, infoTitle: own?.infoTitle, title: plainInline(name) });
+  const rowClass = [best ? "bg-ember-tint tbl-best" : "", details.has ? "cursor-pointer tbl-open" : ""].join(" ");
+  let onTap: (() => void) | undefined;
+  if (details.has) onTap = details.open;
   return (
-    <tr className={best ? "bg-ember-tint" : ""}>
+    <>
+    <tr className={rowClass} onClick={onTap}>
       {cells.map((cell, c) => {
         const big = bigNumber(cell);
         const direction = look.change[c] ? changeOf(cell) : null;
@@ -88,6 +94,14 @@ function TableRow({ cells, details: own, best, look }: { cells: string[]; detail
         );
       })}
     </tr>
+    {details.peek && (
+      <tr className="tbl-peek-row">
+        <td colSpan={look.columns} className="p-0 pb-2.5 border-b border-line">
+          <div className="tbl-peek">{details.peek}</div>
+        </td>
+      </tr>
+    )}
+    </>
   );
 }
 
@@ -130,7 +144,7 @@ function cellClass(cell: string, column: number, count: number, inCard: boolean,
   // Short cells stay on one line (the table scrolls sideways instead); long ones wrap in a column of sensible width.
   if (cell.length > 28) parts.push("min-w-[180px] whitespace-normal");
   else parts.push("whitespace-nowrap");
-  if (column === 0) parts.push("font-semibold");
+  if (column === 0) parts.push("font-semibold tbl-pin");
   if (numeric) parts.push("text-right tabular-nums");
   if (best) parts.push("bg-ember-tint");
   if (direction === "up") parts.push("text-good");

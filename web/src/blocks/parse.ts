@@ -14,7 +14,13 @@ import { readFlip, type FlipBlock } from "./parse/flip";
 import { readForm, type FormBlock } from "./parse/form";
 import { readHeatmap, type HeatmapBlock } from "./parse/heatmap";
 import { CONTAINER_KINDS, readContainer, type ContainerBlock, type ReadChild } from "./parse/containers";
-import { readImages, type ImagesBlock } from "./parse/info";
+import {
+  capBoardDetails, insideDetails, leftOutOfDetails, NO_OWN_INFO, readImages, readItemInfo, type ImagesBlock,
+} from "./parse/info";
+import { readCalendar, readCalendarAdd, type CalendarAddBlock, type CalendarBlock } from "./parse/calendar";
+import { readPerson, readQuote, readWeather, type PersonBlock, type QuoteBlock, type WeatherBlock } from "./parse/people";
+import { readUpNext, type UpNextBlock } from "./parse/upnext";
+import { readResult, readSuggestions, readTasks, type ResultBlock, type SuggestionsBlock, type TasksBlock } from "./parse/work";
 import { Trail, type Diagnostic } from "./parse/fields";
 import { readKpis, type KpisBlock } from "./parse/kpis";
 import { readFinishedJson, readJson } from "./parse/lenientJson";
@@ -39,19 +45,25 @@ export type { ChecklistItem } from "./parse/checklist";
 export type { CalcInput, CalcOutput } from "./parse/calculator";
 export type { FormField, FormOption } from "./parse/form";
 export type { Diagnostic } from "./parse/fields";
-export type { ItemInfo } from "./parse/info";
+export type { ItemInfo, Photo } from "./parse/info";
+export type { UpNextItem } from "./parse/upnext";
+export type { CalendarEvent, CalendarDay } from "./parse/calendar";
+export type { SuggestionItem, TaskItem, ResultSource } from "./parse/work";
 export type { Tab } from "./parse/containers";
 
 export type Block =
   | ChartBlock | KpisBlock | ActionsBlock | SourceBlock | TilesBlock | ProgressBlock | StreakBlock | TimelineBlock | FlipBlock | HeatmapBlock
   | CalloutBlock | TableBlock | ListBlock | ChecklistBlock | CalculatorBlock | FormBlock
   | HeadingBlock | TextBlock | BadgeBlock | ButtonBlock | LinkBlock | ImageBlock | StatBlock | BarBlock | DividerBlock
-  | ImagesBlock | ContainerBlock;
+  | ImagesBlock | UpNextBlock | CalendarBlock | CalendarAddBlock | WeatherBlock | PersonBlock | QuoteBlock
+  | SuggestionsBlock | TasksBlock | ResultBlock | ContainerBlock;
 
 // Every kind that isn't a container, and the function that reads it. A kind missing here is unknown (dropped, noted).
 // "ranked", "ranked list" and "ranking" are names models guess for a ranked list when they draw from memory. A kind
-// whose items may carry details (info) reads them with readChild, the reader of any one block. images is for inside
-// details (a reply's photos have their own ```odie-images fence), but a stray one in a reply is drawn too.
+// whose items may carry details (info) reads them with readChild, the reader of any one block. images is mostly for
+// inside details (a reply's plain photos have their own ```odie-images fence), but in the list it draws too, and its
+// photos can carry details. upnext, calendar, calendar_add, weather, person, quote, suggestions, tasks and result came
+// from hermes-genui (13 Dec 2026).
 const READERS: Record<string, (raw: any, here: Trail, readChild: ReadChild) => Block | null> = {
   chart: readChart, kpis: readKpis, actions: readActions, source: readSource, tiles: readTiles,
   progress: readProgress, streak: readStreak, timeline: readTimeline, flip: readFlip, heatmap: readHeatmap,
@@ -60,6 +72,8 @@ const READERS: Record<string, (raw: any, here: Trail, readChild: ReadChild) => B
   calculator: readCalculator, form: readForm,
   heading: readHeading, text: readText, badge: readBadge, button: readButton, link: readLink, image: readImage,
   stat: readStat, bar: readBar, divider: readDivider, images: readImages,
+  upnext: readUpNext, calendar: readCalendar, calendar_add: readCalendarAdd, weather: readWeather, person: readPerson,
+  quote: readQuote, suggestions: readSuggestions, tasks: readTasks, result: readResult,
 };
 
 /** Every block kind the app draws, containers included: "chart", "checklist", "callout", …, "row", "section", "grid". */
@@ -68,8 +82,8 @@ export const BLOCK_KINDS: string[] = [...Object.keys(READERS), ...CONTAINER_KIND
 /**
  * The fence's text → its blocks and the notes on what was dropped; null when it isn't JSON (after readJson's mends) or
  * isn't a list (a lone block object is taken as a list of one).
- *   '[{"type":"badge","text":"New"},{"type":"weather"}]'
- *   → {blocks: [{type: "badge", text: "New"}], dropped: [{path: "1", why: "unknown type \"weather\""}]}
+ *   '[{"type":"badge","text":"New"},{"type":"rocket"}]'
+ *   → {blocks: [{type: "badge", text: "New"}], dropped: [{path: "1", why: "unknown type \"rocket\""}]}
  */
 export function readBlocks(text: string, finished = false): { blocks: Block[]; dropped: Diagnostic[] } | null {
   // a finished fence may be read with the brackets left open at its end closed; one still streaming in may not
@@ -84,6 +98,7 @@ export function readBlocks(text: string, finished = false): { blocks: Block[]; d
   data.forEach((raw, i) => {
     blocks.push(...readOne(raw, top.at(i), 0));
   });
+  capBoardDetails(blocks, top);
   return { blocks, dropped: top.dropped };
 }
 
@@ -95,22 +110,37 @@ export function parseBlocks(text: string, finished = false): Block[] | null {
 }
 
 /** One item of the fence (or of a container's children) → zero, one or several blocks (a flattened container gives
- *  its children). `depth` counts the containers above it. */
+ *  its children). `depth` counts the containers above it. Inside details only the kinds details allow are read, at any
+ *  depth (a row in details holds no checklist either). A block's own details (`info` on the block, the ⓘ in its
+ *  corner) are read after its kind's reader; containers, headings, text, dividers and badges take none.
+ *    {type: "callout", text: "Carry cash", info: [{type: "text", text: "ATMs close at 8"}]} → the callout, with info
+ *    {type: "row", children: [...], info: [...]} → the row, noted "row takes no details of its own" */
 function readOne(raw: unknown, here: Trail, depth: number): Block[] {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     here.drop("not a block object");
     return [];
   }
   const kind = (raw as any).type;
-  if (CONTAINER_KINDS.includes(kind)) return readContainer(raw, here, depth, readOne);
-  const read = READERS[kind];
-  if (!read) {
-    here.drop(`unknown type "${kind}"`);
-    return [];
+  if (insideDetails() && leftOutOfDetails(kind, here)) return [];
+  let blocks: Block[];
+  if (CONTAINER_KINDS.includes(kind)) {
+    blocks = readContainer(raw, here, depth, readOne);
+  } else {
+    const read = READERS[kind];
+    if (!read) {
+      here.drop(`unknown type "${kind}"`);
+      return [];
+    }
+    const block = read(raw, here, readOne);
+    blocks = block ? [block] : [];
   }
-  const block = read(raw, here, readOne);
-  if (!block) return [];
-  return [block];
+  const hasOwnInfo = (raw as any).info !== undefined && (raw as any).info !== null;
+  if (hasOwnInfo && NO_OWN_INFO.has(kind)) {
+    here.at("info").drop(`${kind} takes no details of its own`);
+  } else if (hasOwnInfo && blocks.length === 1) {
+    Object.assign(blocks[0], readItemInfo(raw, here, readOne));
+  }
+  return blocks;
 }
 
 /** The blocks a container holds, for code that walks every block: a row's, section's, grid's or columns' children,

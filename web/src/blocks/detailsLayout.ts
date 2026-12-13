@@ -1,50 +1,55 @@
-// Where an item's details (the panel its ⓘ opens, Details.tsx) go and how their blocks are laid out. Pure sums, so
-// they stay testable: the sheet or the popover, the popover's place beside its ⓘ and its width, and the details'
-// blocks split into the body, a facts list and an action row.
+// Where an item's details (what its ⓘ opens, Details.tsx) go and how their blocks are laid out, after hermes-genui
+// (core/info/place.ts and arrange.ts). Pure sums, so they stay testable: the panel's place beside its ⓘ on a wide board
+// and its width, and the details' blocks split into a collage, the body, a facts list and an action row.
 import type { Block } from "./parse";
+import type { Photo } from "./parse/info";
 
 /** A box on the page, in the window's own coordinates (getBoundingClientRect). */
 export type Box = { left: number; top: number; width: number; height: number };
 export type Side = "right" | "left" | "below" | "above";
 export type Spot = { left: number; top: number; side: Side };
 
-/** From this window width up, details open as a popover beside the ⓘ; below it, as a sheet from the bottom. */
-export const POPOVER_FROM = 640;
+/** From this board width up, details open as a panel beside the ⓘ; below it, inline under the item (the peek). */
+export const DETAILS_WIDE_MIN = 560;
 
-/** How details open in a window this wide: a bottom sheet on a phone, a popover beside the item on anything wider.
- *  390 (a phone) -> "sheet";  639 -> "sheet";  640 (a small tablet) -> "popover";  1280 -> "popover" */
-export function detailsLook(windowWidth: number): "sheet" | "popover" {
-  if (windowWidth >= POPOVER_FROM) return "popover";
-  return "sheet";
+/** How details open on a board this wide (0: not measured yet, which counts as narrow).
+ *  390 (a phone) → "peek";  559 → "peek";  560 → "panel";  1100 → "panel" */
+export function detailsMode(boardWidth: number): "panel" | "peek" {
+  if (boardWidth >= DETAILS_WIDE_MIN) return "panel";
+  return "peek";
 }
 
-/** How far the popover keeps from the window's edges, and from its ⓘ. */
+/** How far the panel keeps from the edges of the board and the window. */
 export const INSET = 8;
 const GAP = 8;
-/** The popover's top sits this far above the middle of its ⓘ when it opens to a side, so its title lines up with it. */
+/** The panel's top sits this far above the middle of its ⓘ when it opens to a side, so its title lines up with it. */
 const TITLE_Y = 24;
 
 /** v held between lo and hi (lo wins when they cross). */
 export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 /**
- * The popover's place beside `anchor` (the ⓘ) in the window `view`: right of it, else left, else below, else above,
- * wholly inside the window, 8px clear of its edges; along the side it slides to stay inside. null when no side has
- * room (Details.tsx then opens a sheet instead).
- *   window 1280×800, ⓘ at x 300 y 200, popover 340×300 → {side: "right", left: 324, top: 186}
- *   the same ⓘ at x 1200 → {side: "left", left: 852, top: 186}
- *   a popover 900px tall in an 800px window → null
+ * The panel's place beside `anchor` (the ⓘ), relative to the board's top-left corner, or null when no side has room.
+ * Right of the ⓘ, else left, else below, else above; a side fits only when the whole panel lies inside both the board
+ * and the window (`view`), 8px clear of their edges. Along the side the panel slides to stay inside.
+ *   a 900×1200 board at the page's origin, an ⓘ at x 40 y 100 (22×22), a 340×420 panel → {side: "right", left: 70, top: 87}
+ *   the same ⓘ at x 860 → {side: "left", left: 512, top: 87}
+ *   a 600×300 board → null (the panel is taller than the board): the details open inline instead
  */
-export function placePopover(anchor: Box, size: { width: number; height: number }, view: Box): Spot | null {
-  const x0 = view.left + INSET;
-  const y0 = view.top + INSET;
-  const x1 = view.left + view.width - INSET;
-  const y1 = view.top + view.height - INSET;
-  const { width: w, height: h } = size;
+export function placePanel(anchor: Box, board: Box, panel: { width: number; height: number }, view: Box): Spot | null {
+  // The room: the part of the board the window shows, less the inset all round.
+  const x0 = Math.max(board.left, view.left) + INSET;
+  const y0 = Math.max(board.top, view.top) + INSET;
+  const x1 = Math.min(board.left + board.width, view.left + view.width) - INSET;
+  const y1 = Math.min(board.top + board.height, view.top + view.height) - INSET;
+  const { width: w, height: h } = panel;
   const middleX = anchor.left + anchor.width / 2;
   const middleY = anchor.top + anchor.height / 2;
   const fits = (left: number, top: number) => left >= x0 && top >= y0 && left + w <= x1 && top + h <= y1;
-  const tryAt = (side: Side, left: number, top: number): Spot | null => (fits(left, top) ? { side, left, top } : null);
+  const tryAt = (side: Side, left: number, top: number): Spot | null => {
+    if (!fits(left, top)) return null;
+    return { side, left: left - board.left, top: top - board.top };
+  };
 
   const sideTop = clamp(middleY - TITLE_Y, y0, y1 - h);
   const acrossLeft = clamp(middleX - w / 2, x0, x1 - w);
@@ -70,7 +75,7 @@ export function isFacts(block: Block): boolean {
 
 /** Wide enough for what the details hold: 480px when a chart or a table that isn't facts is among them (also inside a
  *  row or a section), else 340px.  [text, images] → 340;  [section [chart]] → 480;  [facts table, link] → 340 */
-export function popoverWidth(info: Block[]): 340 | 480 {
+export function panelWidth(info: Block[]): 340 | 480 {
   const wide = (b: Block): boolean => {
     if (b.type === "chart") return true;
     if (b.type === "table") return !isFacts(b);
@@ -81,29 +86,67 @@ export function popoverWidth(info: Block[]): 340 | 480 {
   return 340;
 }
 
-const ACTION_KINDS: ReadonlySet<string> = new Set(["link", "button"]);
+const ACTION_KINDS: ReadonlySet<string> = new Set(["link", "button", "calendar_add"]);
+
+export type DetailsLayout = {
+  /** The photos the details start with, drawn as a collage (Collage.tsx). */
+  collage?: Photo[];
+  body: Block[];
+  facts?: [string, string][];
+  /** Where the facts sit among the body's blocks: before body[factsAt] (after the body when it is body.length). */
+  factsAt?: number;
+  actions: Block[];
+};
 
 /**
- * How details are laid out, so every panel looks finished without the model saying how: the first facts table (see
- * isFacts) becomes a label-and-value list where it stood, and the links and buttons the details end with become one
- * row of actions. Everything else stays in the model's order.
- *   [images, text, facts table, link, button] → body [images, text], facts (the table's rows) at 2, actions [link, button]
+ * How details are laid out, so every panel and peek looks finished without the model saying how:
+ * - the photos they start with (images and image blocks before anything else) become the collage;
+ * - the first facts table (see isFacts) becomes a label-and-value list where it stood;
+ * - the links, buttons and calendar_add they end with become one row of actions;
+ * - everything else stays in the model's order.
+ *   [images, text, facts table, link, button] → collage (the photos), body [text], facts at 1, actions [link, button]
  *   [text, link, text] → body [text, link, text] (the link isn't at the end), no actions
  */
-export function arrangeDetails(info: Block[]): { body: Block[]; facts?: [string, string][]; factsAt?: number; actions: Block[] } {
-  let start = info.length;
-  while (start > 0 && ACTION_KINDS.has(info[start - 1].type)) start -= 1;
-  const body = info.slice(0, start);
-  const actions = info.slice(start);
+export function arrangeDetails(info: Block[]): DetailsLayout {
+  const kept = [...info];
+  // The photos they start with: every images and image block before the first other block.
+  const photos: Photo[] = [];
+  while (kept.length) {
+    const first = kept[0];
+    if (first.type === "images") photos.push(...first.images);
+    else if (first.type === "image") photos.push(photoOf(first));
+    else break;
+    kept.shift();
+  }
+  let collage: Photo[] | undefined;
+  if (photos.length) collage = photos;
+
+  // The action row is the run the details end with.
+  let start = kept.length;
+  while (start > 0 && ACTION_KINDS.has(kept[start - 1].type)) start -= 1;
+  const body = kept.slice(0, start);
+  const actions = kept.slice(start);
+
+  const layout: DetailsLayout = { body, actions };
+  if (collage) layout.collage = collage;
   const at = body.findIndex(isFacts);
-  if (at < 0) return { body, actions };
+  if (at < 0) return layout;
   const [table] = body.splice(at, 1);
   const rows = table.type === "table" ? table.rows : [];
-  const facts = rows.map(([label, value]) => [label ?? "", value ?? ""] as [string, string]);
-  return { body, facts, factsAt: at, actions };
+  layout.facts = rows.map(([label, value]) => [label ?? "", value ?? ""] as [string, string]);
+  layout.factsAt = at;
+  return layout;
 }
 
-/** What a screen reader hears for an ⓘ: "Details: Kempty Falls". */
+/** An image block as one photo of the collage: {url, caption: "Falls"} → {url, caption: "Falls"} */
+function photoOf(image: Extract<Block, { type: "image" }>): Photo {
+  const photo: Photo = { url: image.url };
+  if (image.caption) photo.caption = image.caption;
+  return photo;
+}
+
+/** What a screen reader hears for an ⓘ: "Details: Kempty Falls"; untitled details ("Details") say it once. */
 export function detailsLabel(title: string): string {
+  if (title === "Details") return title;
   return `Details: ${title}`;
 }
