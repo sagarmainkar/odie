@@ -82,7 +82,7 @@ function Strip({ spec }: { spec: ImagesSpec }) {
       {layout === "news" ? (
         <div className="flex gap-3 overflow-x-auto no-scrollbar -mx-4 px-4 pb-3 snap-x snap-mandatory scroll-px-4 @xl:grid @xl:grid-cols-3 @xl:overflow-visible @xl:mx-0 @xl:px-0">
           {shown.map((im, k) => (
-            <button key={im.i} onClick={() => setOpen(im.i)} className="glass glass-solid shrink-0 w-[74%] @xl:w-auto snap-start rounded-card p-2 pb-3.5 text-left">
+            <button key={im.i} onClick={() => setOpen(im.i)} className="surface shrink-0 w-[74%] @xl:w-auto snap-start rounded-card p-2 pb-3.5 text-left">
               <img src={im.url} alt={im.caption ?? ""} loading="lazy" referrerPolicy="no-referrer" onError={() => fail(im.i)}
                 className="h-[138px] w-full object-cover rounded-tile bg-well" />
               {im.source && (

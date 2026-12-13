@@ -28,7 +28,7 @@ import { Tooltip } from "../components/Tooltip";
 import { greetingParts } from "../greeting";
 import { MorningHello } from "../components/MorningCard";
 import { useMorning } from "../useMorning";
-import { chatOnScreen, shouldShowJumpButton, shouldShowMorning, type MorningReply } from "../morning";
+import { bigFaceShowing, chatOnScreen, shouldShowJumpButton, shouldShowMorning, type MorningReply } from "../morning";
 import { Steps, type Tool } from "../components/Steps";
 import { fromHistory, settled, toolDone, toolStarted, toolWaiting, withStepEvent, type DoneEvent, type StartEvent, type StepEvent, type WaitEvent } from "../steps";
 import { foldTurns, turnSoFar, withTurnEvent, type HistoryItem } from "../turns";
@@ -70,6 +70,9 @@ import remarkGfm from "remark-gfm";
 import { userLocale } from "../locale";
 import { withMedia, type Media } from "../media";
 import { MediaList } from "../components/MediaList";
+import { ScreenshotStrip } from "../components/Screenshots";
+import { groupMedia } from "../screenshots";
+import { countLine, shotsJoinSteps } from "../folds";
 import { PrivateReply } from "../privateReply";
 import { somethingPlaying } from "../playing";
 import { autoplayFor } from "../reminders";
@@ -129,7 +132,7 @@ export function ReplyText({ text }: { text: string }) {
   const shown = drawnText(text);
   return (
     <ReplyPlace.Provider value={{ text: shown }}>
-      <div className="glass rounded-[8px_26px_26px_26px] px-4 py-3.5 md @container"><ReactMarkdown remarkPlugins={[remarkGfm, remarkInline]} components={mdComponents}>{shown}</ReactMarkdown></div>
+      <div className="md @container"><ReactMarkdown remarkPlugins={[remarkGfm, remarkInline]} components={mdComponents}>{shown}</ReactMarkdown></div>
     </ReplyPlace.Provider>
   );
 }
@@ -152,7 +155,7 @@ function SegmentDivider({ text, ts }: { text: string; ts?: number }) {
       <AnimatePresence initial={false}>
         {open && (
           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.16 }} className="overflow-hidden">
-            <div className="glass rounded-tile px-4 py-3 text-ui leading-5 text-muted">{text}</div>
+            <div className="surface rounded-tile px-4 py-3 text-ui leading-5 text-muted">{text}</div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -701,7 +704,10 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
   // In an empty chat the hello is the latest thing, so "to the latest" (opening the chat, a reload) lands on its top,
   // not under its chips.
   const latestIsHello = msgs.length === 0 && morningReady;
-  const laterAnswers = useMemo(() => answersAfterEach(msgs), [msgs]);  // a form finds its answer in a later message
+  const laterAnswers = useMemo(() => answersAfterEach(msgs), [msgs]);
+  // The face shows once per screen: while an empty chat greets with the big face, the header leaves out its small one,
+  // unless its dot is saying someone else has something for him.
+  const headerFace = !bigFaceShowing(msgs.length, morningReady) || someoneElseWaits;  // a form finds its answer in a later message
 
   return (
     <div className="flex h-full">
@@ -725,11 +731,11 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
           <button type="button" onClick={() => setSwitcherOpen(true)} aria-haspopup="dialog"
             aria-label={`Switch personality. Talking to ${name}${someoneElseWaits ? "; someone else has something for you" : ""}`}
             className="flex items-center justify-center gap-2.5 min-w-0 text-left rounded-tile px-2 py-1 -my-1 active:bg-well">
-            <span className="relative shrink-0">
+            {headerFace && <span className="relative shrink-0">
               <Avatar size={40} state={orb} who={picked} light={lightOf(pick)} />
               <i className={`absolute right-0 bottom-0 w-3 h-3 rounded-full border-2 border-[var(--t-ground)] ${busy || orb === "approval" ? "bg-gold" : "bg-good"}`} aria-hidden="true" />
               {someoneElseWaits && <i className="absolute -left-0.5 -top-0.5 w-3 h-3 rounded-full border-2 border-[var(--t-ground)] bg-ember" aria-hidden="true" />}
-            </span>
+            </span>}
             <div className="flex flex-col items-start leading-tight min-w-0">
             <b className="text-title font-bold truncate max-w-full inline-flex items-center gap-1">{name}<span className="text-muted flex"><Icon name="expand" size={12} /></span></b>
             <AnimatePresence mode="wait" initial={false}>
@@ -756,7 +762,7 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
           </div>
         </header>
         {thread && (
-          <div className="chat-col-edge mx-[18px] -mt-2 mb-1 flex items-center gap-2 px-3 py-2 rounded-tile glass">
+          <div className="chat-col-edge mx-[18px] -mt-2 mb-1 flex items-center gap-2 px-3 py-2 rounded-tile surface">
             <button onClick={() => setThread(null)} className="text-small font-semibold text-ember-text shrink-0">{pick ? "‹ Current chat" : "‹ Today"}</button>
             <Tooltip label="Rename">
               <button onClick={() => { const t = prompt("Name this thread", thread.title); if (t !== null) void postJSON(`/api/threads/${thread.id}/rename`, { title: t }).then(() => setThread({ ...thread, title: t.trim() || thread.title })); }}
@@ -801,7 +807,7 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
                 <div className="self-start font-bold mt-8 mb-3">Try one of these</div>
                 <div className="flex gap-3 overflow-x-auto no-scrollbar -mx-[18px] px-[18px] pb-2.5 w-[calc(100%+36px)]">
                   {ideasFor(caps, userCountry()).map((s) => (
-                    <button key={s.q} onClick={() => { setInput(s.q); field.current?.focus(); }} className="glass shrink-0 w-[168px] text-left rounded-card p-4 active:scale-[.97] transition-transform">
+                    <button key={s.q} onClick={() => { setInput(s.q); field.current?.focus(); }} className="surface shrink-0 w-[168px] text-left rounded-card p-4 active:scale-[.97] transition-transform">
                       <Tile icon={s.icon} color={s.color} /><b className="block mt-3.5 text-body leading-[1.3]">{s.q}</b><span className="text-small text-muted">{s.from}</span>
                     </button>
                   ))}
@@ -815,6 +821,10 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
                 const spacing = i === 0 ? "" : prev && prev.role === m.role ? "mt-2" : "mt-5";
                 const streaming = busy && m.id === lastOdie?.id;
                 const enter = { initial: { opacity: 0, y: 6 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.2, ease: EASE } };
+                // A finished reply's screenshots join its steps line, "26 steps · 8 screenshots" (folds.ts).
+                const shots = groupMedia(m.media ?? []).shots;
+                const shotsInSteps = shotsJoinSteps(m.tools.length, shots.length, streaming);
+                const shotsLine = shotsInSteps ? { label: countLine("screenshot", shots.length), detail: <ScreenshotStrip shots={shots} fold={false} /> } : undefined;
                 return (
                   <div key={m.id} className={spacing}>
                     {showTime && <div className="mb-3"><TimeDivider ts={m.ts!} /></div>}
@@ -828,10 +838,9 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
                       <motion.div {...enter} className="flex flex-col"><YourMessage text={m.text} images={m.images} via={m.via} /></motion.div>
                     ) : (
                       <motion.div {...enter} className="flex flex-col gap-2.5">
-                        <div className="flex items-center gap-2 text-small text-muted font-semibold">
-                          <Avatar size={36} who={picked} light={lightOf(pick)} /><span className="text-ui"><b className="text-ink-2 font-bold">{name}</b>{m.live ? ` · ${m.label ?? "reminder"}` : ""}{m.ts ? ` · ${fmtTime(m.ts)}` : ""}</span>
-                        </div>
-                        <Steps tools={m.tools} running={streaming} />
+                        {/* The face is in the header, once; a reply says who sent it only when Odie wrote first (a reminder). */}
+                        {m.live && <span className="text-small font-semibold text-muted">{name} · {m.label ?? "reminder"}{m.ts ? ` · ${fmtTime(m.ts)}` : ""}</span>}
+                        <Steps tools={m.tools} running={streaming} more={shotsLine} />
                         {m.awaiting && (
                           <div className="flex items-center gap-3"><Orb state="thinking" size={28} /><span className="text-ui font-semibold shimmer-text">Still working on it, the answer will appear here</span></div>
                         )}
@@ -843,13 +852,14 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
                           return (
                             <PrivateReply.Provider value={!!m.private}>
                               <ReplyPlace.Provider value={{ sessionId: m.sid, messageKey: m.key, text: shown, streaming, answers: laterAnswers[i] }}>
-                                {/* @container: blocks in the reply size their grids to the bubble (wideColumns.ts), not the window. */}
-                                <div data-bubble={m.id} className={`glass rounded-[8px_26px_26px_26px] px-4 py-3.5 md @container ${streaming ? "is-streaming" : ""}`}><ReactMarkdown remarkPlugins={[remarkGfm, remarkInline]} components={mdComponents}>{shown}</ReactMarkdown></div>
+                                {/* The reply is text on the page, no card: only its drawn blocks sit on a surface. data-bubble is how
+                                    Share finds its pictures. @container: blocks size their grids to the reply (wideColumns.ts). */}
+                                <div data-bubble={m.id} className={`md @container ${streaming ? "is-streaming" : ""}`}><ReactMarkdown remarkPlugins={[remarkGfm, remarkInline]} components={mdComponents}>{shown}</ReactMarkdown></div>
                               </ReplyPlace.Provider>
                             </PrivateReply.Provider>
                           );
                         })()}
-                        {m.media && m.media.length > 0 && <MediaList items={m.media} live={streaming && m.id === lastOdie?.id} autoplay={m.autoplay} tab={m.sid ?? thread?.id ?? undefined} watchable={signedInBrowsing} who={name} />}
+                        {m.media && m.media.length > 0 && <MediaList items={m.media} live={streaming && m.id === lastOdie?.id} autoplay={m.autoplay} tab={m.sid ?? thread?.id ?? undefined} watchable={signedInBrowsing} who={name} shotsInSteps={shotsInSteps} />}
                         {m.text && splitConnect(m.text).connect && <ConnectCard since={m.ts} />}
                         {m.error && (
                           <div className="flex items-center gap-3 bg-warn-tint rounded-tile px-3.5 py-2.5 text-small leading-[18px] text-ink-2">
@@ -859,15 +869,15 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
                           </div>
                         )}
                         {m.text && !streaming && (
-                          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.24 }} className="flex items-center gap-1 ml-1 text-muted">
+                          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.24 }} className="flex items-center gap-1 -ml-2 -mt-1 text-muted">
                             <Tooltip label={speakingId === m.id ? "Stop speaking" : "Read aloud"}>
-                              <button onClick={() => say(m)} aria-label={speakingId === m.id ? "Stop speaking" : "Read aloud"} className="hit w-[34px] h-[34px] rounded-full grid place-items-center active:bg-well">
+                              <button onClick={() => say(m)} aria-label={speakingId === m.id ? "Stop speaking" : "Read aloud"} className="w-9 h-9 rounded-full grid place-items-center active:bg-well">
                                 {speakingId === m.id ? <SpeakingBars /> : preparingId === m.id ? <span className="spinner" /> : <Icon name="speaker" size={16} />}
                               </button>
                             </Tooltip>
                             <CopyButton text={m.text} />
                             <ShareWords text={m.text} title={name} bubbleId={String(m.id)} />
-                            {m.usage && <span className="ml-1 text-caption text-dim">{replyLine(m.usage)}</span>}
+                            {(m.ts || m.usage) && <span className="ml-1 text-caption text-dim">{[fmtTime(m.ts), m.usage ? replyLine(m.usage) : ""].filter(Boolean).join(" · ")}</span>}
                           </motion.div>
                         )}
                       </motion.div>
@@ -893,7 +903,7 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
         </div>
 
         <LocationAsk />
-        <form onSubmit={(e) => { e.preventDefault(); void send(input); }} className="chat-composer glass relative z-20 mx-3 mb-[max(env(safe-area-inset-bottom),12px)] rounded-card pt-3 pb-2.5 pl-4 pr-2.5">
+        <form onSubmit={(e) => { e.preventDefault(); void send(input); }} className="chat-composer surface relative z-20 mx-3 mb-[max(env(safe-area-inset-bottom),12px)] rounded-card pt-3 pb-2.5 pl-4 pr-2.5">
           <input ref={fileRef} type="file" accept="image/*" multiple onChange={onPick} className="hidden" />
           {(pending.length > 0 || uploading) && (
             <div className="flex gap-2 mb-2">
@@ -923,7 +933,7 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
             )}
             <Tooltip label={listening ? "Finish dictation" : "Dictate"}>
               <button type="button" onClick={() => void toggleMic()} disabled={transcribing || connecting} aria-label={listening ? "Finish dictation" : "Dictate"}
-                className={`shrink-0 w-9 h-9 rounded-full grid place-items-center ${listening ? "bg-solid text-on-solid" : "text-muted"}`}>
+                className={`shrink-0 w-9 h-9 rounded-full grid place-items-center ${listening ? "bg-accent text-on-accent" : "text-muted"}`}>
                 {transcribing || connecting ? <span className="spinner" /> : listening ? <span className="w-3.5 h-3.5 rounded-[3px] bg-current" /> : <Icon name="mic" size={20} />}
               </button>
             </Tooltip>
@@ -975,9 +985,10 @@ export function Chat({ orb, setOrb, showing }: { orb: OrbState; setOrb: (s: OrbS
                 </button>
               </Tooltip>
             ) : (
+              // The screen's one accent: solid violet once there is something to send, a quiet grey circle until then.
               <Tooltip label="Send">
                 <button type="submit" disabled={!hasDraft} aria-label="Send"
-                  className="shrink-0 w-[42px] h-[42px] rounded-full grid place-items-center text-white bg-iris shadow-[0_10px_20px_-8px_#8a7dff] disabled:opacity-35 disabled:shadow-none transition-opacity">
+                  className="shrink-0 w-[42px] h-[42px] rounded-full grid place-items-center bg-accent text-on-accent disabled:bg-well disabled:text-dim transition-colors">
                   <Icon name="up" size={20} />
                 </button>
               </Tooltip>

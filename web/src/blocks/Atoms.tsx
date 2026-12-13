@@ -64,7 +64,7 @@ export function Picture({ url, caption }: { url: string; caption?: string }) {
 export function Bar({ label, value, max, unit }: { label: string; value: number; max: number; unit?: string }) {
   const inCard = useContext(InCard);
   const share = Math.max(0, Math.min(1, value / max));
-  const frame = inCard ? "my-2" : "glass glass-solid rounded-tile px-3.5 py-3 my-2";
+  const frame = inCard ? "my-2" : "surface rounded-tile px-3.5 py-3 my-2";
   return (
     <div className={frame}>
       <div className="flex items-baseline gap-2 text-small">

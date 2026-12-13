@@ -9,7 +9,7 @@ export function InstallNudge() {
   if (!show) return null;
   const iphone = /iPhone|iPod/i.test(navigator.userAgent);
   return (
-    <div className="glass rounded-tile px-3.5 py-3 flex items-start gap-3 rise">
+    <div className="surface rounded-tile px-3.5 py-3 flex items-start gap-3 rise">
       <Tile icon="spark" color="blue" small />
       <div className="flex-1 min-w-0">
         <div className="text-ui font-semibold leading-5">Add Odie to your Home Screen</div>

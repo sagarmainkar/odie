@@ -10,7 +10,7 @@ import type { CalcInput, CalcOutput } from "./parse";
 export function Calculator({ title, inputs, outputs }: { title?: string; inputs: CalcInput[]; outputs: CalcOutput[] }) {
   const inCard = useContext(InCard);
   const { values, set } = useContext(FenceValues);
-  const frame = inCard ? "my-2" : "glass glass-solid rounded-tile px-4 py-3.5 my-2";
+  const frame = inCard ? "my-2" : "surface rounded-tile px-4 py-3.5 my-2";
   const outputColumns = outputs.length === 1 ? "grid-cols-1" : "grid-cols-2";
 
   return (

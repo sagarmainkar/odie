@@ -22,7 +22,7 @@ export function TurnCard({ m }: { m: Media }) {
   const state = done ? "done" : m.state;
   const onPage = m.state === "captcha" || m.state === "social" || m.state === "pay";  // only the user can do these, on the page itself
   return (
-    <div className="glass rounded-tile p-3.5 flex flex-col gap-2.5">
+    <div className="surface rounded-tile p-3.5 flex flex-col gap-2.5">
       <div className="flex items-center gap-3">
         <Tile icon="lock" color={done ? "green" : "blue"} />
         <div className="flex-1 min-w-0">
@@ -58,7 +58,7 @@ export function PayCard({ m }: { m: Media }) {
   if (!link) return null;
   const { payee, amount } = upiDetails(link);
   return (
-    <a href={link} className="glass rounded-tile p-3.5 flex items-center gap-3 active:opacity-80">
+    <a href={link} className="surface rounded-tile p-3.5 flex items-center gap-3 active:opacity-80">
       <Tile icon="rupee" color="green" />
       <span className="flex-1 min-w-0">
         <b className="block text-body font-semibold leading-5">Pay {amount ? `₹${amount} ` : ""}in your UPI app</b>

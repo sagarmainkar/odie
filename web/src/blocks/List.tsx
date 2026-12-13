@@ -12,7 +12,7 @@ import { avatarColour, initialOf, rowLead } from "./rowAvatar";
  *  the page. */
 export function List({ title, ranked, items }: { title?: string; ranked: boolean; items: ListItem[] }) {
   const inCard = useContext(InCard);
-  const frame = inCard ? "my-2" : "glass glass-solid rounded-tile my-2 overflow-hidden";
+  const frame = inCard ? "my-2" : "surface rounded-tile my-2 overflow-hidden";
   return (
     <div className={frame}>
       {title && <div className={`${inCard ? "" : "px-4"} pt-3 pb-1 text-small font-bold text-muted`}><InlineText text={title} /></div>}

@@ -86,10 +86,10 @@ export function buttonsOf(need: Need): NeedAction[] {
 }
 
 const ICON_COLOUR: Partial<Record<IconName, TileColor>> = {
-  alert: "orange", rupee: "green", cal: "orange", heart: "pink", ticket: "violet", mail: "blue", bell: "yellow",
+  alert: "warn", rupee: "green", cal: "orange", heart: "pink", ticket: "violet", mail: "blue", bell: "yellow",
 };
 
-/** A card's tile colour from its icon: "rupee" -> "green", "alert" -> "orange"; an icon without one -> "ink". */
+/** A card's tile colour from its icon: "rupee" -> "green", "alert" -> "warn" (the warm tint); an icon without one -> "ink". */
 export function tileColour(icon: IconName): TileColor {
   return ICON_COLOUR[icon] ?? "ink";
 }

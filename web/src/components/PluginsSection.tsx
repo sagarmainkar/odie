@@ -19,7 +19,7 @@ function Chip({ status }: { status: string }) {
 function Group({ title, summary, children }: { title: string; summary?: string; children: React.ReactNode }) {
   return (
     <Collapse title={title} summary={summary}>
-      <div className="glass rounded-card overflow-hidden">{children}</div>
+      <div className="surface rounded-card overflow-hidden">{children}</div>
     </Collapse>
   );
 }

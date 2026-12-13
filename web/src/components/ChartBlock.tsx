@@ -111,7 +111,7 @@ function XYChart({ spec }: { spec: ChartSpec }) {
   const legend = spec.type === "combo" || (spec.type === "bar" && spec.series.length > 1) || (severalLines && !namedAtEnds);
   const wide = spec.type === "line" && n >= WIDE_FROM;
   return (
-    <figure className={`chart${wide ? " chart-wide" : ""} glass glass-solid rounded-card px-4 pt-4 pb-3 my-2`}>
+    <figure className={`chart${wide ? " chart-wide" : ""} surface rounded-card px-4 pt-4 pb-3 my-2`}>
       <Headline spec={spec} hover={hover} />
       <div ref={plot} className="relative mt-2">
         <svg ref={svg} width="100%" height={layout.H} viewBox={`0 0 ${layout.W} ${layout.H}`} className="chart-svg"
@@ -201,7 +201,7 @@ function XLabels({ spec, layout }: { spec: ChartSpec; layout: XYLayout }) {
 /** The grey card a chart (or a diagram) shows while its fence is still streaming in. */
 export function ChartPending() {
   return (
-    <div className="glass rounded-card p-4 my-2 flex flex-col gap-2" aria-label="Drawing chart">
+    <div className="surface rounded-card p-4 my-2 flex flex-col gap-2" aria-label="Drawing chart">
       <div className="h-4 w-32 rounded bg-well" />
       <div className="h-7 w-24 rounded bg-well" />
       <div className="h-[110px] rounded-control bg-well shimmer-bg" />

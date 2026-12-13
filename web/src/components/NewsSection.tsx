@@ -39,19 +39,19 @@ export function NewsSection() {
         <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-[18px] px-[18px]">
           {topics.map((t) => (
             <button key={t} onClick={() => setTopic(t)}
-              className={`chip h-9 px-4 text-ui ${t === current ? "bg-solid text-on-solid" : "chip-soft"}`}>{t}</button>
+              className={`chip min-h-9 px-4 text-ui ${t === current ? "bg-solid text-on-solid" : "chip-soft"}`}>{t}</button>
           ))}
         </div>
       )}
       {batch.items.length === 0 ? (
-        <div className="glass rounded-tile px-4 py-3.5 text-ui text-muted">News arrives every few hours. Tap refresh to fetch it now.</div>
+        <div className="surface rounded-tile px-4 py-3.5 text-ui text-muted">News arrives every few hours. Tap refresh to fetch it now.</div>
       ) : items.length === 0 ? (
-        <div className="glass rounded-tile px-4 py-3.5 text-ui text-muted">Nothing new here right now.</div>
+        <div className="surface rounded-tile px-4 py-3.5 text-ui text-muted">Nothing new here right now.</div>
       ) : (
         // A phone's cards run to the screen's edges; in a desktop's column they stay inside it, two at a time.
         <div className="flex gap-3 overflow-x-auto no-scrollbar -mx-[18px] px-[18px] lg:mx-0 lg:px-0 pb-2 snap-x snap-mandatory scroll-px-[18px] lg:scroll-px-0">
           {items.map((it) => (
-            <article key={it.link} className="glass glass-solid shrink-0 w-[78%] lg:w-[calc(50%-6px)] snap-start rounded-card p-2 pb-3 flex flex-col">
+            <article key={it.link} className="surface shrink-0 w-[78%] lg:w-[calc(50%-6px)] snap-start rounded-card p-2 pb-3 flex flex-col">
               <a href={it.link} target="_blank" rel="noreferrer" className="flex flex-col flex-1">
                 {it.image && <SafeImage src={it.image} className="h-[150px] w-full object-cover rounded-tile bg-well" />}
                 <div className="flex items-center gap-1.5 mx-2 mt-3 mb-1.5 text-caption font-bold text-muted min-w-0">

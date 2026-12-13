@@ -43,7 +43,7 @@ type Google = { client_configured: boolean; connected: boolean; email?: string; 
 type Dot = boolean | "warn" | "loading";
 
 function StatusDot({ ok }: { ok: Dot }) {
-  const c = ok === "loading" ? "bg-dim ring-surface-2" : ok === "warn" ? "bg-gold ring-gold-tint" : ok ? "bg-moss ring-moss-tint" : "bg-ember ring-ember-tint";
+  const c = ok === "loading" ? "bg-dim ring-surface-2" : ok === "warn" ? "bg-gold ring-gold-tint" : ok ? "bg-moss ring-moss-tint" : "bg-bad ring-bad-tint";
   return <span className={`w-2 h-2 rounded-full ring-2 shrink-0 ${c}`} />;
 }
 
@@ -73,7 +73,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
       <div className="section-label text-small leading-5 font-bold text-muted px-1.5">{title}</div>
-      <div className="glass rounded-card overflow-hidden">{children}</div>
+      <div className="surface rounded-card overflow-hidden">{children}</div>
     </section>
   );
 }
@@ -180,7 +180,7 @@ function AssistantSection() {
   }
   async function removePhoto() { await fetch(avatarUrl(pick), { method: "DELETE" }); personaChanged(); personalitiesChanged(); }
   return (
-    <section className="glass rounded-card px-4 pt-6 pb-4 flex flex-col items-center text-center gap-1">
+    <section className="surface rounded-card px-4 pt-6 pb-4 flex flex-col items-center text-center gap-1">
       {showsWhoLine(pick, personalities.list.length) && (
         <div className="w-full flex items-center justify-center gap-2 -mt-2 mb-2 text-small text-muted">
           <span>{whoLine(persona.name)}</span>
@@ -581,7 +581,7 @@ export function Settings() {
             <AssistantSection />
 
             {/* How the picked one talks: what the owner edits after a switch, so it sits right under who it is. */}
-            <div className="glass rounded-card overflow-hidden shrink-0 -mt-3">
+            <div className="surface rounded-card overflow-hidden shrink-0 -mt-3">
               <button onClick={() => setSoulOpen((v) => !v)} className="w-full text-left active:bg-well" aria-expanded={soulOpen}>
                 <Row icon={{ icon: "spark", color: "pink" }} ok={soul ? true : "loading"} title={`How ${picked.name} talks`} sub={soul?.custom ? "Your own words in use" : "The default personality"} chevron />
               </button>

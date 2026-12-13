@@ -35,7 +35,7 @@ export function DeckCard({ m }: { m: Media }) {
   const files = downloads(m);
   const title = (m.title || m.filename || "Deck").replace(/ · PowerPoint$/, "");
   return (
-    <div className="glass rounded-tile w-full max-w-[440px] overflow-hidden" data-media="deck">
+    <div className="surface rounded-tile w-full max-w-[440px] overflow-hidden" data-media="deck">
       <div className="flex items-center gap-3 px-3.5 pt-3 pb-2.5">
         <Tile icon="chart" color="orange" small />
         <span className="flex-1 min-w-0">

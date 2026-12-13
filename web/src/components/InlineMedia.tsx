@@ -11,7 +11,7 @@ export function PictureCard({ m }: { m: Media }) {
   const [open, setOpen] = useState(false);
   const name = m.filename || m.title;
   return (
-    <figure className="my-1 glass glass-solid rounded-tile p-2 max-w-[460px]" data-media="picture">
+    <figure className="my-1 surface rounded-tile p-2 max-w-[460px]" data-media="picture">
       <button type="button" onClick={() => setOpen(true)} aria-label={`Show ${name} larger`} className="block text-left">
         <img src={mediaUrl(m)} alt={name} loading="lazy" className="block max-w-full max-h-[360px] object-contain rounded-control bg-well" />
       </button>
@@ -38,7 +38,7 @@ export function PictureCard({ m }: { m: Media }) {
 export function VideoCard({ m }: { m: Media }) {
   const name = m.filename || m.title;
   return (
-    <figure className="my-1 glass glass-solid rounded-tile p-2 max-w-[460px]" data-media="video">
+    <figure className="my-1 surface rounded-tile p-2 max-w-[460px]" data-media="video">
       <video src={mediaUrl(m)} controls playsInline preload="metadata" className="block w-full max-h-[360px] rounded-control bg-black" aria-label={name} />
       <div className="flex items-center gap-2 pl-2 pr-1 pt-2 pb-1">
         <figcaption className="flex-1 min-w-0 text-small text-muted truncate">{name} · {size(m.size)}</figcaption>
@@ -52,7 +52,7 @@ export function VideoCard({ m }: { m: Media }) {
 export function AudioCard({ m }: { m: Media }) {
   const name = m.filename || m.title;
   return (
-    <figure className="my-1 glass glass-solid rounded-tile px-3 py-2.5 max-w-[460px]" data-media="audio">
+    <figure className="my-1 surface rounded-tile px-3 py-2.5 max-w-[460px]" data-media="audio">
       <div className="flex items-center gap-2 mb-1.5">
         <figcaption className="flex-1 min-w-0 text-ui font-semibold truncate">{name} <span className="font-normal text-muted">· {size(m.size)}</span></figcaption>
         <ShareFile file={m} />

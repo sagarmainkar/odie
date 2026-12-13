@@ -11,7 +11,7 @@ describe("needs", () => {
   });
   it("colours a card's tile by its icon", () => {
     expect(tileColour("rupee")).toBe("green");
-    expect(tileColour("alert")).toBe("orange");
+    expect(tileColour("alert")).toBe("warn");  // a warning keeps a warm tile
     expect(tileColour("photo")).toBe("ink");
   });
   it("warns only for overdue", () => {

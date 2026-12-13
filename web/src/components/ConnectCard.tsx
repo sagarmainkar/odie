@@ -16,7 +16,7 @@ export function ConnectCard({ since }: { since?: number }) {
     return () => window.removeEventListener("odie:google-connected", on);
   }, []);
   return (
-    <div className="glass rounded-tile px-4 py-3.5 flex items-center gap-3">
+    <div className="surface rounded-tile px-4 py-3.5 flex items-center gap-3">
       <span className="w-10 h-10 rounded-control grid place-items-center bg-[#e8f0fe] text-[#1a73e8] shrink-0"><Icon name={done ? "check" : "mail"} size={20} /></span>
       <div className="flex-1 min-w-0">
         <b className="text-body font-semibold block">{done ? "Google connected" : "Connect Google"}</b>

@@ -4,6 +4,8 @@ import { loadSample, type ChatTurn, type SavedChat } from "../blocks/eval/chats"
 import { Steps } from "../components/Steps";
 import { ChatActions } from "../blocks/ChatActions";
 import { ReplyText } from "./Chat";
+import { FoldedRun } from "../components/FoldedRun";
+import { countLine, foldsUp, runsByKind } from "../folds";
 
 /** #sample: one made-up conversation (evals/sample), turn by turn, drawn by the chat's own Markdown and blocks: what
  *  Odie can show, at a glance. Nobody in it is real. A tap on a row or a button says what it would ask the chat. */
@@ -34,22 +36,36 @@ export function SampleChat() {
   );
 }
 
-/** One turn: the user's bubble, the steps folded into one line as the chat shows them, then the reply. */
+/** One turn: the user's bubble, the steps folded into one line as the chat shows them, what it made (a run of one kind
+ *  folded into a line with its count), then the reply. */
 function ChatTurnView({ turn }: { turn: ChatTurn }) {
+  const runs = runsByKind(turn.media, (m) => m.kind ?? "file");
+  const joined = turn.tools.length > 0 ? runs.find((run) => foldsUp(run.items.length)) : undefined;
   return (
     <section className="flex flex-col gap-2.5" aria-label={`Turn ${turn.n}`}>
       <div className="ml-auto max-w-[80%] w-fit">
         <div className="bubble-me rounded-card rounded-br-inner px-4 py-3 text-body leading-[1.5] whitespace-pre-wrap break-words">{turn.user}</div>
       </div>
-      <Steps tools={turn.tools.map((t) => ({ name: t.tool, done: true }))} running={false} />
-      {turn.media.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {turn.media.map((m, i) => (
-            <span key={`m${i}`} className="chip chip-good max-w-full"><span className="truncate">Made a {m.kind ?? "file"}{m.title ? `: ${m.title}` : ""}</span></span>
-          ))}
-        </div>
-      )}
+      {/* What it made, by kind: a run big enough to fold joins the steps line ("26 steps · 8 screenshots"), as the
+          chat joins a reply's screenshots; any other run folds on its own line or shows as chips. */}
+      <Steps tools={turn.tools.map((t) => ({ name: t.tool, done: true }))} running={false}
+        more={joined ? { label: countLine(joined.kind, joined.items.length), detail: chipsOf(joined) } : undefined} />
+      {runs.filter((run) => run !== joined).map((run) => {
+        if (!foldsUp(run.items.length)) return <div key={run.kind}>{chipsOf(run)}</div>;
+        return <FoldedRun key={run.kind} label={countLine(run.kind, run.items.length)}>{chipsOf(run)}</FoldedRun>;
+      })}
       {turn.reply ? <ReplyText text={turn.reply} /> : <div className="px-1 text-small text-muted">No reply</div>}
     </section>
+  );
+}
+
+/** A run of what a turn made, as one chip each: "Made a screenshot: kayak.com · SFO to SEA". */
+function chipsOf(run: { kind: string; items: ChatTurn["media"] }) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {run.items.map((m, i) => (
+        <span key={`m${i}`} className="chip chip-good max-w-full"><span className="truncate">Made a {run.kind}{m.title ? `: ${m.title}` : ""}</span></span>
+      ))}
+    </div>
   );
 }

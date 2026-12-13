@@ -11,9 +11,10 @@
   --color-ink-2: var(--t-ink-2);
   --color-muted: var(--t-muted);
   --color-dim: var(--t-dim);
-  --color-ember: var(--t-action);
-  --color-ember-2: var(--t-action);
-  --color-on-ember: var(--t-on-solid);
+  /* "ember" is the main-action colour that buttons, play buttons and count badges have always used: the accent. */
+  --color-ember: var(--t-accent);
+  --color-ember-2: var(--t-accent);
+  --color-on-ember: var(--t-on-accent);
   --color-ember-ink: var(--t-brand-text);
   --color-ember-text: var(--t-brand-text);
   --color-ember-tint: var(--t-brand-tint);
@@ -36,6 +37,10 @@
   --color-bubble: var(--t-bubble);
   --color-on-bubble: var(--t-ink);
   --color-overlay: var(--t-overlay);
+  --color-raised: var(--t-raised);
+  --color-hairline: var(--t-hairline);
+  --color-accent: var(--t-accent);
+  --color-on-accent: var(--t-on-accent);
   --shadow-card: var(--t-shadow-card);
   --ease-out: cubic-bezier(.2,.8,.2,1);
   --font-display: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, sans-serif;
@@ -54,11 +59,12 @@
   --text-display: 27px;     /* greetings, the assistant's name */
   --text-display-lg: 31px;  /* big numbers: a balance, a chart's headline */
 
-  /* The corner scale, plus rounded-full for pills and circles. */
-  --radius-inner: 10px;     /* segments, small tiles, pieces inside a card */
-  --radius-control: 14px;   /* buttons, fields, voice tiles */
-  --radius-tile: 20px;      /* cards inside the chat and on Today */
-  --radius-card: 26px;      /* the glass cards and sheets */
+  /* The corner scale, plus rounded-full for pills and circles. Each step is smaller than the one that holds it, so a
+     piece inside a card has a tighter corner than the card. */
+  --radius-inner: 8px;      /* segments, small tiles, pieces inside a card */
+  --radius-control: 12px;   /* buttons, fields, voice tiles */
+  --radius-tile: 16px;      /* cards inside the chat and on Today */
+  --radius-card: 22px;      /* the glass cards and sheets */
 }
 
 /* One design whose colours follow the time of day (theme.ts sets data-tod). Day tokens are the base. */
@@ -69,12 +75,17 @@
   /* Muted text reaches 4.5:1 and dim 3:1 on a white card and on every light ground (textContrast.test.ts). */
   --t-ink: #1C1B22; --t-ink-2: #3C3A45; --t-muted: #6E6B78; --t-dim: #8C8898;
   --t-brand: #7D8CFF; --t-brand-text: #5B62E8; --t-brand-tint: rgba(125,140,255,.14); --t-on-brand: #FFFFFF;
-  --t-action: #1C1B22; --t-solid: #1C1B22; --t-on-solid: #FFFFFF;
+  --t-solid: #1C1B22; --t-on-solid: #FFFFFF;
   --t-bubble: linear-gradient(150deg, #EEF0FF, #F4EAFF);
   --t-good: #22B07D; --t-good-tint: rgba(34,176,125,.12);
   --t-warn: #E79217; --t-warn-ink: #8A560A; --t-warn-tint: rgba(255,178,63,.16);
   --t-bad: #C2456A; --t-bad-tint: rgba(238,127,154,.16);
   --t-overlay: rgba(247,243,238,.72);
+  /* A soft surface (.surface): one step lighter than the page under it, a hairline edge, no shadow. Half-clear, so the
+     time of day's wash still tints it. The accent is the face's violet, deep enough for white on it (5.6:1): it marks
+     the one main action on a screen (send, the mic while it listens, a primary button). */
+  --t-raised: rgba(255,255,255,.5); --t-hairline: rgba(40,28,16,.09);
+  --t-accent: #5158D8; --t-on-accent: #FFFFFF;
   --t-shadow-card: 0 1px 1px rgba(60,40,20,.03), 0 22px 44px -26px rgba(80,50,25,.30);
   --t-iris: linear-gradient(135deg, #7D8CFF, #B08BFF 55%, #FF9CC8);
   --t-host-b: #EE7F9A; --t-host-b-text: #C2456A;
@@ -102,12 +113,16 @@
   --t-host-b-text: #FFA3B8;
   --t-cast-3-text: #7EE2D2; --t-cast-4-text: #FFC27A; --t-cast-5-text: #C9B0FF; --t-cast-6-text: #8CC8FF;
   --t-cast-7-text: #B9E58A; --t-cast-8-text: #FFAD94;
-  --t-action: #F3F1F8; --t-solid: #F3F1F8; --t-on-solid: #15131D;
+  --t-solid: #F3F1F8; --t-on-solid: #15131D;
   --t-bubble: linear-gradient(150deg, #2E2F5E, #3B2B5C);
   --t-good: #4FD6A2; --t-good-tint: rgba(79,214,162,.14);
   --t-warn: #FFB54A; --t-warn-ink: #FFCF85; --t-warn-tint: rgba(255,181,74,.14);
   --t-bad: #FFA3B8; --t-bad-tint: rgba(238,127,154,.18);
   --t-overlay: rgba(17,15,24,.72);
+  /* At night the soft surface is a faint lift of white over the dark wash, and the accent a light violet with dark
+     ink on it (8.6:1), which reads on the dark page better than a deep violet would. */
+  --t-raised: rgba(255,255,255,.05); --t-hairline: rgba(255,255,255,.09);
+  --t-accent: #A3ABFF; --t-on-accent: #15131D;
   --t-shadow-card: 0 1px 0 rgba(255,255,255,.03) inset, 0 24px 48px -26px rgba(0,0,0,.7);
   color-scheme: dark;
 }
@@ -192,8 +207,8 @@ input, button, textarea { font-family: inherit; }
 .md .table-wrap th:first-child, .md .table-wrap td:first-child { padding-left: 0; }
 .md .table-wrap th:last-child, .md .table-wrap td:last-child { padding-right: 0; text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
 .md .table-wrap tr:last-child td { border-bottom: 0; }
-/* Cards inside a bubble sit nearly edge to edge */
-.md figure.chart, .md figure.imgs, .md .blocks { margin-left: -10px; margin-right: -10px; touch-action: pan-x pan-y pinch-zoom; }
+/* A reply is text on the page (no bubble), so its drawn blocks line up with its words. */
+.md figure.chart, .md figure.imgs, .md .blocks { touch-action: pan-x pan-y pinch-zoom; }
 /* The large view of a block (components/Enlarge.tsx): the same block, bigger type, wide tables scroll sideways */
 .enlarged .md, .enlarged .blocks { font-size: 17px; }
 .enlarged .blocks table, .enlarged .md table { font-size: 16px; }
@@ -237,31 +252,39 @@ input, button, textarea { font-family: inherit; }
 @keyframes drift3 { 50% { transform: translate(8vw, -6vh) scale(1.1); } }
 
 /* ---------- surfaces ---------- */
+/* The soft surface: what a drawn block (a timeline, a table, a chart) and the composer sit on. A tone one step lighter
+   than the page and a hairline edge, no shadow. In the components layer, so a bg-* or border-* class on the same
+   element still wins (an approval's warm tint, say). */
+@layer components {
+  .surface { background: var(--t-raised); border: 1px solid var(--t-hairline); }
+}
 .glass { background: var(--t-surface); -webkit-backdrop-filter: blur(24px) saturate(170%); backdrop-filter: blur(24px) saturate(170%); border: 1px solid var(--t-edge); box-shadow: var(--t-shadow-card); }
 .glass-solid { background: var(--t-surface-2); }
-.pill { height: 44px; min-width: 44px; padding: 0 14px; border-radius: 99px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--t-surface); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border: 1px solid var(--t-edge); box-shadow: var(--t-shadow-card); font-weight: 600; font-size: 14.5px; color: var(--t-ink); transition: transform .15s var(--ease-out); }
+/* Buttons. A plain .pill is the quiet one (a secondary action: Later, Not now, a header icon): a soft grey well, no
+   edge, no shadow, never a white pill; blurred, so one that floats over the page (Jump to latest) still reads. .pill-solid is a
+   card's one main action, in the accent. .pill-flat sits in a well with no edge. */
+.pill { height: 44px; min-width: 44px; padding: 0 14px; border-radius: 99px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--t-well); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border: 1px solid transparent; box-shadow: none; font-weight: 600; font-size: 14.5px; color: var(--t-ink); transition: transform .15s var(--ease-out); }
 .pill:active { transform: scale(.96); }
 .pill:disabled { opacity: .5; }
 .pill-flat { box-shadow: none; background: var(--t-well); border-color: transparent; }
-.pill-solid { background: var(--t-solid); color: var(--t-on-solid); border-color: transparent; }
+.pill-solid { background: var(--t-accent); color: var(--t-on-accent); border-color: transparent; }
 .chip { height: 26px; padding: 0 10px; border-radius: 99px; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
 .chip-good { background: var(--t-good-tint); color: var(--t-good); }
 .chip-warn { background: var(--t-warn-tint); color: var(--t-warn-ink); }
 .chip-soft { background: var(--t-well); color: var(--t-ink-2); }
 .bg-iris { background: var(--t-iris); }
-.bubble-me { background: var(--t-bubble); border: 1px solid var(--t-edge); box-shadow: 0 14px 30px -22px rgba(90,80,200,.5); color: var(--t-ink); }
+.bubble-me { background: var(--t-bubble); border: 1px solid var(--t-hairline); color: var(--t-ink); }
 .serif { font-family: "Instrument Serif", Georgia, serif; font-style: italic; font-weight: 400; letter-spacing: 0; }
 .rise { animation: rise .6s var(--ease-out) both; }
 @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
 
-/* ---------- tiles: glossy spheres ---------- */
-.tile { --a: #74b0ff; --b: #3b66ff; width: 44px; height: 44px; flex: 0 0 auto; border-radius: 50%; display: grid; place-items: center; color: #fff;
-  background: radial-gradient(circle at 32% 26%, color-mix(in srgb, var(--a) 40%, white) 0, var(--a) 38%, var(--b) 100%);
-  box-shadow: inset 0 2px 3px rgba(255,255,255,.55), inset 0 -4px 8px rgba(0,0,0,.12), 0 10px 18px -8px var(--b); }
+/* ---------- tiles: a line icon in a soft-tinted circle ---------- */
+/* One calm style for every tile (where a thing comes from: mail, calendar, a note…), as on the timeline: the brand's
+   tint with its ink. The colour names Tile.tsx passes (tile-blue, tile-orange…) no longer change the look; only a
+   warning (tile-warn) keeps a warm tint. */
+.tile { width: 40px; height: 40px; flex: 0 0 auto; border-radius: 50%; display: grid; place-items: center; background: var(--t-brand-tint); color: var(--t-brand-text); }
 .tile-sm { width: 32px; height: 32px; }
-.tile-blue { --a: #74b0ff; --b: #3b66ff; } .tile-orange { --a: #ffb36b; --b: #ff7430; } .tile-violet { --a: #c7a0ff; --b: #8455ff; }
-.tile-yellow { --a: #ffd970; --b: #ffaa1c; } .tile-green { --a: #7fe6b4; --b: #20b679; } .tile-pink { --a: #ffa3c4; --b: #ff5490; }
-.tile-ink { --a: #6b6878; --b: #24222c; }
+.tile-warn { background: var(--t-warn-tint); color: var(--t-warn-ink); }
 
 /* ---------- a story's talking bars ---------- */
 /* Beside the speaker's name above a story's faces: three bars in the speaker's colour bounce like a sound meter while
@@ -324,10 +347,6 @@ input, button, textarea { font-family: inherit; }
   .wash i, .orb, .orb-halo::after, .face-eye, .face-pupil, .face-ring, .face-mouth, .rise, .av, .av-halo::after { animation: none !important; }
 }
 
-/* Today's day bands, dimmed for the night wash */
-:root[data-tod="night"] .band-m { background-image: linear-gradient(160deg, rgba(60,140,110,.28), rgba(60,140,110,.08)); }
-:root[data-tod="night"] .band-a { background-image: linear-gradient(160deg, rgba(70,110,200,.3), rgba(70,110,200,.08)); }
-:root[data-tod="night"] .band-e { background-image: linear-gradient(160deg, rgba(120,90,210,.3), rgba(120,90,210,.08)); }
 
 /* The morning hello above today's chat (MorningCard.tsx): a sky for the weather and a warm wash for the nudge, by day;
    deep, quiet tones of the same at night. */
@@ -397,10 +416,11 @@ figure.chart:not(.chart-wide) { max-width: 720px; }
 @keyframes tooltip-in-below { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .tooltip { animation: none; } }
 
-/* Up next cards: the kind's pastel by day, its jewel tone at night; text follows the theme's ink. */
-.kind-card { background: linear-gradient(160deg, var(--ka) 0%, var(--kb) 100%); border-color: rgba(255,255,255,.7); }
-.kind-inner { background: rgba(255,255,255,.65); border-color: rgba(255,255,255,.8); }
-.kind-chip { background: rgba(255,255,255,.7); }
+/* Up next cards: the soft surface like every card, the date in a quiet well inside it; the kind is said by its chip
+   and its drawing. A card with a photo keeps the photo under its veil (below). */
+.kind-card { background: var(--t-raised); border-color: var(--t-hairline); }
+.kind-inner { background: var(--t-well); border-color: transparent; }
+.kind-chip { background: var(--t-well); }
 /* Where an item came from (SourceBadges): a small white chip with the source's own colour, readable on any card */
 .badge-mark { display: inline-flex; align-items: center; justify-content: center; height: 18px; min-width: 18px; padding: 0 3px;
   border-radius: 999px; background: rgba(255,255,255,.92); box-shadow: 0 1px 2px rgba(40,30,70,.18); text-shadow: none; }
@@ -408,8 +428,7 @@ figure.chart:not(.chart-wide) { max-width: 720px; }
 .badge-icloud { color: #1a73e8; }
 .badge-app { padding: 0 6px; font-size: 10px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: #3c3450; }
 /* A card the watch marked done (odie.watch.bills): a bill paid or an order delivered turns green; cancelled goes grey */
-.kind-card.is-done { background: linear-gradient(160deg, #e3f7e8 0%, #bfe9cc 100%); }
-:root[data-tod="night"] .kind-card.is-done { background: linear-gradient(160deg, #18392a 0%, #0f2a1d 100%); }
+.kind-card.is-done { background: var(--t-good-tint); }
 .done-stamp { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 9px 0 7px; border-radius: 999px;
   font-size: 11.5px; font-weight: 700; color: #fff; background: #1f9d55; text-shadow: none; }
 .done-stamp.done-cancelled { background: #7a7488; }
@@ -423,9 +442,6 @@ figure.chart:not(.chart-wide) { max-width: 720px; }
   --color-ember-text: #ffd9a3; text-shadow: 0 1px 0 rgba(255,255,255,.18), 0 2px 10px rgba(0,0,0,.45); }
 .has-photo .kind-inner { background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.32); }
 .has-photo .kind-chip { background: rgba(255,255,255,.85); color: #2a2238; text-shadow: none; }
-:root[data-tod="night"] .kind-card { background: linear-gradient(160deg, var(--kda) 0%, var(--kdb) 100%); border-color: rgba(255,255,255,.08); }
-:root[data-tod="night"] .kind-inner { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.1); }
-:root[data-tod="night"] .kind-chip { background: rgba(255,255,255,.12); }
 :root[data-tod="night"] .has-photo .kind-inner { background: rgba(0,0,0,.24); border-color: rgba(255,255,255,.14); }
 :root[data-tod="night"] .has-photo .kind-chip { background: rgba(255,255,255,.85); }
 
@@ -451,6 +467,10 @@ figure.chart:not(.chart-wide) { max-width: 720px; }
 .blocks a.block-tap { color: inherit; text-decoration: none; }
 /* A board stops at a comfortable reading width on a wide screen instead of stretching across it. */
 .blocks { max-width: 1100px; }
+
+/* The chat's header buttons (Back, Threads, Refresh) are bare icons on the header's band, not white pills: the screen
+   keeps its one solid colour for Send. Newspaper keeps its ruled boxes (its .pill rule is more specific). */
+.chat-head .pill { background: transparent; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 
 /* Desktop chat (1024px and up, layout.ts): the header, the conversation and the composer share one centred reading
    column, 784px of text at most, so tables and timelines have room and lines stay readable. The scrolling area itself
@@ -506,12 +526,14 @@ figure.chart:not(.chart-wide) { max-width: 720px; }
   --t-well: rgba(0,0,0,.05); --t-line: rgba(0,0,0,.13); --t-line-2: rgba(0,0,0,.26);
   --t-ink: #000000; --t-ink-2: #262626; --t-muted: #595959; --t-dim: #747474;
   --t-brand: #000000; --t-brand-text: #000000; --t-brand-tint: rgba(0,0,0,.08); --t-on-brand: #F3F2EE;
-  --t-action: #000000; --t-solid: #000000; --t-on-solid: #F3F2EE;
+  --t-solid: #000000; --t-on-solid: #F3F2EE;
   --t-bubble: #E7E5DF; --t-iris: #000000;
   --t-good: #262626; --t-good-tint: rgba(0,0,0,.06);
   --t-warn: #B0141C; --t-warn-ink: #B0141C; --t-warn-tint: rgba(176,20,28,.07);
   --t-bad: #B0141C; --t-bad-tint: rgba(176,20,28,.07);
   --t-overlay: rgba(243,242,238,.96); --t-shadow-card: none;
+  /* The soft surface is the lighter sheet in a ruled box, as Newspaper's blocks always were; the accent is the ink. */
+  --t-raised: #FBFAF7; --t-hairline: rgba(0,0,0,.26); --t-accent: #000000; --t-on-accent: #F3F2EE;
   --paper-face: #8F8B82;
   --font-body: "Newsreader Variable", "Newsreader", "Iowan Old Style", "Charter", "Georgia", serif;
   --font-display: "Fraunces Variable", "Fraunces", "Iowan Old Style", "Georgia", "Times New Roman", serif;
@@ -524,12 +546,13 @@ figure.chart:not(.chart-wide) { max-width: 720px; }
   --t-well: rgba(236,229,214,.07); --t-line: rgba(236,229,214,.14); --t-line-2: rgba(236,229,214,.28);
   --t-ink: #ECE5D6; --t-ink-2: #D8D1C2; --t-muted: #A9A294; --t-dim: #878174;
   --t-brand: #ECE5D6; --t-brand-text: #ECE5D6; --t-brand-tint: rgba(236,229,214,.12); --t-on-brand: #1E1D1B;
-  --t-action: #ECE5D6; --t-solid: #ECE5D6; --t-on-solid: #1E1D1B;
+  --t-solid: #ECE5D6; --t-on-solid: #1E1D1B;
   --t-bubble: #2E2D2A; --t-iris: #ECE5D6;
   --t-good: #D8D1C2; --t-good-tint: rgba(236,229,214,.08);
   --t-warn: #F08A7E; --t-warn-ink: #F08A7E; --t-warn-tint: rgba(240,138,126,.1);
   --t-bad: #F08A7E; --t-bad-tint: rgba(240,138,126,.1);
   --t-overlay: rgba(30,29,27,.96); --t-shadow-card: none;
+  --t-raised: #282724; --t-hairline: rgba(236,229,214,.28); --t-accent: #ECE5D6; --t-on-accent: #1E1D1B;
   --paper-face: #A29E95;
   --code-keyword: #F08A7E; --code-string: #C9C2B3; --code-number: #E2C08D; --code-comment: #878174; --code-title: #ECE5D6; --code-name: #D8D1C2;
   color-scheme: dark;
@@ -557,6 +580,8 @@ figure.chart:not(.chart-wide) { max-width: 720px; }
 /* Cards: thin square boxes on the paper. */
 :root[data-style="paper"] .glass { background: var(--t-surface); -webkit-backdrop-filter: none; backdrop-filter: none; border: 1px solid var(--t-line-2); box-shadow: none; border-radius: 2px; }
 :root[data-style="paper"] .glass-solid { background: var(--t-surface-2); }
+/* The soft surface is square on paper too, a pill-shaped one (a voice memo) included, as .glass always was. */
+:root[data-style="paper"] .surface { border-radius: 2px; }
 :root[data-style="paper"] .pill { border-radius: 2px; background: var(--t-surface); -webkit-backdrop-filter: none; backdrop-filter: none; border: 1px solid var(--t-line-2); box-shadow: none; font-weight: 600; }
 :root[data-style="paper"] .pill-flat { background: var(--t-well); border-color: transparent; }
 :root[data-style="paper"] .tooltip { border-radius: 2px; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }

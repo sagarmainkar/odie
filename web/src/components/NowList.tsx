@@ -81,7 +81,7 @@ export function NowList({ who, initial, editWith, onSaved, onClosed }: {
         )}
       </div>
       {editing === null && got.lines.length > 0 && (
-        <ol className="glass rounded-card px-4 py-2">
+        <ol className="surface rounded-card px-4 py-2">
           {got.lines.map((line, i) => (
             <li key={i} className={`flex gap-3 py-2 ${i ? "border-t border-line" : ""}`}>
               <span className="serif text-title leading-[22px] text-dim w-4 shrink-0 tabular-nums" aria-hidden="true">{i + 1}</span>
@@ -91,7 +91,7 @@ export function NowList({ who, initial, editWith, onSaved, onClosed }: {
         </ol>
       )}
       {editing === null && got.lines.length === 0 && (
-        <div className="glass rounded-card px-4 py-3.5 flex flex-col gap-3">
+        <div className="surface rounded-card px-4 py-3.5 flex flex-col gap-3">
           <div className="text-ui text-muted">A few lines on what matters to you now help {who} judge what needs you, and what can wait.</div>
           <div className="flex gap-2 flex-wrap">
             <button type="button" onClick={() => void draft()} disabled={busy !== ""}
@@ -101,7 +101,7 @@ export function NowList({ who, initial, editWith, onSaved, onClosed }: {
         </div>
       )}
       {editing !== null && (
-        <div className="glass glass-solid rounded-card px-3 py-3 flex flex-col gap-2" aria-label="Edit your Now list">
+        <div className="surface rounded-card px-3 py-3 flex flex-col gap-2" aria-label="Edit your Now list">
           {answering !== null && <div className="text-small text-muted px-1">{who}'s proposal: change what you like, then save.</div>}
           {editing.map((line, i) => (
             <div key={i} className="flex items-center gap-1">

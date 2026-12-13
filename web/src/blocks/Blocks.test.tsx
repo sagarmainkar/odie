@@ -40,7 +40,7 @@ describe("drawing the new blocks", () => {
     const html = draw([{ type: "section", title: "Cafés", children: [{ type: "list", ranked: true, items: ["Third Wave", "Dyu"] }] }]);
     expect(html).toContain(">1<");
     expect(html).toContain(">2<");
-    expect(html.match(/glass glass-solid/g)?.length).toBe(1);  // only the section's card
+    expect(html.match(/"surface /g)?.length).toBe(1);  // only the section's card
   });
   it("draws a collapsed section closed, title showing", () => {
     const html = draw([{ type: "section", title: "Packing", collapsed: true, children: [{ type: "text", text: "Hidden until tapped" }] }]);
@@ -132,5 +132,40 @@ describe("boards", () => {
       { type: "chart", kind: "line", x: ["Jan", "Feb"], series: [{ data: [1, 2] }] }] }]);
     expect(html).toContain("items-start");
     expect(html).not.toContain("[&amp;&gt;*]:h-full");
+  });
+});
+
+describe("drawing a timeline", () => {
+  const html = draw([{ type: "timeline", title: "The valley", groups: [
+    { label: "Day 1 · Fri 21 May", items: [
+      { time: "07:00", title: "Leave home", place: "San Francisco", note: "Coffee halfway.", icon: "sun" },
+      { time: "11:30", title: "Park entrance" },
+      { time: "14:00", title: "Lower falls walk", icon: "walk" },
+    ] },
+    { label: "Monday", items: [{ time: "09:00", title: "Swim" }] },
+  ] }]);
+  it("sits on the soft surface, not a white glass card", () => {
+    expect(html).toContain('class="surface rounded-card');
+    expect(html).not.toContain("glass");
+  });
+  it("puts the day's name in a dark chip with its words beside it", () => {
+    expect(html).toContain('bg-solid text-on-solid px-2.5 py-[3px] text-small leading-[18px] font-semibold">Day 1<');
+    expect(html).toContain('text-muted">Fri 21 May<');
+    expect(html).toContain(">Monday<");
+  });
+  it("links the stops of a day with a rail, none after a day's last stop", () => {
+    expect(html.match(/data-stop/g)).toHaveLength(4);
+    expect(html.match(/data-rail/g)).toHaveLength(2);  // day 1: three stops, two links; Monday: one stop, none
+  });
+  it("draws times in even digits, the title bold, the place under a pin and the note on its own line", () => {
+    expect(html).toContain("tabular-nums text-muted pt-[5px]\">07:00<");
+    expect(html).toContain('font-bold">Leave home<');
+    expect(html).toContain("San Francisco</div>");
+    expect(html).toContain('text-ink-2 mt-0.5">Coffee halfway.<');
+  });
+  it("leaves out the time column when no stop has a time", () => {
+    const untimed = draw([{ type: "timeline", groups: [{ label: "Pack", items: [{ title: "Boots" }, { title: "Rain jacket" }] }] }]);
+    expect(untimed).toContain("grid-cols-[28px_minmax(0,1fr)]");
+    expect(untimed).not.toContain("tabular-nums");
   });
 });

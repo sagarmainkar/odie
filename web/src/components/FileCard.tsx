@@ -21,7 +21,7 @@ export function FileCard({ m }: { m: Media }) {
   const [reading, setReading] = useState(false);
   if (opensInReader(name)) {
     return (
-      <div data-media="file" className="glass rounded-tile flex items-center gap-2 pl-3.5 pr-3 py-3 w-full max-w-[380px]">
+      <div data-media="file" className="surface rounded-tile flex items-center gap-2 pl-3.5 pr-3 py-3 w-full max-w-[380px]">
         <button type="button" onClick={() => setReading(true)} aria-label={`Read ${name}, ${typeLabel(kind)}, ${size(m.size)}`}
           className="flex-1 min-w-0 flex items-center gap-3 text-left active:opacity-70">
           <Tile icon={icon} color={color} small />
@@ -37,7 +37,7 @@ export function FileCard({ m }: { m: Media }) {
     );
   }
   return (
-    <div data-media="file" className="glass rounded-tile flex items-center gap-2 pl-3.5 pr-3 py-3 w-full max-w-[380px]">
+    <div data-media="file" className="surface rounded-tile flex items-center gap-2 pl-3.5 pr-3 py-3 w-full max-w-[380px]">
       <a href={mediaUrl(m)} download={name} aria-label={`Download ${name}, ${typeLabel(kind)}, ${size(m.size)}`}
         className="flex-1 min-w-0 flex items-center gap-3 active:opacity-70">
         <Tile icon={icon} color={color} small />

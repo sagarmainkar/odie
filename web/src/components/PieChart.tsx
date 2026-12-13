@@ -94,7 +94,7 @@ export function PieChart({ spec }: { spec: ChartSpec }) {
   const headlineTitle = headline.full !== headline.value ? headline.full : undefined;
 
   return (
-    <figure className="chart chart-pie glass glass-solid rounded-card px-4 pt-4 pb-3 my-2">
+    <figure className="chart chart-pie surface rounded-card px-4 pt-4 pb-3 my-2">
       <figcaption className="text-small font-semibold text-muted truncate">{spec.title ?? spec.series[0].name ?? "Chart"}</figcaption>
       {!donut && (
         <div className="flex items-baseline gap-2 mt-0.5 min-w-0">

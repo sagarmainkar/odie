@@ -104,7 +104,7 @@ export function ApprovalCard({ a, onDecided, showResult = true }: { a: Approval;
     const ok = status === "approved";
     return (
       <motion.div layout transition={{ duration: 0.24, ease: EASE }}
-        className={`glass rounded-tile px-3.5 py-3 flex flex-col gap-1 ${ok ? "bg-[linear-gradient(160deg,var(--t-good-tint),transparent_70%)]" : ""}`}>
+        className={`surface rounded-tile px-3.5 py-3 flex flex-col gap-1 ${ok ? "bg-[linear-gradient(160deg,var(--t-good-tint),transparent_70%)]" : ""}`}>
         <div className="flex items-center gap-2.5">
           <Tile icon={ok ? "check" : "x"} color={ok ? "green" : "ink"} small />
           <span className="text-ui text-muted flex-1 min-w-0 truncate"><b className={`font-bold ${ok ? "text-good" : "text-ink-2"}`}>{st.label}</b> · {a.summary}</span>
@@ -121,7 +121,7 @@ export function ApprovalCard({ a, onDecided, showResult = true }: { a: Approval;
   const banner = "flex items-start gap-2 bg-warn-tint rounded-2xl px-3 py-2 text-small leading-[18px] text-ink-2";
   return (
     <motion.div layout initial={{ opacity: 0, y: 12, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.24, ease: EASE }}
-      className={`glass rounded-card p-4 flex flex-col gap-3 bg-[linear-gradient(160deg,var(--t-warn-tint),transparent_70%)] ${careful ? "!border-gold" : "!border-[rgba(255,178,63,.35)]"}`}>
+      className={`surface rounded-card p-4 flex flex-col gap-3 bg-[linear-gradient(160deg,var(--t-warn-tint),transparent_70%)] ${careful ? "!border-gold" : "!border-[rgba(255,178,63,.35)]"}`}>
       <div className="flex items-center gap-3">
         <Tile icon={tile.icon} color={tile.color} />
         <div className="flex-1 min-w-0">

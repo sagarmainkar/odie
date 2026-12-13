@@ -43,7 +43,7 @@ export function ProvidersSection() {
 
   return (
     <Collapse title="Providers" summary={rows ? `${rows.filter((r) => r.connected).length} on` : undefined}>
-      <div className="glass rounded-card overflow-hidden">
+      <div className="surface rounded-card overflow-hidden">
         {rows === null && <div className="px-4 py-3.5 text-ui text-muted">Loading…</div>}
         {rows?.map((p) => {
           const look = LOOK[p.id] ?? { icon: "globe" as IconName, color: "violet" as TileColor };

@@ -13,7 +13,7 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
   return (
     <Tooltip label={done === "failed" ? "Couldn't copy: select the text instead" : label}>
       <button type="button" aria-label={done === "failed" ? "Couldn't copy" : label}
-        className="hit w-7 h-7 rounded-full flex items-center justify-center text-muted active:text-ink" onClick={() => void copy()}>
+        className="w-9 h-9 rounded-full flex items-center justify-center text-muted active:text-ink" onClick={() => void copy()}>
         {done === "copied" ? <span className="text-moss-text"><Icon name="check" size={16} /></span>
           : done === "failed" ? <span className="text-ember-text"><Icon name="x" size={16} /></span>
           : <Icon name="copy" size={16} />}

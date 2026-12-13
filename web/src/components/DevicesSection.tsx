@@ -62,13 +62,13 @@ export function DevicesSection() {
     <section className="flex flex-col gap-2">
       <div className="section-label text-small leading-5 font-bold text-muted px-1.5">Devices</div>
       {status && !status.on && (
-        <div className="glass rounded-card px-4 py-3.5 flex flex-col gap-2.5">
+        <div className="surface rounded-card px-4 py-3.5 flex flex-col gap-2.5">
           <div className="text-body font-semibold">Turn on device pairing</div>
           <div className="text-small leading-[19px] text-muted">Right now anyone who can reach this address can use Odie. With pairing on, only the devices you pair can. Pair your phone first (Add a device), then turn it on here: this browser is paired as you do.</div>
           <button disabled={busy} onClick={() => turn(true)} className="pill pill-solid h-10 text-ui shadow-none self-start">Turn on</button>
         </div>
       )}
-      <div className="glass rounded-card overflow-hidden">
+      <div className="surface rounded-card overflow-hidden">
         {list === null && <div className="px-4 py-3.5 text-ui text-muted">Loading…</div>}
         {list?.length === 0 && <div className="px-4 py-3.5 text-ui text-muted">No device is paired yet.</div>}
         {list?.map((d) => (

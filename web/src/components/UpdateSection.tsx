@@ -31,12 +31,12 @@ export function UpdateSection({ version }: { version: string | undefined }) {
   else if (u.error) sub = `Couldn't check: ${u.error}`;
   else if (u.checking && !u.info) sub = "Checking…";
   else sub = `Up to date · ${checkedAgo(u.checkedAt, now)}`;
-  const dot = running || u.checking ? "bg-dim ring-surface-2" : behind ? "bg-gold ring-gold-tint" : u.error ? "bg-ember ring-ember-tint" : "bg-moss ring-moss-tint";
+  const dot = running || u.checking ? "bg-dim ring-surface-2" : behind ? "bg-gold ring-gold-tint" : u.error ? "bg-bad ring-bad-tint" : "bg-moss ring-moss-tint";
 
   return (
     <section className="flex flex-col gap-2">
       <div className="section-label text-small leading-5 font-bold text-muted px-1.5">Odie</div>
-      <div className="glass rounded-card overflow-hidden">
+      <div className="surface rounded-card overflow-hidden">
         <div className="flex items-center gap-3 px-4 py-3 min-h-14">
           <span className="relative shrink-0"><Tile icon="spark" color="ink" small /><span className="absolute -right-0.5 -bottom-0.5 rounded-full bg-[var(--t-surface-2)] p-[2px] flex"><span className={`w-2 h-2 rounded-full ring-2 shrink-0 ${dot}`} /></span></span>
           <div className="flex-1 min-w-0">

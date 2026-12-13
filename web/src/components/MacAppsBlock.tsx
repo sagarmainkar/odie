@@ -7,7 +7,7 @@ import { Icon, type IconName } from "./Icon";
 const LOOK: Record<string, [IconName, TileColor]> = { mail: ["mail", "blue"], calendar: ["cal", "orange"], reminders: ["bell", "pink"], contacts: ["chat", "violet"] };
 
 function Dot({ status }: { status: MacAppRow["status"] }) {
-  const colour = status === "granted" ? "bg-moss" : status === "denied" ? "bg-ember" : "bg-dim";
+  const colour = status === "granted" ? "bg-moss" : status === "denied" ? "bg-bad" : "bg-dim";
   return <span className={`inline-block w-2.5 h-2.5 rounded-full ${colour}`} aria-hidden="true" />;
 }
 

@@ -39,7 +39,7 @@ export function SearchSection() {
     : <span className={`chip shrink-0 ${on ? "chip-soft" : "chip-soft opacity-70"}`}>{on ? "Ready" : "Add key"}</span>);
   return (
     <Collapse title="Web search" summary={d ? (using === FREE ? "Free fallback" : d.providers.find((p) => p.id === using)?.name) : undefined}>
-      <div className="glass rounded-card overflow-hidden">
+      <div className="surface rounded-card overflow-hidden">
         {d === null && <div className="px-4 py-3.5 text-ui text-muted">Loading…</div>}
         {d?.providers.map((p) => (
           <div key={p.id} className="border-b border-line">
