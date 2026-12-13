@@ -9,13 +9,14 @@ import { LEVELS, LEVEL_NAMES, chipShows, chipText, type Level } from "../thinkin
 const ROW = "w-full flex items-center gap-3 p-2 rounded-2xl text-body font-semibold text-left active:bg-well disabled:opacity-50";
 
 /** By the composer in Glass and Newspaper while the level isn't Low, so it shows without opening the + menu. A tap opens
- *  the six choices. Low: nothing. */
+ *  the six choices. Low: nothing. It sits inside the field's row, so it shows the level's name alone beside the brain
+ *  ("Extra high" fits a phone; "Effort: Extra high" was cut short); a screen reader still hears "Effort: Extra high". */
 export function EffortChip({ level, onTap }: { level: Level; onTap: () => void }) {
   if (!chipShows(level)) return null;
   const words = chipText(level);
   return (
     <button type="button" onClick={onTap} aria-label={`${words}, change it`} className="pill pill-flat h-[42px] text-ui min-w-0">
-      <Glyph name="brain" size={16} /> <span className="truncate">{words}</span>
+      <Glyph name="brain" size={16} /> <span className="truncate">{LEVEL_NAMES[level]}</span>
     </button>
   );
 }

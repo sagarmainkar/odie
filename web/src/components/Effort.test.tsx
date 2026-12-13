@@ -17,9 +17,9 @@ async function render(node: ReactNode) {
 describe("the effort chip by the composer (Glass and Newspaper)", () => {
   it("names the level while it isn't Low", () => {
     const html = renderToStaticMarkup(<EffortChip level="high" onTap={() => {}} />);
-    expect(html).toContain("Effort: High");
+    expect(html).toContain(">High</span>");
     expect(html).toContain('aria-label="Effort: High, change it"');
-    expect(renderToStaticMarkup(<EffortChip level="xhigh" onTap={() => {}} />)).toContain("Effort: Extra high");
+    expect(renderToStaticMarkup(<EffortChip level="xhigh" onTap={() => {}} />)).toContain(">Extra high</span>");
   });
 
   it("is nothing at Low", () => {
