@@ -256,7 +256,7 @@ export function Today() {
               <a href="#settings" aria-label="Settings" className="flex"><Avatar size={44} state={approvals.length ? "approval" : "idle"} who={picked} light={lightOf(pick)} /></a>
             </div>
             <div className="rise" style={delay(0.05)}>
-              <h1 className="text-[34px] leading-[1.12] font-bold tracking-[-0.025em]">{picked.name}'s <span className="serif text-[40px] text-ink-2">Pulse</span></h1>
+              <h1 className="today-greeting text-[34px] leading-[1.12] font-bold tracking-[-0.025em]">{picked.name}'s <span className="serif text-[40px] text-ink-2">Pulse</span></h1>
               <div className="mt-2.5 flex gap-2 flex-wrap">
                 {(needs?.length ?? 0) > 0 && <span className="chip chip-soft"><i className="w-1.5 h-1.5 rounded-full bg-gold" aria-hidden="true" />{needs?.length} need you</span>}
                 {onIt.length > 0 && <span className="chip chip-soft">{picked.name} is on {onIt.length}</span>}
@@ -318,7 +318,7 @@ export function Today() {
           </div>
 
           <div className="rise" style={delay(0.05)}>
-            <h1 className="text-[34px] leading-[1.12] font-bold tracking-[-0.025em]">{g.lead} <span className="serif text-[40px] text-ink-2">{g.accent}</span>{you ? <>,<br />{you}</> : null}</h1>
+            <h1 className="today-greeting text-[34px] leading-[1.12] font-bold tracking-[-0.025em]">{g.lead} <span className="serif text-[40px] text-ink-2">{g.accent}</span>{you ? <>,<br />{you}</> : null}</h1>
             <div className="mt-2.5 flex gap-2 flex-wrap">
               {comingUp > 0 && <span className="chip chip-soft">{comingUp} coming up this week</span>}
               {(needs?.length ?? 0) > 0 && <span className="chip chip-soft"><i className="w-1.5 h-1.5 rounded-full bg-gold" aria-hidden="true" />{needs?.length} need you</span>}

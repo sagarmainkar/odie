@@ -17,6 +17,7 @@ const EXCEPTIONS: { file: string; cls: string; why: string }[] = [
   { file: "blocks/Rich.tsx", cls: "text-[34px]", why: "a big count, a display number" },
   { file: "components/MorningCard.tsx", cls: "text-[34px]", why: "the temperature, a display number" },
   { file: "components/UpNext.tsx", cls: "text-[84px]", why: "the day of the month, a giant display number" },
+  { file: "components/UpNext.tsx", cls: "text-[18px]", why: "the day's number in a Crisp Up next row" },
   { file: "blocks/Table.tsx", cls: "rounded-[2px]", why: "a bar inside a table cell (a chart mark)" },
   { file: "components/HBarChart.tsx", cls: "rounded-[3px]", why: "a chart's bars" },
   { file: "components/PieChart.tsx", cls: "rounded-[3px]", why: "a chart legend's swatch" },

@@ -257,12 +257,8 @@ function XLabels({ spec, layout }: { spec: ChartSpec; layout: XYLayout }) {
 }
 
 /** The grey card a chart (or a diagram) shows while its fence is still streaming in. */
+/** A board, chart or diagram still streaming in: a card-shaped skeleton on the well with a soft moving shimmer. The
+ *  board takes its place, rising in, once it is whole. */
 export function ChartPending() {
-  return (
-    <div className="surface rounded-card p-4 my-2 flex flex-col gap-2" aria-label="Drawing chart">
-      <div className="h-4 w-32 rounded bg-well" />
-      <div className="h-7 w-24 rounded bg-well" />
-      <div className="h-[110px] rounded-control bg-well shimmer-bg" />
-    </div>
-  );
+  return <div className="skel rounded-card my-2 h-[150px]" role="status" aria-label="Drawing" />;
 }
