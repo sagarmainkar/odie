@@ -102,8 +102,8 @@ async def test_later_hides_a_card_till_the_next_morning_and_done_takes_it_off(is
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
         async with app.router.lifespan_context(app):
             [loop_card, task_card] = (await c.get("/api/needs_you")).json()["items"]
-            assert loop_card["later"] == {"label": "Later", "action": "later", "value": "loop:1"}
-            assert task_card["later"] == {"label": "Later", "action": "later", "value": f"task:{tid}"}
+            assert loop_card["later"] == {"label": "Tomorrow", "action": "later", "value": "loop:1"}
+            assert task_card["later"] == {"label": "Tomorrow", "action": "later", "value": f"task:{tid}"}
             for ref in ("loop:1", f"task:{tid}"):
                 got = await c.post("/api/needs_you/later", json={"ref": ref})
                 assert got.status_code == 200 and got.json()["until"].endswith("T09:00:00+05:30")

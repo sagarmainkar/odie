@@ -277,7 +277,7 @@ async def test_an_upgrade_keeps_the_old_cards_and_pushes_nothing_again(store, tm
     migrate.run(store, NOW)  # at startup
     before = needs.cards(store, NOW)
     deck = next(c for c in before if c["title"] == "Deck from Xyz")
-    assert deck["main"]["label"] == "Show the draft" and [deck["other"]["label"], deck["later"]["label"]] == ["Done", "Later"]
+    assert deck["main"]["label"] == "Show the draft" and [deck["other"]["label"], deck["later"]["label"]] == ["Done", "Tomorrow"]
     assert any(c["title"] == "Reply to Priya" for c in before) and len(before) == 2
     mcp.write_config({"home": spec_for("plain", tmp_path, mail=ZAP_MAIL)})
     store.set_setting("watch.state", {"last_check": (NOW - timedelta(hours=1)).isoformat(), "seen": [], "events": {},
