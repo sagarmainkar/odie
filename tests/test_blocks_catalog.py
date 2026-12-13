@@ -33,10 +33,12 @@ def test_the_catalogue_stays_within_its_token_budget(monkeypatch):
     request (read once, then from the provider's cache); since 8 Dec 2026 only in the full guide
     (ODIE_BLOCK_GUIDE=full); the menu guide's short menu is held to its own budget in tests/test_block_guide.py. To
     5,450 on 13 Dec 2026: the full guide has no block_guide, so it carries details (info), tabs, columns and the 13
-    chart kinds from hermes-genui with their fields (about 1,350 tokens); the default menu guide grew by about 120."""
+    chart kinds from hermes-genui with their fields (about 1,350 tokens); the default menu guide grew by about 120. To
+    6,700 on 13 Dec 2026 (blocks parity with hermes-genui): upnext, calendar, weather, calendar_add, person, quote,
+    suggestions, tasks and result, with the fuller details (info) spec, came to about 1,270 tokens (5,337 -> 6,604)."""
     from odie import blocks
     monkeypatch.setattr(blocks, "GUIDE", "full")
-    assert len(blocks.visuals_prompt()) / 4 <= 5450
+    assert len(blocks.visuals_prompt()) / 4 <= 6700
 
 
 def test_the_form_tells_the_model_when_to_use_it_and_how_answers_come_back():
@@ -117,4 +119,4 @@ def test_a_skill_may_write_any_chart_kind():
     from odie.skills import builder
     assert builder.check_text('```odie-chart {"type": "donut", "x": []}', []) == []
     assert builder.check_text('```odie-chart {"type": "radar", "x": []}', []) == []  # a kind added 13 Dec 2026
-    assert builder.check_text('{"type": "weather"}', []) != []
+    assert builder.check_text('{"type": "rocket"}', []) != []

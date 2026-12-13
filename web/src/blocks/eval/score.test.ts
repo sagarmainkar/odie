@@ -60,9 +60,9 @@ describe("scoreReply", () => {
   });
   it("fails broken JSON and a fence with nothing drawable", () => {
     expect(scoreReply("```odie-blocks\n[{\"type\": \"table\",\n```", laptops).reasons).toEqual(["fence isn't valid JSON"]);
-    const s = scoreReply(fence([{ type: "weather" }]), laptops);
+    const s = scoreReply(fence([{ type: "rocket" }]), laptops);
     expect(s.reasons).toEqual(["nothing drawable"]);
-    expect(s.dropped).toEqual([{ path: "f1:0", why: 'unknown type "weather"' }]);
+    expect(s.dropped).toEqual([{ path: "f1:0", why: 'unknown type "rocket"' }]);
   });
   it("passes plain text on a plain question, fails blocks there", () => {
     const plain = { expect: [] };

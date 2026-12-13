@@ -1,4 +1,4 @@
-import { useContext, useState, type ReactNode } from "react";
+import { useContext, useRef, useState, type ReactNode } from "react";
 import { ChartBlock } from "../components/ChartBlock";
 import { Icon } from "../components/Icon";
 import { Badge, Bar, Button, Callout, Divider, Heading, LinkLine, Picture, Text } from "./Atoms";
@@ -6,9 +6,16 @@ import { Calculator } from "./Calculator";
 import { ChatActions } from "./ChatActions";
 import { Checklist } from "./Checklist";
 import { Columns, Grid, Row, Section, Tabs } from "./Containers";
-import { DetailPhotos } from "./Details";
+import { Calendar } from "./Calendar";
+import { BoardDetailsPanel } from "./Details";
+import { DetailsBoard } from "./DetailsBoard";
 import { useDetails } from "./useDetails";
 import { DrawBlocks } from "./detailsContext";
+import { ItemPeek, StripPeeks } from "./ItemPeek";
+import { CalendarAdd, Person, Quote, Weather } from "./People";
+import { Photos } from "./Photos";
+import { UpNext } from "./UpNext";
+import { Result, Suggestions, Tasks } from "./Work";
 import { fenceAsText } from "./fenceText";
 import { Flip } from "./Flip";
 import { Form } from "./Form";
@@ -19,6 +26,7 @@ import { Progress, Streak, Tiles, Timeline } from "./Rich";
 import { Table } from "./Table";
 import { KpiCard, Kpis } from "./Kpis";
 import type { Block } from "./parse";
+import type { ItemInfo } from "./parse/info";
 
 function Actions({ items }: { items: { label: string; run: string }[] }) {
   const { send, busy } = useContext(ChatActions);
@@ -38,23 +46,67 @@ function Source({ text, url }: { text: string; url?: string }) {
   return <div className="text-caption text-dim my-1.5"><a href={url} target="_blank" rel="noreferrer" className="underline underline-offset-2">{text}</a></div>;
 }
 
-/** A chart, with its ⓘ in the top-right corner when it carries details. */
-function ChartWithDetails({ block }: { block: Extract<Block, { type: "chart" }> }) {
-  const title = block.spec.title ?? "Chart";
-  const details = useDetails({ info: block.info, infoTitle: block.infoTitle, title });
-  if (!details.has) return <ChartBlock spec={block.spec} />;
+/** A chart, and under it, when it carries details by point (point_info), a row of its x labels that have them, each
+ *  with its ⓘ; they open after the row. (hermes-genui opens a point's details from the point itself; Odie's charts
+ *  draw on a canvas without per-point buttons, so the labels stand in.) */
+function ChartWithPoints({ block }: { block: Extract<Block, { type: "chart" }> }) {
+  const points = Object.entries(block.pointInfo ?? {});
+  if (!points.length) return <ChartBlock spec={block.spec} />;
   return (
-    <div className="relative chart-with-details">
+    <div className="chart-with-points">
       <ChartBlock spec={block.spec} />
-      <div className="absolute top-2 right-2">{details.mark}</div>
+      <StripPeeks has>
+        <div className="flex flex-wrap gap-1.5 -mt-1 mb-2" aria-label="Details by point">
+          {points.map(([label, info]) => <PointChip key={label} label={label} info={info} chart={block.spec.title} />)}
+        </div>
+      </StripPeeks>
     </div>
+  );
+}
+
+function PointChip({ label, info, chart }: { label: string; info: Block[]; chart?: string }) {
+  const details = useDetails({ info, title: label, meta: chart });
+  return (
+    <>
+      <span className="inline-flex items-center gap-0.5 rounded-full border border-line bg-surface-2 pl-2.5 pr-0.5 text-caption font-semibold cursor-pointer" onClick={details.open}>
+        {label}{details.mark}
+      </span>
+      <ItemPeek peek={details.peek} />
+    </>
+  );
+}
+
+/** What a block's own details are called: its title when it has one, else its kind.
+ *  a chart titled "Cost" → "Cost";  a weather block → "Weather";  an untitled table → "Table" */
+function ownTitle(block: Block): string {
+  if (block.type === "chart" && block.spec.title) return block.spec.title;
+  const named = block as { title?: unknown };
+  if (typeof named.title === "string" && named.title) return named.title;
+  const kind = block.type.replace("_", " ");
+  return kind.charAt(0).toUpperCase() + kind.slice(1);
+}
+
+/** A block that carries details of its own (on the block, not on an item): drawn as usual, with its ⓘ over its
+ *  top-right corner and the open details right after it. */
+function WithOwnDetails({ block, children }: { block: Block; children: ReactNode }) {
+  const own = block as ItemInfo;
+  const details = useDetails({ info: own.info, infoTitle: own.infoTitle, title: ownTitle(block) });
+  if (!details.has) return children;
+  return (
+    <>
+      <div className="relative block-with-details">
+        {children}
+        <div className="absolute top-1.5 right-1.5 z-[1]">{details.mark}</div>
+      </div>
+      {details.peek}
+    </>
   );
 }
 
 // Each kind and how it is drawn. Containers draw their children with drawAll, which comes back through this map.
 type Drawers = { [K in Block["type"]]: (block: Extract<Block, { type: K }>) => ReactNode };
 const DRAW: Drawers = {
-  chart: (b) => <ChartWithDetails block={b} />,
+  chart: (b) => <ChartWithPoints block={b} />,
   kpis: (b) => <Kpis items={b.items} />,
   actions: (b) => <Actions items={b.items} />,
   source: (b) => <Source text={b.text} url={b.url} />,
@@ -84,26 +136,45 @@ const DRAW: Drawers = {
   grid: (b) => <Grid>{drawAll(b.children)}</Grid>,
   columns: (b) => <Columns>{drawAll(b.children)}</Columns>,
   tabs: (b) => <Tabs labels={b.tabs.map((t) => t.label)} panel={(i) => drawAll(b.tabs[i].children)} />,
-  images: (b) => <DetailPhotos images={b.images} />,
+  images: (b) => <Photos title={b.title} images={b.images} />,
+  upnext: (b) => <UpNext title={b.title} items={b.items} />,
+  calendar: (b) => <Calendar date={b.date} title={b.title} events={b.events} week={b.week} ask={b.ask} />,
+  calendar_add: (b) => <CalendarAdd {...b} />,
+  weather: (b) => <Weather {...b} />,
+  person: (b) => <Person {...b} />,
+  quote: (b) => <Quote {...b} />,
+  suggestions: (b) => <Suggestions title={b.title} items={b.items} />,
+  tasks: (b) => <Tasks title={b.title} items={b.items} />,
+  result: (b) => <Result {...b} />,
 };
 
 function BlockView({ block }: { block: Block }) {
   const draw = DRAW[block.type] as (b: Block) => ReactNode;
-  return draw(block);
+  const own = block as ItemInfo;
+  if (!own.info?.length) return draw(block);
+  return <WithOwnDetails block={block}>{draw(block)}</WithOwnDetails>;
 }
 
 function drawAll(blocks: Block[]): ReactNode[] {
   return blocks.map((b, i) => <BlockView key={i} block={b} />);
 }
 
-/** A skill's visual reply: each block drawn from the shared kit, in order. When nothing in the fence could be drawn,
- *  a small note says so, and `source` (the fence's text) can be read as plain lines instead. */
+/** A skill's visual reply: each block drawn from the shared kit, in order, on one board that holds at most one open
+ *  detail (DetailsBoard.tsx); on a wide board the open details float in the board's panel, its last child. When
+ *  nothing in the fence could be drawn, a small note says so, and `source` (the fence's text) can be read as plain
+ *  lines instead. */
 export function Blocks({ blocks, source }: { blocks: Block[]; source?: string }) {
+  const board = useRef<HTMLDivElement | null>(null);
   if (!blocks.length) return <CouldNotDraw source={source} />;
   return (
     <ValuesOfFence blocks={blocks}>
       <DrawBlocks.Provider value={drawAll}>
-        <div className="blocks">{drawAll(blocks)}</div>
+        <DetailsBoard boardRef={board}>
+          <div ref={board} className="blocks relative">
+            {drawAll(blocks)}
+            <BoardDetailsPanel />
+          </div>
+        </DetailsBoard>
       </DrawBlocks.Provider>
     </ValuesOfFence>
   );
