@@ -1,14 +1,14 @@
 /* ---------- The glow around the screen while Odie works (components/EdgeGlow.tsx, glow.ts) ----------
    Fixed to the screen's real edge, safe areas ignored. Square in a browser window; in the iPhone's Home Screen app
    rounded to follow the display's corners (--edge-glow-radius). Two rings: a 2.5px line at .9 and a 7px band blurred
-   9px at .55; faint while Talk listens (.35 and .2). Strength changes cross-fade in .4s. */
+   6px at .45 (tighter than first built: on a light page a wider haze washed the edges in pastel); faint while Talk listens (.35 and .2). Strength changes cross-fade in .4s. */
 :root { --edge-glow-radius: 0px; }
 :root[data-home-screen="ios"] { --edge-glow-radius: 54px; }
 
 .edge-glow { position: fixed; inset: 0; z-index: 100; pointer-events: none; }
 .edge-rings { position: absolute; inset: 0; }
 .edge-soft, .edge-line { position: absolute; inset: 0; transition: opacity .4s var(--ease-std); }
-.edge-soft { opacity: .55; filter: blur(9px); }
+.edge-soft { opacity: .45; filter: blur(6px); }
 .edge-line { opacity: .9; }
 .edge-glow[data-strength="faint"] .edge-soft { opacity: .2; }
 .edge-glow[data-strength="faint"] .edge-line { opacity: .35; }

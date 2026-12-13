@@ -94,7 +94,7 @@ function ThreadsPanel({ threads, current, pickThread, onOpen, actions }: { threa
             {g.items.map((t) => (
               <div key={t.id} className={`flex items-center gap-1 rounded-control ${current === t.id ? "bg-well" : ""}`}>
                 <button onClick={() => onOpen(t)} className="flex-1 min-w-0 flex items-center gap-3 text-left px-3 py-2.5">
-                  {marked && <span className="chat-mark chat-mark-sheet"><Icon name={chatMark(t.title)} size={20} /></span>}
+                  {marked && <span className="chat-mark chat-mark-sheet"><Icon name={chatMark(t.title)} size={16} /></span>}
                   <span className="flex-1 min-w-0">
                     <span className="block text-body font-medium truncate">{t.title}</span>
                     <span className="block text-small text-muted truncate">{t.snippet ? hideVoiceMarkup(t.snippet) : `${whenText(t, today)} · ${t.messages} messages`}</span>
