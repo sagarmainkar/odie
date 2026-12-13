@@ -22,7 +22,7 @@ describe("chatMark", () => {
     expect(chatMark("Movie for tonight")).toBe("film");
   });
   it("matches whole words only, plain or plural", () => {
-    expect(chatMark("Brunch with Ravi")).toBe("chat");  // not "run"
+    expect(chatMark("Brunch on Sunday")).toBe("chat");  // not "run"
     expect(chatMark("Taxi to the airport")).toBe("plane");  // "airport", not "tax"
     expect(chatMark("Taxes for this year")).toBe("card");
     expect(chatMark("BILLS")).toBe("card");

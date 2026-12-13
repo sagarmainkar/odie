@@ -42,7 +42,7 @@ function names(title: string, word: string): boolean {
  *  bubble.
  *    "Weekend in Coorg" -> "plane"; "Electricity bill" -> "card"; "Mum's birthday dinner" -> "food";
  *    "Script for prime numbers" -> "terminal"; "Monsoon reading list" -> "book"; "Gym plan" -> "heart";
- *    "Passport renewal" -> "note"; "Brunch with Ravi" -> "chat" (no topic; "run" is not a word there) */
+ *    "Passport renewal" -> "note"; "Brunch on Sunday" -> "chat" (no topic; "run" is not a word there) */
 export function chatMark(title: string): IconName {
   for (const topic of TOPICS) {
     if (topic.words.some((word) => names(title, word))) return topic.icon;
