@@ -47,8 +47,10 @@ export class TalkSpeaker {
   /** Told true when the first sentence starts playing, false when the last has been heard (or the voice was cut). */
   onSpeaking: (speaking: boolean) => void = () => {};
   speaking = false;
-  // Every sentence passes through this on its way out, so the face and the glow can follow how loud the voice is. An
-  // analyser only listens: the sound goes through it unchanged and without delay.
+  // The meter listens beside the voice, never in its way: each sentence goes straight to the speakers, as it always
+  // has, and a second wire feeds the meter so the face and the glow can follow how loud the voice is. (The voice first
+  // went THROUGH the meter, and Talk came out very quiet on the iPhone.) The meter ends in a silent gain so the
+  // browser keeps it running; that branch adds no sound.
   private readonly meter: AnalyserNode;
   private readonly meterBytes: Uint8Array<ArrayBuffer>;
 
@@ -57,7 +59,10 @@ export class TalkSpeaker {
     this.fetcher = fetcher;
     this.meter = context.createAnalyser();
     this.meter.fftSize = 512;
-    this.meter.connect(context.destination);
+    const silent = context.createGain();
+    silent.gain.value = 0;
+    this.meter.connect(silent);
+    silent.connect(context.destination);
     this.meterBytes = new Uint8Array(this.meter.fftSize);
   }
 
@@ -133,6 +138,7 @@ export class TalkSpeaker {
     if (mine !== this.generation) return;
     const source = this.context.createBufferSource();
     source.buffer = buffer;
+    source.connect(this.context.destination);
     source.connect(this.meter);
     const start = Math.max(this.context.currentTime + 0.02, this.nextStart);
     this.nextStart = start + buffer.duration;

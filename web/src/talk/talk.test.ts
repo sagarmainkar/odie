@@ -96,23 +96,25 @@ describe("what Talk says of a reply", () => {
 describe("the voice queue", () => {
   function fakeContext() {
     const started: number[] = [];
-    const sources: { onended: (() => void) | null; stopped: boolean; to: unknown }[] = [];
+    const sources: { onended: (() => void) | null; stopped: boolean; to: unknown[] }[] = [];
     const destination = {};
     const meter = { fftSize: 0, to: null as unknown, connect: (to: unknown) => { meter.to = to; },
       getByteTimeDomainData: (bytes: Uint8Array) => bytes.fill(160) };
+    const silent = { gain: { value: 1 }, to: null as unknown, connect: (to: unknown) => { silent.to = to; } };
     const context = {
       currentTime: 0,
       destination,
       createAnalyser: () => meter,
+      createGain: () => silent,
       decodeAudioData: async (bytes: ArrayBuffer) => ({ duration: bytes.byteLength / 10 }),
       createBufferSource: () => {
-        const source = { buffer: null, onended: null as (() => void) | null, stopped: false, to: null as unknown,
-          connect: (to: unknown) => { source.to = to; }, start: (at: number) => { started.push(at); }, stop: () => { source.stopped = true; } };
+        const source = { buffer: null, onended: null as (() => void) | null, stopped: false, to: [] as unknown[],
+          connect: (to: unknown) => { source.to.push(to); }, start: (at: number) => { started.push(at); }, stop: () => { source.stopped = true; } };
         sources.push(source);
         return source;
       },
     };
-    return { context: context as unknown as AudioContext, started, sources, meter, destination };
+    return { context: context as unknown as AudioContext, started, sources, meter, silent, destination };
   }
 
   it("asks for each sentence with the reply's tone and plays them back to back", async () => {
@@ -134,15 +136,17 @@ describe("the voice queue", () => {
     expect(heard).toEqual([true, false]);
   });
 
-  it("plays through a meter on the way out, so the face can follow the voice's loudness", async () => {
-    const { context, sources, meter, destination } = fakeContext();
+  it("plays straight to the speakers, with a meter listening beside it for the face", async () => {
+    const { context, sources, meter, silent, destination } = fakeContext();
     const speaker = new TalkSpeaker(context, async () => new ArrayBuffer(10));
     expect(speaker.level()).toBe(0);  // nothing playing
     speaker.say({ text: "One.", tone: null, pace: null });
     await new Promise((resolve) => setTimeout(resolve, 0));
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(sources[0].to).toBe(meter);
-    expect(meter.to).toBe(destination);
+    expect(sources[0].to).toEqual([destination, meter]);  // the voice itself never passes through the meter
+    expect(meter.to).toBe(silent);
+    expect(silent.gain.value).toBe(0);
+    expect(silent.to).toBe(destination);
     expect(speaker.level()).toBe(1);  // the fake meter hears a loud, steady wave
   });
 
