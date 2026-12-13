@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from odie.agent.visual_nudge import NUDGE, looks_visual
+from odie.agent.visual_nudge import NUDGE_TOOL as NUDGE, looks_visual  # show_blocks is the default way to draw
 from odie.prefix_check import compare
 from odie.store.db import Store
 from tests.test_append_only import SESSION, Scripted, pieces_of

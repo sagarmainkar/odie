@@ -18,7 +18,7 @@ const TOOL_LABEL: Record<string, [string, string]> = {
   speak: ["Recording", "Recorded"], browser_open: ["Opening the page", "Opened a page"], browser_click: ["Clicking", "Clicked"],
   browser_type: ["Typing", "Typed"], browser_scroll: ["Scrolling", "Scrolled"], browser_sign_in: ["Asking you to sign in", "Asked you to sign in"], find_images: ["Finding photos", "Found photos"], find_clips: ["Finding clips", "Found clips"],
   make_file: ["Making the file", "Made a file"], attach_file: ["Attaching", "Attached a file"],
-  block_guide: ["Checking how to draw", "Checked how to draw"],
+  block_guide: ["Checking how to draw", "Checked how to draw"], show_blocks: ["Drawing", "Drew it"],
   make_slides: ["Making the slides", "Made the slides"], make_document: ["Writing the document", "Wrote the document"],
   load_skill: ["Loading a skill", "Loaded a skill"], unload_skill: ["Putting a skill away", "Put a skill away"],
   odie_features: ["Checking what I can do", "Checked what I can do"], related_notes: ["Finding related notes", "Found related notes"],
@@ -33,10 +33,18 @@ const TOOL_LABEL: Record<string, [string, string]> = {
  *    {name: "GMAIL_FETCH_EMAILS", done: false}  -> "Using gmail fetch emails"
  *    {name: "GMAIL_FETCH_EMAILS", done: true}   -> "Used gmail fetch emails" */
 export function toolLabel(t: Tool): string {
+  if (t.name === "show_blocks" && t.done && sentBack(t)) return "Tidied the drawing";
   const known = TOOL_LABEL[t.name];
   if (known) return known[t.done ? 1 : 0];
   const words = t.name.replace(/[_-]+/g, " ").trim().toLowerCase();
   return `${t.done ? "Used" : "Using"} ${words}`;
+}
+
+/** Whether show_blocks sent a board back to be fixed ("Not drawn. Fix these…"): the model fixes it and draws again,
+ *  so the step reads as a calm tidy-up, never as an error.
+ *    {name: "show_blocks", result: "Not drawn. Fix these…"} -> true;  {…, result: "Drawn. Now write…"} -> false */
+function sentBack(t: Tool): boolean {
+  return (t.result ?? "").startsWith("Not drawn");
 }
 
 /** "Searched mail, checked calendar": each distinct step once, in the order it happened. */

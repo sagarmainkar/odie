@@ -89,6 +89,24 @@ def test_a_run_says_which_block_guide_it_had_and_the_two_sit_side_by_side(tmp_pa
     assert "`ollama/glm · full`" in header and "`ollama/glm · menu`" in header
 
 
+def test_a_run_says_how_the_model_drew_and_a_tool_run_keeps_its_own_file(tmp_path):
+    """A run drawing through show_blocks and one writing the fence keep their own files and columns; a run saved before
+    show_blocks wrote the fence. A board show_blocks sent back shows in the question's notes."""
+    tool_run = {**_run("glm", "2026-12-13"), "guide": "menu", "draw": "tool"}
+    fence_run = {**_run("glm", "2026-12-13", "fail"), "guide": "menu", "draw": "fence"}
+    assert be.draw_of(tool_run) == "tool" and be.draw_of({"guide": "menu"}) == "fence"
+    assert be.run_label(tool_run) == "ollama/glm · menu · tool" and be.run_label(fence_run) == "ollama/glm · menu"
+    assert be.run_stem("2026-12-13", "ollama", "glm", "menu", "tool") == "2026-12-13-ollama-glm-menu-tool"
+    assert be.run_stem("2026-12-13", "ollama", "glm", "menu", "fence") == "2026-12-13-ollama-glm-menu"
+    (tmp_path / "2026-12-13-ollama-glm-menu.json").write_text(json.dumps(fence_run))
+    (tmp_path / "2026-12-13-ollama-glm-menu-tool.json").write_text(json.dumps(tool_run))
+    header = be.grid_markdown(be.latest_runs(tmp_path)).splitlines()[0]
+    assert "`ollama/glm · menu`" in header and "`ollama/glm · menu · tool`" in header
+    refusal = "Not drawn. Fix these and call show_blocks again:\n- 0.tabs.0: this is a block, not a tab\n- 1: x"
+    assert be.refused_board(refusal) and not be.refused_board("Drawn. Now write your reply")
+    assert be.first_problem(refusal) == "0.tabs.0: this is a block, not a tab" and be.first_problem("Not drawn.") == ""
+
+
 def test_latest_runs_keeps_the_newest_file_per_model(tmp_path):
     (tmp_path / "2026-10-01-ollama-glm.json").write_text(json.dumps(_run("glm", "2026-10-01", "fail")))
     (tmp_path / "2026-10-11-ollama-glm.json").write_text(json.dumps(_run("glm", "2026-10-11")))

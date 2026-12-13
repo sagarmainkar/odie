@@ -36,6 +36,7 @@ from odie.agent.agent import GATED_TOOLS
 from odie.agent.tools.local import threads_summary
 from odie.app.events import EventBus
 from odie.app.steps import allowed_of, answer_of, capped_args
+from odie.blocks import boards
 from odie.memory.index import build_index, render_prefetch
 from odie.memory.review import run_review
 from odie.memory.search import prefetch_hits
@@ -152,7 +153,7 @@ def _answer_step(step: dict[str, Any], answer: Any, invocation_id: str, asked: s
         step["made"] = True
 
 
-def events_to_history(events: list[Any]) -> list[dict[str, Any]]:
+def events_to_history(events: list[Any], expand: Callable[[str], str] | None = None) -> list[dict[str, Any]]:
     """Session events -> [{role, text, tools, ts, inv?, media?, key?, steps?}], tool calls (and what they made) folded
     into the following Odie text. key: the id of the event an Odie text came from, which names that reply for good (its
     saved checklist ticks hang off it; see reply_key). inv: the turn the line came from (the event's invocation id), so
@@ -160,7 +161,9 @@ def events_to_history(events: list[Any]) -> list[dict[str, Any]]:
     steps (Odie lines): one per tool call, in the order called, each paired with its answer by call id, never by place.
     An answer that lands in a later event (a gated call after the tap) still fills the step on the line of the call.
     A line that raised an approval card is closed: what Odie does after the tap starts a line of its own, with its own
-    time, so it sits below the card."""
+    time, so it sits below the card.
+    expand: puts the boards drawn with show_blocks back in Odie's text, in place of their tags (Runner.expand_boards);
+    the history the apps read is always expanded, the model's own events keep the tags."""
     out: list[dict[str, Any]] = []
     steps_by_id: dict[str, dict[str, Any]] = {}
     asked: set[str] = set()  # the calls a card asked about
@@ -228,10 +231,13 @@ def events_to_history(events: list[Any]) -> list[dict[str, Any]]:
                 out.append(line("odie", "", tools, ts, inv))
             out[-1]["steps"] += new_steps
         if texts:
+            said = "".join(texts)
+            if expand is not None:
+                said = expand(said)
             if adds_to_last():
-                out[-1]["text"] = "".join(texts)
+                out[-1]["text"] = said
             else:
-                out.append(line("odie", "".join(texts), [], ts, inv))
+                out.append(line("odie", said, [], ts, inv))
             key = reply_key(ev)
             if key:
                 out[-1]["key"] = key
@@ -365,12 +371,26 @@ PROMISE_TEXT = ("Your reply announces the answer but doesn't include it. Send it
                 "two of text.")
 PROMISE_TEXT_FULL = ("Your reply announces the answer but doesn't include it. Send it now: drawn with blocks "
                      "(an ```odie-blocks fence: a timeline, a table, tiles or a chart), with a line or two of text.")
+# The same two when the model draws through show_blocks (odie.blocks.DRAW "tool", the default).
+PROMISE_TEXT_TOOL = ("Your reply announces the answer but doesn't include it. Send it now: drawn with blocks "
+                     "(block_guide for a timeline, a table, tiles or a chart, then show_blocks and its line), with a "
+                     "line or two of text.")
+PROMISE_TEXT_FULL_TOOL = ("Your reply announces the answer but doesn't include it. Send it now: drawn with blocks "
+                          "(show_blocks: a timeline, a table, tiles or a chart, then its line), with a line or two of "
+                          "text.")
 
 
 def promise_text() -> str:
-    """The follow-up for a reply that only announced its answer, for the block guide in use: GUIDE "menu" ->
-    PROMISE_TEXT (block_guide, then the fence);  GUIDE "full" -> PROMISE_TEXT_FULL (the fence alone)."""
+    """The follow-up for a reply that only announced its answer, for the block guide and the way of drawing in use:
+      GUIDE "menu", DRAW "tool"  -> PROMISE_TEXT_TOOL (block_guide, then show_blocks)
+      GUIDE "full", DRAW "tool"  -> PROMISE_TEXT_FULL_TOOL (show_blocks alone)
+      GUIDE "menu", DRAW "fence" -> PROMISE_TEXT (block_guide, then the fence)
+      GUIDE "full", DRAW "fence" -> PROMISE_TEXT_FULL (the fence alone)"""
     from odie import blocks
+    if blocks.DRAW == "tool":
+        if blocks.GUIDE == "menu":
+            return PROMISE_TEXT_TOOL
+        return PROMISE_TEXT_FULL_TOOL
     if blocks.GUIDE == "menu":
         return PROMISE_TEXT
     return PROMISE_TEXT_FULL
@@ -619,6 +639,35 @@ def reply_key(ev: Any) -> str | None:
     return None
 
 
+def boards_drawn(ev: Any) -> list[str]:
+    """The ids of the boards show_blocks saved in this event's answers (its step shows the answer without the tag).
+      an event answering show_blocks with 'Drawn. …\n::blocks{id="3f9a"}' -> ["3f9a"]
+      an event answering show_blocks with "Not drawn. …"                   -> []
+      any other event                                                     -> []"""
+    ids: list[str] = []
+    for p in parts_of(ev):
+        answer = p.function_response
+        if answer is None or answer.name != "show_blocks":
+            continue
+        response = answer.response
+        if isinstance(response, dict):
+            ids += boards.ids_in(str(response.get("result") or ""))
+    return ids
+
+
+def with_boards(item: dict[str, Any], streamed: boards.StreamedTags) -> dict[str, Any]:
+    """A chat stream item with its board tags put right: a streamed piece through `streamed` (which holds back the end
+    of a tag still being written), the finished text expanded whole; any other item as it is.
+      {"type": "token", "text": "Your day:\n::blo"}  -> {"type": "token", "text": "Your day:\n"}
+      {"type": "text", "text": 'Day:\n::blocks{id="3f9a0c1d2e4b"}'} -> {"type": "text", "text": "Day:\n```odie-blocks…"}
+      {"type": "tool_start", ...}                     -> the same item"""
+    if item["type"] == "token":
+        return {**item, "text": streamed.feed(item["text"])}
+    if item["type"] == "text":
+        return {**item, "text": streamed.whole(item["text"])}
+    return item
+
+
 def tool_error_as_result(tool, args, tool_context, error: Exception) -> dict:
     """Decides what a focused turn's model sees when one of its tools raises: the error as the tool's result, so the model
     can fix its input and call again, instead of the whole turn aborting. Only the first line of the error, cut to 300
@@ -838,11 +887,17 @@ class OdieRunner:
         s = config.settings
         sess = await self.session_service.get_session(app_name=s.app_name, user_id=s.user_id, session_id=session_id)
         replies: list[str] = []
-        for item in reversed(events_to_history(sess.events if sess else [])):
+        for item in reversed(events_to_history(sess.events if sess else [], self.expand_boards)):
             if item["role"] == "user":
                 break
             replies.append(item["text"])
         return "\n".join(reversed(replies))
+
+    def expand_boards(self, text: str) -> str:
+        """Odie's text as the user sees it: each board tag show_blocks handed out replaced by its ```odie-blocks fence,
+        a tag with no saved board dropped (odie.blocks.boards). Every place reply text leaves the server goes through
+        this: the chat stream, the history, a background turn's reply, a posted message."""
+        return boards.expand(text, self.store)
 
     def _remember_question(self, session_id: str, text: str) -> None:
         self._recent[session_id] = [text, *self._recent.get(session_id, [])][:2]
@@ -882,6 +937,7 @@ class OdieRunner:
             if sess is not None:
                 carried = files_of(sess.events)
                 await self.session_service.delete_session(app_name=s.app_name, user_id=s.user_id, session_id=session_id)
+            boards.forget_session(self.store, session_id)
             self.forget_sessions([session_id])
         return carried
 
@@ -1241,6 +1297,9 @@ class OdieRunner:
             nudge = None
             said_private = False
             asked: set[str] = set()  # the calls a card asked about in this turn: their results are never a pass
+            streamed = boards.StreamedTags(self.expand_boards)  # the stream's pieces, with board tags put right
+            drawn: list[str] = []  # the boards show_blocks saved in this turn
+            written: list[str] = []  # the reply as the model wrote it, tags and all
             for attempt in range(2):
                 text_before = len(final)
                 async with aclosing(self.runner.run_async(user_id=s.user_id, session_id=session_id, new_message=message,
@@ -1248,6 +1307,9 @@ class OdieRunner:
                     async for ev in events:
                         for item in event_to_sse(ev, asked):
                             item = marked_chat_pass(self.store, session_id, item)
+                            if item["type"] == "text":
+                                written.append(item["text"])
+                            item = with_boards(item, streamed)
                             if item["type"] in ("token", "text") and not said_private and turn_words.private_sites():
                                 said_private = True
                                 yield {"type": "private"}  # the app holds web images in this reply until a tap
@@ -1266,6 +1328,7 @@ class OdieRunner:
                             _safely(c.see, ev)
                         called.update(p.function_call.name for p in parts_of(ev)
                                       if p.function_call and p.function_call.name)  # gated calls too (no step chip for those)
+                        drawn += boards_drawn(ev)
                         halt = halt or same_failure_again(ev, fails)
                         # Stop (the user's tap) or a loop: end at a safe point, never between a tool call and its result.
                         if (halt or session_id in self._stop) and not _has_pending_call(ev):
@@ -1320,6 +1383,13 @@ class OdieRunner:
                 turns.unmark(session_id)
             lock.release()
         self._stop.discard(session_id)
+        lost = None
+        if not stopped and not halt:
+            lost = boards.lost_board(drawn, "".join(written))
+        if lost:  # drawn but never pasted: shown after the reply, so the board isn't lost
+            log.info("the reply left out the board it drew; posted after it")
+            await self.post_message(boards.tag_for(lost), session_id=session_id, kind="reply")
+            final.append("\n\n" + self.expand_boards(boards.tag_for(lost)))
         if stopped:
             await self.post_message("Stopped.", session_id=session_id)
         elif halt:
@@ -1344,7 +1414,8 @@ class OdieRunner:
         """One thread's messages, oldest first, paged like history()."""
         s = config.settings
         sess = await self.session_service.get_session(app_name=s.app_name, user_id=s.user_id, session_id=sid)
-        lines = steps_with_allowed(self.store, sid, self._marked(sid, events_to_history(sess.events if sess else [])))
+        lines = steps_with_allowed(self.store, sid, self._marked(sid, events_to_history(sess.events if sess else [],
+                                                                                        self.expand_boards)))
         items = merge_approvals(lines, self.store.approvals_in_sessions([sid]))
         items = with_session(sid, items)
         total = len(items)
@@ -1376,7 +1447,7 @@ class OdieRunner:
             sess = await self.session_service.get_session(app_name=s.app_name, user_id=s.user_id, session_id=sid)
             if sess is None:
                 continue
-            lines = events_to_history(sess.events)
+            lines = events_to_history(sess.events, self.expand_boards)
             lines = steps_with_allowed(self.store, sid, self._marked(sid, lines))
             items += with_session(sid, lines)
             sids.append(sid)
@@ -1632,7 +1703,7 @@ class OdieRunner:
                     await ob._shared.close_tab(sess.id)
                 except Exception:  # noqa: BLE001
                     log.warning("couldn't close a background check's tab", exc_info=True)
-        return "\n".join(out)
+        return self.expand_boards("\n".join(out))  # a check that drew with show_blocks: its boards, not their tags
 
     async def focused_turn(self, prompt: str, instruction: str, tools: list, timeout: float = 600,
                            follow_up: Callable[[], str | None] | None = None,
@@ -1725,6 +1796,7 @@ class OdieRunner:
         s = config.settings
         today = datetime.now(self.tz).strftime("%Y-%m-%d")
         sid = session_id or self.current_session_id(today)
+        text = self.expand_boards(text)  # a tag in it would reach the bus as it is
         async with self.lock_for(sid):
             sid = await self._ensure_session(sid)
             sess = await self.session_service.get_session(app_name=s.app_name, user_id=s.user_id, session_id=sid)
