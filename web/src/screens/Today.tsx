@@ -22,7 +22,6 @@ import { Icon, type IconName } from "../components/Icon";
 import type { Approval } from "../components/ApprovalCard";
 import { greetingParts } from "../greeting";
 import { InstallNudge } from "../components/InstallNudge";
-import { NewsSection } from "../components/NewsSection";
 import { TrackingSection } from "../components/TrackingSection";
 import { UpNext } from "../components/UpNext";
 import type { WatchClosedItem } from "../components/WatchClosed";
@@ -432,8 +431,6 @@ export function Today() {
           {has(caps, "money") && <MoneyCard />}
 
           <TrackingSection />
-
-          <NewsSection />
         </div>
       </div>
     </div>

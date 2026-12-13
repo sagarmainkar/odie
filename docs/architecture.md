@@ -33,7 +33,7 @@ flowchart LR
 | Memory | `odie/memory/` | One Markdown file: topics as `##`, entries as `### Title (date)`. Titles sit in the prompt; matching entries are prefetched per message; a review every few turns saves what's worth keeping. |
 | Notes | `odie/vault/` | A folder of Markdown, indexed by keyword and (optionally) by meaning; searched with the notes tools. |
 | Watcher | `odie/watch/`, `odie/trackers/` | Finds which app can list mail and events, polls it for trackers ("tell me when she replies") and for what's due. |
-| Jobs | `odie/jobs/`, `odie/background.py` | Reminders, the morning brief, news, approval expiry (APScheduler). |
+| Jobs | `odie/jobs/`, `odie/background.py` | Reminders, the morning brief, approval expiry (APScheduler). |
 | Browser | `odie/browser/` | The Chrome, Edge, Chromium or Brave on the computer, driven over DevTools in Odie's own profile; public sites; the chat shows live frames. |
 | Voice | `odie/voice.py`, `odie/voice_url.py` | Read-aloud, podcasts (two hosts), dictation, talk. The voice models run in the user's voice server (voiced), reached by its address; Phonon (Ollama) and OpenAI voices are the other options. |
 | Store | `odie/store/` | SQLite: settings, memories' index, tasks, approvals, audit, push subscriptions, devices. ADK sessions in their own database. |

@@ -740,18 +740,6 @@ async def plugins_reload(request: Request):
     return {"skills": [_skill_json(e) for e in p["skills"]], "servers": [{"name": e.name, "status": e.status, "reason": e.reason} for e in p["servers"]]}
 
 
-@router.get("/news")
-async def news(request: Request):
-    from odie.news import fetch as nf
-    return nf.news_batch(request.app.state.store)
-
-
-@router.post("/news/refresh")
-async def news_refresh(request: Request):
-    from odie.news import fetch as nf
-    return await nf.refresh_news(request.app.state.store)
-
-
 class SnoozeIn(BaseModel):
     until: str
 

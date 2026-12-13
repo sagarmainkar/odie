@@ -418,10 +418,9 @@ def consolidate_for(runner, pid: str):
 
 
 def start_scheduler(store: Store, runner=None, background=None):
-    """Background jobs in the user's timezone: the morning round (brief and hello) 07:30, reminders every minute,
-    news at 06/10/14/18/22 (and right away if the stored batch is stale).
+    """Background jobs in the user's timezone: the morning round (brief and hello) 07:30, reminders every minute.
     Jobs are coroutine FUNCTIONS: APScheduler awaits those; a lambda would run in a thread and never be awaited."""
-    from datetime import UTC, datetime
+    from datetime import datetime
     from zoneinfo import ZoneInfo
 
     from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -475,15 +474,6 @@ def start_scheduler(store: Store, runner=None, background=None):
         sched.add_job(background.tick, DateTrigger(run_date=datetime.now(tz) + timedelta(seconds=60), timezone=tz),
                       id="background_now", misfire_grace_time=600)
 
-    async def news_job() -> None:
-        from odie.news.fetch import refresh_news
-        try:
-            await refresh_news(store)
-        except Exception:  # noqa: BLE001
-            logging.getLogger("odie").warning("news refresh failed", exc_info=True)
-
-    sched.add_job(news_job, CronTrigger(hour="6,10,14,18,22", minute=0, timezone=tz), id="news", misfire_grace_time=1800, coalesce=True)
-
     async def workers_watchdog_job():
         from odie.workers import watchdog
         try:
@@ -503,9 +493,6 @@ def start_scheduler(store: Store, runner=None, background=None):
                               coalesce=True, max_instances=1)
             except Exception:  # noqa: BLE001
                 logging.getLogger("odie").warning("add-on %s: job %s couldn't be scheduled", a.name, j.id, exc_info=True)
-    from odie.news.fetch import is_stale, news_batch
-    if is_stale(news_batch(store), datetime.now(UTC)):
-        sched.add_job(news_job, id="news_now", misfire_grace_time=600)  # once, right away, even if startup is slow
     sched.start()
     return sched
 

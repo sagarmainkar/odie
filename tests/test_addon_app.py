@@ -1,7 +1,7 @@
 """The app's add-on seams: routes, scheduled jobs, About, health, the brief, Up next, open-thread hints and the start
 hook."""
 import json
-from datetime import UTC, datetime
+from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -25,7 +25,6 @@ def no_addons_after():
 def store(isolated_settings, tmp_path):
     s = Store(tmp_path / "assistant.db")
     s.init_schema()
-    s.set_setting("news", {"fetched_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "topics": [], "items": []})
     return s
 
 
@@ -96,7 +95,7 @@ async def test_addon_jobs_are_scheduled_and_listed(store):
         assert about.schedule()["bell_check"] == "Doorbell battery checked hourly at :05"
         # Start-up one-offs aren't in the schedule: the stale news fetch, the first background tick, and the brief when
         # Odie starts between 07:30 and noon with no brief yet today (a test store never has one).
-        once = {"news_now", "background_now", "brief_missed"}
+        once = {"background_now", "brief_missed"}
         assert {j.id for j in sched.get_jobs()} - once == set(about.schedule())
     finally:
         sched.shutdown(wait=False)

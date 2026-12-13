@@ -29,13 +29,11 @@ def test_no_mail_rules():
 
 
 async def test_no_mail_jobs(isolated_settings, tmp_path):
-    from datetime import UTC, datetime
 
     from odie.app.main import start_scheduler
     from odie.store.db import Store
     s = Store(tmp_path / "a.db")
     s.init_schema()
-    s.set_setting("news", {"fetched_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "topics": [], "items": []})
     sched = start_scheduler(s)
     try:
         assert not {"inbox", "mail_events", "google_expiry"} & {j.id for j in sched.get_jobs()}

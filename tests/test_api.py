@@ -189,22 +189,6 @@ async def test_closed_today_route(client):
     assert r.status_code == 200 and r.json() == {"count": 0}
 
 
-async def test_news_route_empty(client):
-    r = await client.get("/api/news")
-    assert r.status_code == 200 and r.json()["items"] == []
-
-
-async def test_news_refresh_route(client, monkeypatch):
-    import odie.news.fetch as nf
-    from odie.news.feeds import INDIA_TOPICS
-
-    async def fake(store, transport=None, now=None):
-        return {"fetched_at": "2026-10-05T06:00:00Z", "topics": INDIA_TOPICS, "items": [{"title": "t"}]}
-    monkeypatch.setattr(nf, "refresh_news", fake)
-    r = await client.post("/api/news/refresh")
-    assert r.status_code == 200 and r.json()["items"] == [{"title": "t"}]
-
-
 async def test_mcp_routes_mask_and_preserve_secrets(client, isolated_settings):
     from odie.plugins import mcp as m
     m.write_config({"gh": {"command": "npx", "args": ["x"], "env": {"TOKEN": "real-secret"}}})

@@ -33,18 +33,16 @@ def test_features_reports_what_is_really_there(runner):
 
 
 async def test_schedule_matches_the_scheduler(isolated_settings, tmp_path):
-    from datetime import UTC, datetime
 
     from odie.app.main import start_scheduler
     s = Store(tmp_path / "b.db")
     s.init_schema()
-    s.set_setting("news", {"fetched_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "topics": [], "items": []})  # no network
     from odie.background import Background
     sched = start_scheduler(s, runner=None, background=Background())
     try:
         # Start-up one-offs aren't in the schedule: the stale news fetch, the first background tick, and the brief when
         # Odie starts between 07:30 and noon with no brief yet today (a test store never has one).
-        once = {"news_now", "background_now", "brief_missed"}
+        once = {"background_now", "brief_missed"}
         assert {j.id for j in sched.get_jobs()} - once == set(about.schedule())
     finally:
         sched.shutdown(wait=False)
