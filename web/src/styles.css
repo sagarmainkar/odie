@@ -267,6 +267,10 @@ input, button, textarea { font-family: inherit; }
 }
 .glass { background: var(--t-surface); -webkit-backdrop-filter: blur(24px) saturate(170%); backdrop-filter: blur(24px) saturate(170%); border: 1px solid var(--t-edge); box-shadow: var(--t-shadow-card); }
 .glass-solid { background: var(--t-surface-2); }
+/* The buttons over a made web page shown full screen (components/PageCard.tsx): one dark bar on any page colour. */
+.page-bar { display: flex; align-items: center; max-width: 100%; padding: 3px; border-radius: 99px; background: rgba(18,18,20,.9); color: #fff; pointer-events: auto; }
+[inert] .page-bar { pointer-events: none; }
+
 /* Buttons. A plain .pill is the quiet one (a secondary action: Later, Not now, a header icon): a soft grey well, no
    edge, no shadow, never a white pill; blurred, so one that floats over the page (Jump to latest) still reads. .pill-solid is a
    card's one main action, in the accent. .pill-flat sits in a well with no edge. */

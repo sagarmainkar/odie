@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import array
+import asyncio
 import io
 import json
 import os
@@ -98,10 +99,64 @@ def wav_info(data: bytes, bars: int = 48) -> dict:
     if sys.byteorder == "big":
         samples.byteswap()
     frames = len(samples) // max(channels, 1)
+    return {"duration": round(frames / rate, 1) if rate else 0.0, "peaks": loudness_bars(samples, bars)}
+
+
+def loudness_bars(samples: array.array, bars: int) -> list[float]:
+    """`bars` loudness peaks of the samples, scaled to the loudest (0 to 1); all 0 for silence."""
     step = max(1, len(samples) // bars)
     peaks = [max((abs(x) for x in samples[i * step:(i + 1) * step]), default=0) for i in range(bars)]
-    top = max(peaks) or 1
-    return {"duration": round(frames / rate, 1) if rate else 0.0, "peaks": [round(p / top, 3) if max(peaks) else 0.0 for p in peaks]}
+    top = max(peaks)
+    if top == 0:
+        return [0.0] * bars
+    return [round(p / top, 3) for p in peaks]
+
+
+SHAPE_RATE = 4000  # samples a second: enough for loudness bars, and an hour of sound stays small
+SHAPE_BARS = 40
+SHAPE_SECONDS = 60  # how long reading one sound may take
+
+
+async def sound_shape(mid: str) -> dict:
+    """The length and loudness bars of a saved sound (mp3, m4a, wav...), read with ffmpeg once and then kept in its
+    description. A file ffmpeg can't read gives {"duration": 0.0, "peaks": []}, and the player draws even bars."""
+    got = get(mid)
+    if got is None:
+        return {"duration": 0.0, "peaks": []}
+    path, m = got
+    if "peaks" in m and "duration" in m:
+        return {"duration": m["duration"], "peaks": m["peaks"]}
+    raw = await _plain_samples(path)
+    shape = await asyncio.to_thread(_shape_of, raw)
+    if shape["peaks"]:
+        update(mid, shape)
+    return shape
+
+
+def _shape_of(raw: bytes) -> dict:
+    """The shape of 16-bit little-endian mono samples at SHAPE_RATE; no samples -> no length and no bars."""
+    samples = array.array("h")
+    samples.frombytes(raw[: len(raw) // 2 * 2])
+    if sys.byteorder == "big":
+        samples.byteswap()
+    if not samples:
+        return {"duration": 0.0, "peaks": []}
+    return {"duration": round(len(samples) / SHAPE_RATE, 1), "peaks": loudness_bars(samples, SHAPE_BARS)}
+
+
+async def _plain_samples(path: Path) -> bytes:
+    """The sound as plain 16-bit mono samples at SHAPE_RATE, through ffmpeg; b"" when it can't be read in time."""
+    from odie.video.encode import ffmpeg
+    process = await asyncio.create_subprocess_exec(
+        ffmpeg(), "-loglevel", "error", "-i", str(path), "-vn", "-ac", "1", "-ar", str(SHAPE_RATE), "-f", "s16le", "pipe:1",
+        stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+    try:
+        raw, _ = await asyncio.wait_for(process.communicate(), SHAPE_SECONDS)
+    except TimeoutError:
+        process.kill()
+        await process.wait()
+        return b""
+    return raw
 
 
 def join_wavs(parts: list[bytes], gap_ms: int = 300) -> tuple[bytes, list[float]]:

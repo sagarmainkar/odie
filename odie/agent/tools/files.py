@@ -1,6 +1,7 @@
 """Files the user gets from the chat (odie.media). make_file writes a text file into Odie's workspace; attach_file
 hands over one a skill or the shell made there. A picture, a video or a sound is shown or played under the reply
-(its kind says so); anything else is a download card. Nothing outside the workspace is ever attached."""
+(its kind says so); a web page, a PDF and notes open inside the app (web/src/preview.ts); anything else is a
+download card. Nothing outside the workspace is ever attached."""
 from __future__ import annotations
 
 import mimetypes
@@ -97,6 +98,10 @@ def hand_over(path: Path, title: str = "") -> dict:
     m = media.save(data, kind, stored, mime, title or path.name, {"filename": path.name})
     how = {"picture": "is shown under your reply", "video": "plays under your reply", "audio": "plays under your reply"}
     said = how.get(kind, "is under your reply, ready to download")
+    if ext in ("html", "htm"):
+        said = "is shown under your reply; a tap opens it full screen, live"
+    if ext in ("pdf", "md", "txt"):
+        said = "is under your reply; a tap opens it there"
     return {"result": f"{path.name} ({_size(len(data))}) {said}.", "media": {k: m[k] for k in ("id", "kind", "title", "filename", "size")}}
 
 
@@ -104,9 +109,10 @@ def make_file_tools() -> list[FunctionTool]:
     async def make_file(name: str, content: str, title: str = "") -> dict:
         """Make a file for the user from the chat: a spreadsheet (.csv), notes (.md or .txt), a web page (.html), data
         (.json), a calendar event (.ics) or a drawing (.svg, shown right under your reply; for a drawing in the reply
-        itself an ```odie-svg block needs no file). `name` is the file name with its extension ("Goa packing list.csv");
-        `content` is the whole file. The card appears under your reply. For slides (PowerPoint) or a Word document,
-        load the documents skill instead."""
+        itself an ```odie-svg block needs no file). A web page is shown live under your reply, at phone width first, and
+        can't load anything from the internet: put its styles, scripts and pictures inside the file. `name` is the file
+        name with its extension ("Goa packing list.csv"); `content` is the whole file. The card appears under your
+        reply. For slides (PowerPoint) or a Word document, load the documents skill instead."""
         fname = safe_name(name)
         ext = Path(fname).suffix.lower().lstrip(".")
         if not ext:
@@ -126,8 +132,8 @@ def make_file_tools() -> list[FunctionTool]:
 
     async def attach_file(path: str, title: str = "") -> dict:
         """Attach a file you made in Odie's workspace (with the shell or a skill). A picture (png, jpg, webp, gif, svg)
-        is shown under your reply, a video (mp4, webm, mov) or a sound (mp3, m4a, wav) plays there, anything else is
-        a download card. `path` is inside the workspace: relative to it, or absolute."""
+        is shown under your reply, a video (mp4, webm, mov) or a sound (mp3, m4a, wav) plays there, a web page (html), a
+        PDF or notes (md, txt) open there, anything else is a download card. `path` is inside the workspace: relative to it, or absolute."""
         ws = workspace().resolve()
         real = in_workspace(path)
         if real is None:

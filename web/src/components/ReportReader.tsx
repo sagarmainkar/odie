@@ -1,5 +1,4 @@
-import { motion } from "framer-motion";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode, type Ref } from "react";
 import ReactMarkdown from "react-markdown";
 import type { Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -7,11 +6,7 @@ import { mediaUrl, type Media } from "../media";
 import { readerError, readerFormat } from "../reader";
 import { CodeBlock } from "./CodeBlock";
 import { SafeImage } from "./ImageStrip";
-import { ShareFile } from "./ShareButton";
-import { Icon } from "./Icon";
-import { IconButton } from "./IconButton";
-import { Tooltip } from "./Tooltip";
-import { ToBody } from "./ToBody";
+import { ViewerFrame } from "./ViewerFrame";
 
 // A report is drawn the way the chat draws a reply (react-markdown, GitHub tables, the .md styles), without the
 // chat's own fences (charts, blocks): a report is plain Markdown.
@@ -52,42 +47,21 @@ function useFileText(m: Media): Loaded {
   return loaded;
 }
 
-/** A Markdown or text file opened inside Odie, full screen: the report formatted in a reading column, with Close,
- * Download and Share on top. Escape closes it on a desk. */
-export function ReportReader({ m, onClose }: { m: Media; onClose: () => void }) {
+/** A Markdown or text file opened inside Odie, full screen: the report formatted in a reading column. */
+export function ReportReader({ m, onClose, lifted, view }: { m: Media; onClose: () => void; lifted?: boolean; view?: Ref<HTMLDivElement> }) {
   const name = m.filename || m.title;
   const format = readerFormat(name);
   const loaded = useFileText(m);
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) { if (e.key === "Escape") onClose(); }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
   return (
-    <ToBody>
-      <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}
-        role="dialog" aria-modal="true" aria-label={name} data-reader
-        className="fixed inset-0 z-50 bg-ground flex flex-col safe-top safe-bottom">
-        <div className="flex items-center gap-2 px-3 sm:px-5 py-2 border-b border-line">
-          <IconButton icon="x" label="Close" size={16} onClick={onClose} className="shrink-0 w-9 h-9 rounded-full bg-well text-ink grid place-items-center" />
-          <b className="flex-1 min-w-0 truncate text-ui font-semibold">{name}</b>
-          <Tooltip label="Download">
-            <a href={mediaUrl(m)} download={name} aria-label={`Download ${name}`}
-              className="shrink-0 w-9 h-9 rounded-full bg-well text-ink-2 grid place-items-center rotate-180 active:bg-line">
-              <Icon name="up" size={16} />
-            </a>
-          </Tooltip>
-          <ShareFile file={m} />
-        </div>
-        <div className="flex-1 overflow-y-auto overscroll-contain [touch-action:pan-x_pan-y_pinch-zoom]">
-          <article className="reader md mx-auto w-full max-w-[720px] px-5 sm:px-8 pt-5 pb-12">
-            {loaded.state === "loading" && <p className="text-muted flex items-center gap-2"><span className="spinner" />Opening…</p>}
-            {loaded.state === "failed" && <p className="text-muted">{loaded.why}</p>}
-            {loaded.state === "shown" && format === "markdown" && <ReactMarkdown remarkPlugins={[remarkGfm]} components={readerComponents}>{loaded.text}</ReactMarkdown>}
-            {loaded.state === "shown" && format !== "markdown" && <div className="whitespace-pre-wrap">{loaded.text}</div>}
-          </article>
-        </div>
-      </motion.div>
-    </ToBody>
+    <ViewerFrame m={m} onClose={onClose} lifted={lifted} view={view}>
+      <div className="flex-1 overflow-y-auto overscroll-contain [touch-action:pan-x_pan-y_pinch-zoom]">
+        <article className="reader md mx-auto w-full max-w-[720px] px-5 sm:px-8 pt-5 pb-12">
+          {loaded.state === "loading" && <p className="text-muted flex items-center gap-2"><span className="spinner" />Opening…</p>}
+          {loaded.state === "failed" && <p className="text-muted">{loaded.why}</p>}
+          {loaded.state === "shown" && format === "markdown" && <ReactMarkdown remarkPlugins={[remarkGfm]} components={readerComponents}>{loaded.text}</ReactMarkdown>}
+          {loaded.state === "shown" && format !== "markdown" && <div className="whitespace-pre-wrap">{loaded.text}</div>}
+        </article>
+      </div>
+    </ViewerFrame>
   );
 }

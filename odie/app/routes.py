@@ -214,6 +214,47 @@ async def media_file(mid: str):
     return FileResponse(path, media_type=m["mime"], headers={**safe, "Cache-Control": "private, max-age=86400"})  # ranges served: a video scrubs
 
 
+@router.get("/media/{mid}/page")
+async def media_page(mid: str, web: str = ""):
+    """A made web page to show live in the app's frame, in its locked box (odie.app.page_view). `web`: the pass from
+    "Load from the web" (media_page_web). Any other kind of file has no page: 404."""
+    from odie import media
+    from odie.app import page_view
+    got = media.get(mid)
+    if got is None:
+        raise HTTPException(404, "no such media")
+    path, m = got
+    name = m.get("filename") or m["title"]
+    if m["kind"] != "file" or not page_view.is_page(name):
+        raise HTTPException(404, "not a web page")
+    from_web = page_view.may_load_from_web(mid, web)
+    page = page_view.prepared(path.read_bytes(), from_web)
+    headers = {"Content-Security-Policy": page_view.policy(from_web), "X-Content-Type-Options": "nosniff",
+               "Referrer-Policy": "no-referrer", "X-DNS-Prefetch-Control": "off", "Cache-Control": "no-store"}
+    return Response(content=page, media_type="text/html; charset=utf-8", headers=headers)
+
+
+@router.post("/media/{mid}/page/web")
+async def media_page_web(mid: str):
+    """He tapped "Load from the web" on a made page: the pass that opens it with web loads on."""
+    from odie import media
+    from odie.app import page_view
+    if media.get(mid) is None:
+        raise HTTPException(404, "no such media")
+    return {"pass": page_view.web_pass(mid)}
+
+
+@router.get("/media/{mid}/shape")
+async def media_shape(mid: str):
+    """A sound's length and loudness bars, for its player: {"duration": 84.0, "peaks": [0.4, ...]}. Worked out the
+    first time it's asked for and kept with the sound; no bars when the file can't be read."""
+    from odie import media
+    got = media.get(mid)
+    if got is None or got[1]["kind"] != "audio":
+        raise HTTPException(404, "no such sound")
+    return await media.sound_shape(mid)
+
+
 @router.get("/history")
 async def history(date: str, request: Request, limit: int | None = None, before: int | None = None):
     """The chat as it opens: everyday Odie's day, or (with a pick) that personality's current thread."""
