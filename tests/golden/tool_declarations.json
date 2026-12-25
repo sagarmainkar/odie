@@ -1,6 +1,6 @@
 [
   {
-    "description": "Attach a file you made in Odie's workspace (with the shell or a skill). A picture (png, jpg, webp, gif, svg)\nis shown under your reply, a video (mp4, webm, mov) or a sound (mp3, m4a, wav) plays there, anything else is\na download card. `path` is inside the workspace: relative to it, or absolute.",
+    "description": "Attach a file you made in Odie's workspace (with the shell or a skill). A picture (png, jpg, webp, gif, svg)\nis shown under your reply, a video (mp4, webm, mov) or a sound (mp3, m4a, wav) plays there, a web page (html), a\nPDF or notes (md, txt) open there, anything else is a download card. `path` is inside the workspace: relative to it, or absolute.",
     "name": "attach_file",
     "parameters_json_schema": {
       "properties": {
@@ -518,7 +518,7 @@
     }
   },
   {
-    "description": "Make a file for the user from the chat: a spreadsheet (.csv), notes (.md or .txt), a web page (.html), data\n(.json), a calendar event (.ics) or a drawing (.svg, shown right under your reply; for a drawing in the reply\nitself an ```odie-svg block needs no file). `name` is the file name with its extension (\"Goa packing list.csv\");\n`content` is the whole file. The card appears under your reply. For slides (PowerPoint) or a Word document,\nload the documents skill instead.",
+    "description": "Make a file for the user from the chat: a spreadsheet (.csv), notes (.md or .txt), a web page (.html), data\n(.json), a calendar event (.ics) or a drawing (.svg, shown right under your reply; for a drawing in the reply\nitself an ```odie-svg block needs no file). A web page is shown live under your reply, at phone width first, and\ncan't load anything from the internet: put its styles, scripts and pictures inside the file. `name` is the file\nname with its extension (\"Goa packing list.csv\"); `content` is the whole file. The card appears under your\nreply. For slides (PowerPoint) or a Word document, load the documents skill instead.",
     "name": "make_file",
     "parameters_json_schema": {
       "properties": {

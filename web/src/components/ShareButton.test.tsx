@@ -33,10 +33,10 @@ describe("sharing a made file", () => {
     expect(renderToStaticMarkup(<ShareFile file={pdf} sheet={true} />)).toContain('aria-label="Share"');
   });
 
-  it("sits on the file card beside the download", () => {
+  it("sits on the file card beside its name", () => {
     withSheet(true);
     const card = renderToStaticMarkup(<FileCard m={pdf} />);
-    expect(card).toContain('aria-label="Download aerospace.pdf, PDF, 117 KB"');
+    expect(card).toContain('aria-label="Open aerospace.pdf, PDF · 117 KB"');
     expect(card).toContain('aria-label="Share"');
     withSheet(false);
     expect(renderToStaticMarkup(<FileCard m={pdf} />)).not.toContain('aria-label="Share"');

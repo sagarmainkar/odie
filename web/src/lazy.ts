@@ -30,3 +30,19 @@ export function loadDiagrams(): Promise<Diagrams> {
   if (!diagrams) diagrams = import("./diagram");
   return diagrams;
 }
+
+type Pdfs = typeof import("./pdf");
+
+let pdfs: Promise<Pdfs> | null = null;
+
+/** The PDF reader (pdf.ts), fetched the first time a PDF is on screen; later PDFs get the same one. A failed fetch
+ * (offline for a moment) isn't kept, so the next PDF tries again. */
+export function loadPdfs(): Promise<Pdfs> {
+  if (!pdfs) {
+    pdfs = import("./pdf").catch((error) => {
+      pdfs = null;
+      throw error;
+    });
+  }
+  return pdfs;
+}

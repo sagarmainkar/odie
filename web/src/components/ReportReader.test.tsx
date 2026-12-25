@@ -20,27 +20,23 @@ afterEach(() => {
 });
 
 async function openCard(m: Media, answer: Response) {
-  const fetched = vi.fn(async () => answer);
+  const fetched = vi.fn(async () => answer.clone());  // the row's small picture reads it too
   vi.stubGlobal("fetch", fetched);
   const host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
   act(() => root!.render(<FileCard m={m} />));
-  const read = host.querySelector<HTMLButtonElement>('button[aria-label^="Read"]')!;
+  const read = host.querySelector<HTMLButtonElement>('button[aria-label^="Open"]')!;
   await act(async () => { read.click(); });
   await act(async () => { await Promise.resolve(); });
   return fetched;
 }
 
 describe("a report's file card", () => {
-  it("offers Read instead of a download for Markdown, and keeps the download for other files", () => {
+  it("opens in Odie instead of downloading", () => {
     const md = renderToStaticMarkup(<FileCard m={report} />);
-    expect(md).toContain('aria-label="Read local-models.md, Text, 2 KB"');
-    expect(md).toContain(">Read<");
+    expect(md).toContain('aria-label="Open local-models.md, Text · 2 KB"');
     expect(md).not.toContain("download=");
-    const pdf = renderToStaticMarkup(<FileCard m={{ ...report, mime: "application/pdf", filename: "local-models.pdf" }} />);
-    expect(pdf).toContain("download=");
-    expect(pdf).not.toContain(">Read<");
   });
 
   it("opens the report formatted, fetched from the card's own address, with Download in the reader", async () => {

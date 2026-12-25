@@ -41,8 +41,8 @@ SKILL_TOOLS = [
                   "A podcast with two hosts is make_podcast (the podcast skill), and a story with several voices, "
                   "sound or music is a skill's own tool, not speak")),
     (("attach_file",), ("Showing a file: attach_file(path) for a file in the workspace: a picture shows, a video (mp4, "
-                        "webm, mov) or a sound (mp3, m4a, wav) plays under the reply, anything else is a download card; "
-                        "50 MB at most")),
+                        "webm, mov) or a sound (mp3, m4a, wav) plays under the reply, a web page, PDF or notes open there, "
+                        "anything else is a download card; 50 MB at most")),
     (("make_file",), ("Making a file: make_file(name, content) for .csv, .md, .txt, .html, .json, .ics or .svg, as a card "
                       "under the reply")),
     (("run_shell",), ("Commands: run_shell(command, cwd) in zsh; the user approves each one, and each stops after 60 "

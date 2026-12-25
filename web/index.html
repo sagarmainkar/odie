@@ -3,6 +3,8 @@
   <head>
     <meta name="referrer" content="no-referrer" />
     <meta charset="UTF-8" />
+    <!-- A made web page shown in a frame (odie/app/page_view.py) can't take that frame to another site. -->
+    <meta http-equiv="Content-Security-Policy" content="frame-src 'self'" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />

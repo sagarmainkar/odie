@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { execFileSync } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
 
 /** The commit this build is made from ("a1b2c3d"); "unknown" without git (a snapshot). */
 function commit(): string {
@@ -12,6 +13,9 @@ function commit(): string {
     return "unknown";
   }
 }
+
+/** What pdf.js fetches by name while it draws: the decoders for scanned pictures and the character maps (src/pdf.ts). */
+const PDF_PARTS = ["wasm", "cmaps"];
 
 export default defineConfig(({ command }) => {
   // The page knows its build (freshness.ts), and dist/build.txt tells the server which build it serves (/api/health).
@@ -24,6 +28,18 @@ export default defineConfig(({ command }) => {
         name: "odie-build-file",
         apply: "build" as const,
         generateBundle() { this.emitFile({ type: "asset", fileName: "build.txt", source: build + "\n" }); },
+      },
+      {
+        name: "odie-pdf-parts",
+        apply: "build" as const,
+        generateBundle() {
+          for (const part of PDF_PARTS) {
+            const folder = `node_modules/pdfjs-dist/${part}`;
+            for (const file of readdirSync(folder)) {
+              this.emitFile({ type: "asset", fileName: `pdf/${part}/${file}`, source: readFileSync(`${folder}/${file}`) });
+            }
+          }
+        },
       },
       react(),
       tailwindcss(),
@@ -49,7 +65,7 @@ export default defineConfig(({ command }) => {
             { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" },
           ],
         },
-        injectManifest: { globPatterns: ["**/*.{js,css,html,svg,png,woff2}"] },
+        injectManifest: { globPatterns: ["**/*.{js,css,html,svg,png,woff2}"], globIgnores: ["pdf/**"] },
         devOptions: { enabled: false },
       }),
     ],
