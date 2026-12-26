@@ -7,10 +7,11 @@ import { NowList, type NowEdit } from "../components/NowList";
 import { DigestCard } from "../components/DigestCard";
 import { QuietList } from "../components/QuietList";
 import { loopOf } from "../digest";
-import { asksToTurnOn, mastheadDate, mastheadDateLine, otherLine, pulseKicker, stillPicked, type JobDone, type LoopDone, type OnIt as OnItItem, type Other } from "../pulse";
+import { needWords, asksToTurnOn, mastheadDate, mastheadDateLine, otherLine, pulseKicker, stillPicked, type JobDone, type LoopDone, type OnIt as OnItItem, type Other } from "../pulse";
 import type { Proactive } from "../proactive";
 import { AnimatePresence, motion } from "framer-motion";
 import { NeedsYou } from "../components/NeedsYou";
+import { loopNumbers, PulseFolds } from "../components/PulseFolds";
 import { footer, type WatchCardData } from "../watch";
 import { busyWord, chatRunHash, opensSafely, type Need, type NeedAction, type WatchNote } from "../needs";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -85,7 +86,7 @@ function weekDays() {
   });
 }
 
-type PulseGot = { items: Need[]; watch: Partial<WatchCardData>; notes?: WatchNote[]; on_it?: OnItItem[]; loops_done?: LoopDone[]; jobs_done?: JobDone[];
+type PulseGot = { items: Need[]; known?: Need[]; not_yet?: Need[]; watch: Partial<WatchCardData>; notes?: WatchNote[]; on_it?: OnItItem[]; loops_done?: LoopDone[]; jobs_done?: JobDone[];
   others?: Other[]; proactive?: Proactive };
 
 /** Pulse (it replaced Today): the picked one's own. Everyday Odie's keeps everything Today had, with what Odie is on
@@ -110,6 +111,8 @@ export function Today() {
   const [approvals, setApprovals] = useState<Approval[]>([]);
   const [watchClosed, setWatchClosed] = useState<WatchClosedItem[]>([]);
   const [needs, setNeeds] = useState<Need[] | null>(null);
+  const [known, setKnown] = useState<Need[]>([]);  // "Good to know": nobody waits for these
+  const [notYet, setNotYet] = useState<Need[]>([]);  // "Not yet": put off, or due further ahead
   const [checked, setChecked] = useState("");  // under "Needs you": when the watch last checked, or what isn't working
   const [notes, setNotes] = useState<WatchNote[]>([]);  // what the watch told the user in the last day
   const [nowEdit, setNowEdit] = useState<NowEdit | null>(null);  // the Now list opened with Odie's proposed lines
@@ -121,6 +124,8 @@ export function Today() {
     return getJSON<PulseGot>("/api/needs_you").then((g) => {
       if (!stillPicked(askedFor, getPick())) return;  // the pick changed meanwhile: that one's cards never show here
       setNeeds(g.items);
+      setKnown(g.known ?? []);
+      setNotYet(g.not_yet ?? []);
       setNotes(g.notes ?? []);
       setOnIt(g.on_it ?? []);
       setLoopsDone(g.loops_done ?? []);
@@ -133,7 +138,7 @@ export function Today() {
     }).catch(() => {});
   }, []);
   // Another pick: its own Pulse, never the last one's cards while it loads.
-  useEffect(() => { setNeeds(null); setOnIt([]); setLoopsDone([]); setJobsDone([]); setFailed(""); setOthers([]); setProactive(null); setItsEvents([]); setWatchClosed([]); setApprovals([]); setNowEdit(null); }, [pick]);
+  useEffect(() => { setNeeds(null); setKnown([]); setNotYet([]); setOnIt([]); setLoopsDone([]); setJobsDone([]); setFailed(""); setOthers([]); setProactive(null); setItsEvents([]); setWatchClosed([]); setApprovals([]); setNowEdit(null); }, [pick]);
   // The picked one's cards waiting for a tap (a personality's Pulse shows its own, as its avatar does).
   const loadApprovals = useCallback(() => {
     const askedFor = getPick();
@@ -218,6 +223,25 @@ export function Today() {
     } catch (e) { setFailed(e instanceof Error ? e.message : String(e)); }
     await loadTasks();
   }
+  // "Good to know" cleared (one line or all): the lines go at once; a notice's OK is its own call. Returns the loops the
+  // server closed, for Undo.
+  async function clearKnown(items: Need[]): Promise<number[]> {
+    const gone = new Set(items.map((n) => n.ref));
+    setKnown((all) => all.filter((n) => !gone.has(n.ref)));
+    setFailed("");
+    let cleared: number[] = [];
+    try {
+      const loops = loopNumbers(items);
+      if (loops.length) cleared = (await postJSON<{ cleared: number[] }>("/api/needs_you/clear", { loops })).cleared;
+      for (const n of items) if (n.other.action === "dismiss") await postJSON("/api/watch/done", { ref: n.other.value });
+    } catch (e) { setFailed(e instanceof Error ? e.message : String(e)); }
+    await loadTasks();
+    return cleared;
+  }
+  async function undoClear(loops: number[]): Promise<void> {
+    try { for (const id of loops) await postJSON(`/api/loops/${id}/reopen`, {}); } catch (e) { setFailed(e instanceof Error ? e.message : String(e)); }
+    await loadTasks();
+  }
   // Stop keeps its row (OnIt shows "Stopping…") until the list is re-read.
   async function stopJob(id: string): Promise<void> {
     try { await postJSON(`/api/jobs/${id}/stop`, {}); } catch { /* it had ended */ }
@@ -250,7 +274,8 @@ export function Today() {
     {failed && <div role="alert" className="surface rounded-tile px-3.5 py-3 mb-2.5 text-ui text-warn-ink bg-warn-tint">{failed}</div>}
     <NeedsYou items={needs} footer={checked} closed={watchClosed} notes={notes} loopsDone={loopsDone} jobsDone={jobsDone}
       onAct={(n, a) => act(n, a)} onReopen={(id) => void reopen(id)} onReopenLoop={(id) => void reopenLoop(id)} onSplit={splitLoop} onMenu={menu}
-      empty={pick && !proactive?.on ? "Nothing waiting. Its own reminders and cards show here." : undefined} />
+      empty={pick && !proactive?.on ? "Nothing waiting. Its own reminders and cards show here." : undefined}
+      folds={<PulseFolds key={pick} known={known} notYet={notYet} onAct={act} onAsk={(n) => ask(n.ask)} onClear={clearKnown} onUndo={undoClear} />} />
     </>
   );
   // The picked one's Now list. Saving it answers Odie's proposal card, so the cards are read again; an Accept on that
@@ -277,7 +302,7 @@ export function Today() {
                 <SkyWeather sky={sky} now={now} />
               </div>
               <div className="mt-2.5 flex gap-2 flex-wrap">
-                {(needs?.length ?? 0) > 0 && <span className="chip chip-soft"><i className="w-1.5 h-1.5 rounded-full bg-gold" aria-hidden="true" />{needs?.length} need you</span>}
+                {(needs?.length ?? 0) > 0 && <span className="chip chip-soft"><i className="w-1.5 h-1.5 rounded-full bg-gold" aria-hidden="true" />{needWords(needs?.length ?? 0)}</span>}
                 {onIt.length > 0 && <span className="chip chip-soft">{picked.name} is on {onIt.length}</span>}
               </div>
             </div>
@@ -346,7 +371,7 @@ export function Today() {
             </div>
             <div className="mt-2.5 flex gap-2 flex-wrap">
               {comingUp > 0 && <span className="chip chip-soft">{comingUp} coming up this week</span>}
-              {(needs?.length ?? 0) > 0 && <span className="chip chip-soft"><i className="w-1.5 h-1.5 rounded-full bg-gold" aria-hidden="true" />{needs?.length} need you</span>}
+              {(needs?.length ?? 0) > 0 && <span className="chip chip-soft"><i className="w-1.5 h-1.5 rounded-full bg-gold" aria-hidden="true" />{needWords(needs?.length ?? 0)}</span>}
               {/* The other personalities, as a count only; a tap opens that one's Pulse. */}
               {others.map((o) => (
                 <button key={o.id} type="button" onClick={() => setPick(o.id)} className="chip chip-soft">{otherLine(o)}</button>

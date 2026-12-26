@@ -324,7 +324,10 @@ def test_a_thread_note_and_a_report_finding_about_two_things_stay_two(store):
     assert {f["title"] for f in findings.collect(chk)} == {"PTM on Saturday 10:00", "Pay term fee Rs 12,000"}
     same = fake_check(store, [school], [{"ref": "mail:m9", "title": "Term fee due 30 Nov", "kind": "bill"}])
     same.threads_found.append(findings.from_thread("mail:m9", "bill", "Pay term fee Rs 12,000", "due", "2026-11-30", ""))
-    assert len(findings.collect(same)) == 2  # other words: two, stage 2 joins them (fourth pass: titles only)
+    [fee] = findings.collect(same)  # one fee, told both ways the check has: one (findings.told_twice, 26 Dec 2026)
+    assert fee["due"].startswith("2026-11-30")
+    same.report["findings"][0]["due"] = "2026-12-30"
+    assert len(findings.collect(same)) == 2  # another day: another fee
 
 
 # ── F: rollback, then the upgrade again ──

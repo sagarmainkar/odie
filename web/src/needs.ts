@@ -68,6 +68,7 @@ const SWIPE_AWAY: string[] = ["dismiss", "done_task", "loop_done", "later", "sno
 export type Need = { ref: string; title: string; why: string; brief?: string; icon: IconName; badge: string; ask: string; main: NeedAction; other: NeedAction; later?: NeedAction;
   evidence?: Evidence[]; output?: string;  // a loop's card: Why? (its evidence) and, for a tested PR, the failures
   more?: NeedAction[];  // a loop's small menu: Split (a merge was wrong), Less like this, Forget this
+  note?: string;  // in a fold ("Good to know", "Not yet"): its small line ("Due 1 Jan. Shows on 31 Dec")
   lines?: string[];  // Odie's proposed Now list: its lines, shown as a list
   steps?: JobStep[]; allow_hash?: string; may_read?: string[]; uses?: string };  // a job's card: every step it needed, plain words first; what its tap allows; folders of his it may read
 

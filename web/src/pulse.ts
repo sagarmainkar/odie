@@ -67,14 +67,19 @@ export function mastheadDateLine(pick: string, date: string, name: string): stri
   return `${name} · ${date}`;
 }
 
+/** How many cards wait, in words: 1 -> "1 needs you"; 3 -> "3 need you". */
+export function needWords(count: number): string {
+  if (count === 1) return "1 needs you";
+  return `${count} need you`;
+}
+
 /** The counts under Newspaper's masthead, from what the page already holds; a count of nothing is left out.
  *    {needs: 4, onIt: 1, done: 6} -> ["4 need you", "1 on it", "6 done today"]
  *    {needs: 1, onIt: 0, done: 2} -> ["1 needs you", "2 done today"]
  *    all nothing                  -> ["Nothing needs you"] */
 export function datelineParts(counts: { needs: number; onIt: number; done: number }): string[] {
   const parts: string[] = [];
-  if (counts.needs === 1) parts.push("1 needs you");
-  if (counts.needs > 1) parts.push(`${counts.needs} need you`);
+  if (counts.needs > 0) parts.push(needWords(counts.needs));
   if (counts.onIt > 0) parts.push(`${counts.onIt} on it`);
   if (counts.done > 0) parts.push(`${counts.done} done today`);
   if (parts.length === 0) parts.push("Nothing needs you");

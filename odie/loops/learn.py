@@ -8,19 +8,23 @@ What a card's outcome is:
   acted    he used it: its move (the app posts it; chat's watch_item notes "ask"), Merge, Done (on Pulse or in chat)
   ignored  he never acted on it: still his card (ready, owner you) with only Later, shown IGNORED_AFTER or longer;
            or it ended unused (the ladder's day-14 drop, Sunday's "Drop them", Less like this)
+           or he cleared its line from "Good to know"; or his "No thanks" on a "Learn this?"
   neutral  too early to say; it moved on without a tap (stage 2 saw his reply: now waiting on them); or Odie closed it
            by evidence or the evening review dropped it: not counted
 Pull requests and promises (playbook loops) are never learned: they carry Odie's finished work.
+The light things (odie.loops.shelf) are counted by family ("share votes"), not by the model's word for them
+("deadline"), so clearing votes never quiets a real deadline.
 
 The day's taps are context for stages 2 and 4 (today_text), fenced there as data: their titles may come from mail."""
 from __future__ import annotations
 
 from datetime import datetime, time, timedelta
 
-from odie.loops import ledger
+from odie.loops import ledger, shelf
 
 ACTED = ("move", "ask", "merge", "done", "done in chat")
-ENDED_UNUSED = ("less", "drop")
+ENDED_UNUSED = ("less", "drop", "clear")
+USED_IT = ("move", "ask", "merge")  # more than closing it
 LEARN_DAYS = 30  # the cards counted: shown in the last 30 days
 IGNORED_AFTER = timedelta(days=3)
 FEWEST = 5  # cards of a kind before Odie judges it
@@ -28,13 +32,19 @@ ONE_IN = 5
 KEY = "loops.learned"  # per owner (odie.watch.owner.key): {"next": 2, "kinds": [{"id", "kind", "acted", "of", "at", "state", "said"}]}
 REF = "learn:"
 WORDS = {"move": "Opened", "ask": "Asked about", "merge": "Merged", "done": "Done", "done in chat": "Done in chat",
-         "later": "Later", "less": "Less like this", "drop": "Dropped", "split": "Split", "reopen": "Reopened"}
+         "later": "Later", "less": "Less like this", "clear": "Cleared", "drop": "Dropped", "split": "Split", "reopen": "Reopened"}
 TODAY_MOST = 20
 
 
 def kind_of(kind: str) -> str:
     """A card kind as it is counted: lower case, one space. " Reply  Owed" -> "reply owed"; "" -> ""."""
     return " ".join((kind or "").lower().split())
+
+
+def counted_as(loop: dict) -> str:
+    """What a loop's card is counted under: its light family when it has one, else its kind. A share vote of kind
+    "deadline" -> "share votes"; "Pay advance tax", kind "tax deadline" -> "tax deadline"."""
+    return kind_of(shelf.family(loop) or loop["kind"])
 
 
 def _key(pid: str) -> str:
@@ -61,6 +71,8 @@ def outcome(store, loop: dict, now: datetime) -> str | None:
       dropped as stale by the evening review -> None;  he replied in Mail, so it waits on them now -> None"""
     from odie.loops import ladder
     taps = taps_of(store, loop["id"])
+    if kind_of(loop["kind"]) == shelf.SKILL and "done" in taps and not any(t in USED_IT for t in taps):
+        return "ignored"  # "No thanks"
     if any(t in ACTED for t in taps):
         return "acted"
     if any(t in ENDED_UNUSED for t in taps):
@@ -95,7 +107,7 @@ def tally(store, pid: str, now: datetime) -> dict[str, dict]:
     out: dict[str, dict] = {}
     for row in rows:
         loop = ledger.get(store, row["id"])
-        kind = kind_of(loop["kind"])
+        kind = counted_as(loop)
         got = outcome(store, loop, now)
         if not kind or got is None:
             continue

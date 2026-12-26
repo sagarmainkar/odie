@@ -2579,9 +2579,9 @@ async def watch_get(request: Request) -> dict[str, Any]:
 @router.get("/needs_you")
 async def needs_you_get(request: Request) -> dict[str, Any]:
     """A Pulse's cards (odie.watch.needs), for whoever is picked: everyday Odie's (as Today always was) or a
-    personality's own. With them: the watch's last check for the line under them, what the watch did, what Odie is
-    still on (loops it is working on) and the loops it closed today (each with Reopen). Odie's Pulse also lists the
-    others as a count only ("Mira: 2 waiting"); a personality's says whether its Proactive intelligence is on."""
+    personality's own. With them: its two folds ("known": good to know; "not_yet": put off or due further ahead), the
+    watch's last check for the line under them, what the watch did, what Odie is still on (loops it is working on) and
+    the loops it closed today (each with Reopen). Odie's Pulse also lists the others as a count only ("Mira: 2 waiting"); a personality's says whether its Proactive intelligence is on."""
     from datetime import datetime
     from zoneinfo import ZoneInfo
 
@@ -2599,7 +2599,8 @@ async def needs_you_get(request: Request) -> dict[str, Any]:
     items = needs.cards(store, now, pid)
     from odie.workers import cards as job_cards
     on_it = [*job_cards.on_it(store, pid), *loop_cards.on_it(store, pid)]  # running jobs (with Stop), then loops
-    out = {"items": items, "counts": needs.counts(items), "watch": watch, "notes": needs.recent_notes(store, now, pid),
+    out = {"items": items, "known": needs.good_to_know(store, now, pid), "not_yet": needs.not_yet(store, now, pid),
+           "counts": needs.counts(items), "watch": watch, "notes": needs.recent_notes(store, now, pid),
            "on_it": on_it, "loops_done": loop_cards.done_today(store, pid, now),
            "jobs_done": job_cards.done_today(store, pid, now)}
     if pid:
@@ -3187,7 +3188,7 @@ class LaterIn(BaseModel):
 @router.post("/needs_you/later")
 async def needs_you_later(body: LaterIn, request: Request) -> dict[str, Any]:
     """A card's Later: hidden until 09:00 tomorrow, then back (odie.watch.needs.later). A loop ("loop:3"; its third
-    Later: till Sunday), Sunday's batch, or a task ("task:12"); a card that isn't there -> 404."""
+    Later with no date ahead: till Sunday), Sunday's batch, or a task ("task:12"); a card that isn't there -> 404."""
     from datetime import datetime
     from zoneinfo import ZoneInfo
 
@@ -3200,6 +3201,19 @@ async def needs_you_later(body: LaterIn, request: Request) -> dict[str, Any]:
     if body.ref.startswith("task:"):
         await _publish(request, {"type": "task", "id": int(body.ref[len("task:"):])})
     return {"ok": True, "until": until}
+
+
+class ClearIn(BaseModel):
+    loops: list[int]
+
+
+@router.post("/needs_you/clear")
+async def needs_you_clear(body: ClearIn, request: Request) -> dict[str, Any]:
+    """"Good to know" cleared: one line's ✓, or all of them. Only the picked one's own lines in that fold now; the
+    answer names the ones cleared, for Undo (each reopens)."""
+    from odie.loops import cards as loop_cards
+    cleared = loop_cards.clear_known(request.app.state.store, _personality(request), _local_now(), body.loops)
+    return {"ok": True, "cleared": cleared}
 
 
 @router.post("/watch/seen")

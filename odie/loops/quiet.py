@@ -113,7 +113,7 @@ def digest_only(store, loop: dict) -> bool:
     if loop["playbook"]:
         return False
     pid = loop["personality"]
-    if learn.is_learned(store, pid, loop["kind"]):
+    if learn.is_learned(store, pid, learn.counted_as(loop)):
         return True
     return any(matches(rule, loop) for rule in rules(store, pid))
 
