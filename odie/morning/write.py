@@ -19,7 +19,9 @@ from odie.morning.gather import MorningInputs
 from odie.sampling import BRIEF_TEMPERATURE
 
 log = logging.getLogger("odie.morning.write")
-WRITER_TOKENS = 4000
+# Room for the model's thinking plus the card. At 4000 a thinking model ran out before the card was whole, and the plain
+# one stood in on most mornings (December 2026).
+WRITER_TOKENS = 16000
 
 
 def morning_system(user: str) -> str:
@@ -118,7 +120,7 @@ async def write_card(store, now: datetime, inp: MorningInputs) -> dict:
     raw = first_object(answer or "")
     card = checked(raw)
     if card is None:
-        log.info("morning: no usable card in the model's answer, using the plain one")
+        log.info("morning: no usable card in the model's answer (%s characters), using the plain one", len(answer or ""))
         card = fallback_card(inp, now)
     else:
         card["fallback"] = False
