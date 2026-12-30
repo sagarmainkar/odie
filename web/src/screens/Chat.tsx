@@ -40,6 +40,7 @@ import { replyLine, type ReplyUsage } from "../usage";
 import { ToBody } from "../components/ToBody";
 import { EdgeGlow } from "../components/EdgeGlow";
 import { chatGlow } from "../glow";
+import { endSound, startSound } from "../workSound";
 import { wince } from "../faceMood";
 import { CodeBlock } from "../components/CodeBlock";
 import { CopyButton } from "../components/CopyButton";
@@ -330,6 +331,9 @@ function TimeDivider({ ts }: { ts: number }) {
   );
 }
 
+const WORK_CHECK_MS = 4000;  // how often the server is asked whether it is still working on an answer nobody streams
+const JUST_BACK_MS = 2000;   // an answer found this soon after coming back was finished while he was away
+
 export function Chat({ orb, setOrb, chatShown = true }: { orb: OrbState; setOrb: (s: OrbState) => void; chatShown?: boolean }) {
   // The count on Back to Pulse: what the picked one's background watch flagged that its Pulse hasn't shown yet. Chat
   // stays mounted, so it's read again each time chat comes back into view, and on a switch of personality.
@@ -348,6 +352,11 @@ export function Chat({ orb, setOrb, chatShown = true }: { orb: OrbState; setOrb:
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  busyRef.current = busy;
+  // Odie is working in this chat without this page streaming the answer: the app was away or was reloaded, or the
+  // question came from another device. The server says so, with the history and live.
+  const [working, setWorking] = useState(false);
   // This chat's effort, as Odie keeps it (every app shows the same); Low until the server answers.
   const [think, setThink] = useState<ChatThinking | null>(null);
   const [savingThink, setSavingThink] = useState(false);
@@ -382,6 +391,8 @@ export function Chat({ orb, setOrb, chatShown = true }: { orb: OrbState; setOrb:
   // Which chat is open, the current chat's own thread and when the lists reload are shared with the wide sidebar
   // (threadsState.tsx): App owns them, so a thread opened from the sidebar opens here.
   const { thread, setThread, pickThread, setPickThread, reloadList, reload: threadsReload, sidebar } = useThreads();
+  const hereRef = useRef("");  // who and which thread is on screen
+  hereRef.current = `${pick}|${thread?.id ?? ""}`;
   const pickThreadRef = useRef<string | null>(null);
   pickThreadRef.current = pickThread;
   const personalities = usePersonalities();
@@ -442,7 +453,7 @@ export function Chat({ orb, setOrb, chatShown = true }: { orb: OrbState; setOrb:
   const [atBottom, setAtBottom] = useState(true);
   const [unseen, setUnseen] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
-  type H = { items: HistoryItem[]; total: number; start: number };
+  type H = { items: HistoryItem[]; total: number; start: number; working?: boolean };
   // One turn, one message: a turn's lines fold into one first (turns.ts), however many taps it took.
   const toMsgs = (items: H["items"]): Msg[] => foldTurns(items).filter((m) => m.text || m.tools.length || m.images?.length || m.approval || m.media?.length).map((m) => ({ id: nextId++, key: m.key, sid: m.sid, inv: m.inv, role: m.role, text: m.text, ts: m.ts, images: m.images, approval: m.approval, media: m.media, private: m.private, usage: m.usage, via: m.via, reaction: m.reaction, live: !!m.kind, label: m.kind ? liveLabel(m.kind) : undefined, tools: fromHistory(m) }));
   const [pending, setPending] = useState<Pending[]>([]);
@@ -488,6 +499,7 @@ export function Chat({ orb, setOrb, chatShown = true }: { orb: OrbState; setOrb:
     reloadList();
     setChatKey((n) => n + 1);
   }, [pick]);  // eslint-disable-line react-hooks/exhaustive-deps
+  const seenTotal = useRef(0);  // how many messages the chat had when it was last read
   const loadHistory = useCallback(async () => {
     // Last 30 messages first (fast on a phone), then pending approvals appended once, so neither fetch can wipe the other.
     const wasAtBottom = atBottomRef.current;
@@ -497,6 +509,8 @@ export function Chat({ orb, setOrb, chatShown = true }: { orb: OrbState; setOrb:
       const h = await getJSON<H & { thread?: string | null }>(historyUrl("limit=30"));
       if (askedFor !== pickRef.current) return;  // switched while it loaded: this history is someone else's
       setPickThread(h.thread ?? null);
+      setWorking(!!h.working);
+      seenTotal.current = h.total;
       const fresh = afterLastNewChat(h.items);
       setEarlier(fresh.cut ? 0 : h.start);  // nothing above a "/new" is shown here
       setHistoryCut({ threadId: thread?.id ?? null, cut: fresh.cut });
@@ -515,6 +529,43 @@ export function Chat({ orb, setOrb, chatShown = true }: { orb: OrbState; setOrb:
     }
   }, [setOrb, thread, pick]);  // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { void loadHistory(); loadCtx(); }, [loadHistory, loadCtx]);
+
+  // The end sound is owed for what was sent from this page. An answer that was finished while he was away gets none.
+  const soundOwed = useRef(false);
+  const backAt = useRef(0);
+  function ringTheEnd() {
+    const owed = soundOwed.current;
+    soundOwed.current = false;
+    if (owed && document.visibilityState === "visible" && Date.now() - backAt.current > JUST_BACK_MS) endSound();
+  }
+  const workEnded = () => { setWorking(false); ringTheEnd(); void loadHistory(); };
+  const workEndedRef = useRef(workEnded);
+  workEndedRef.current = workEnded;
+  useEffect(() => {
+    const onVisible = () => { if (document.visibilityState === "visible") backAt.current = Date.now(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, []);
+  // The live stream says when the work ends, but a phone can lose it: the server is asked too, now and then. What has
+  // been written so far is shown as it comes, unless he is reading further up.
+  useEffect(() => {
+    if (!working || busy) return;
+    let over = false;
+    const timer = window.setInterval(async () => {
+      try {
+        const h = await getJSON<H>(historyUrl("limit=1"));
+        if (over) return;
+        if (!h.working) workEndedRef.current();
+        else if (h.total !== seenTotal.current && atBottomRef.current) void loadHistory();
+      } catch { /* offline: the next one asks again */ }
+    }, WORK_CHECK_MS);
+    return () => { over = true; window.clearInterval(timer); };
+  }, [working, busy, loadHistory]);  // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {  // the face goes with it
+    if (busy) return;
+    if (working) setOrb("thinking");
+    else if (orb === "thinking") setOrb("idle");
+  }, [working, busy]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   async function loadEarlier() {
     if (loadingEarlier || earlier <= 0) return;
@@ -640,6 +691,10 @@ export function Chat({ orb, setOrb, chatShown = true }: { orb: OrbState; setOrb:
     const stepHere = belongsHere(e.session_id, shownId, todayISO(), owner, pickRef.current);
     if ((e.type === "step_start" || e.type === "step_wait") && stepHere) setMsgs((m) => withTurnEvent(m, e) ?? m);
     if (e.type === "step" && stepHere) setMsgs((m) => withTurnEvent(m, e) ?? withStepEvent(m, e as StepEvent));
+    if (e.type === "answering" && stepHere && !busyRef.current) {  // while this page streams the answer, send() knows
+      if (e.on) setWorking(true);
+      else workEndedRef.current();
+    }
     if (e.type === "thinking") setThink((shown) => thinkingAfter(shown, e));  // changed in another app or browser
     if (e.type === "google" && e.status === "connected") window.dispatchEvent(new Event("odie:google-connected"));
     if (e.type === "approval" && e.status === "pending") setMsgs((m) => m.some((x) => x.approval?.id === e.id) ? m : [...m, { id: nextId++, fresh: true, role: "approval", text: "", tools: [], ts: Date.now() / 1000, approval: e as Approval }]);
@@ -669,7 +724,8 @@ export function Chat({ orb, setOrb, chatShown = true }: { orb: OrbState; setOrb:
       tries += 1;
       try {
         const h = await getJSON<H>(historyUrl("limit=2"));
-        if (replyArrived(h.items, sentAt)) { stop(); await loadHistory(); return; }
+        if (h.working) { tries = 0; return; }  // still at it, however long that takes
+        if (replyArrived(h.items, sentAt)) { stop(); ringTheEnd(); await loadHistory(); return; }
       } catch { /* still offline */ }
       if (mayBeQuiet && tries >= 20) { stop(); return; }  // a minute: Odie had nothing to say to the emoji
       if (tries >= 100) { stop(); wince(); setMsgs((m) => m.map((x) => (x.awaiting ? { ...x, awaiting: false, error: "connection dropped" } : x))); }
@@ -684,6 +740,12 @@ export function Chat({ orb, setOrb, chatShown = true }: { orb: OrbState; setOrb:
     document.addEventListener("visibilitychange", onVisible);
     waitTimer.current = window.setInterval(() => void check(), 3000);
     void check();
+  }
+
+  function stopTurn() {
+    setStopping(true);
+    soundOwed.current = false;  // he ended it himself
+    void postJSON("/api/chat/stop", thread ? { session_id: thread.id } : {}).catch(() => {});
   }
 
   useNewChatHandler(() => void newChat());  // the wide sidebar's New chat button runs this one
@@ -712,6 +774,9 @@ export function Chat({ orb, setOrb, chatShown = true }: { orb: OrbState; setOrb:
     if (!via) flyFrom.current = { id: nextId, box: fieldBox() };  // his own words grow out of the field (M5, below)
     if (!reacting) { setInput((cur) => (cur.trim() === text.trim() ? "" : cur)); setPending([]); }  // a tapped button keeps the draft
     setBusy(true); setOrb("thinking");
+    const sentIn = `${pick}|${thread?.id ?? ""}`;
+    soundOwed.current = !reacting && !talking && talkAudio === null;  // an emoji and Talk make no sound
+    if (soundOwed.current) startSound();
     const now = Date.now() / 1000;
     const replyId = reacting ? nextId : nextId + 1;
     if (reacting) setMsgs((m) => [...m, { id: nextId++, fresh: true, role: "odie", text: "", tools: [], ts: now, hush: true }]);
@@ -764,7 +829,11 @@ export function Chat({ orb, setOrb, chatShown = true }: { orb: OrbState; setOrb:
       // The server keeps working when the connection drops; wait for the saved answer instead of failing. An emoji may
       // get no answer at all, so nothing says "still working" then.
       if (!reacting) patch((l) => ({ ...l, awaiting: true }));
+      if (!reacting && sentIn === hereRef.current) setWorking(true);  // the glow stays until the server says it is done
       waitForReply(now, reacting);
+    } else {
+      setWorking(false);
+      ringTheEnd();
     }
     setBusy(false); setOrb(askedApproval ? "approval" : "idle");
     loadCtx();
@@ -901,7 +970,7 @@ export function Chat({ orb, setOrb, chatShown = true }: { orb: OrbState; setOrb:
 
   const ctxKnown = !!ctx && ctx.limit > 0;  // no model yet (or it can't say its size): no ring, never "0k of 0k"
   const ctxText = ctxKnown ? `About ${Math.round(ctx.used / 1000)}k of ${Math.round(ctx.limit / 1000)}k · older turns trimmed at ${Math.round(ctx.limit / 1000)}k` : "";
-  const status = ctxNote && ctxText ? ctxText : busy ? (stopping ? "Stopping…" : "Working on it") : orb === "listening" ? "Listening" : orb === "speaking" ? "Speaking" : orb === "approval" ? "Waiting for your tap" : "Here";
+  const status = ctxNote && ctxText ? ctxText : busy || working ? (stopping ? "Stopping…" : "Working on it") : orb === "listening" ? "Listening" : orb === "speaking" ? "Speaking" : orb === "approval" ? "Waiting for your tap" : "Here";
   const hasDraft = input.trim().length > 0 || pending.length > 0;
   // A new version of the app waits to reload while any of these is going on (freshness.ts).
   useHoldReload("stream", busy);
@@ -1016,7 +1085,7 @@ export function Chat({ orb, setOrb, chatShown = true }: { orb: OrbState; setOrb:
   const sendButton = crisp ? (
     <>{busy ? (
               <Tooltip label="Stop">
-                <button type="button" onClick={() => { setStopping(true); void postJSON("/api/chat/stop", thread ? { session_id: thread.id } : {}).catch(() => {}); }}
+                <button type="button" onClick={stopTurn}
                   disabled={stopping} aria-label="Stop" className="crisp-send has-draft disabled:opacity-50">
                   <Icon name="stop" size={12} filled />
                 </button>
@@ -1033,7 +1102,7 @@ export function Chat({ orb, setOrb, chatShown = true }: { orb: OrbState; setOrb:
     <>{busy ? (
               // While Odie works, the send button is Stop: the turn ends at its next safe step.
               <Tooltip label="Stop">
-                <button type="button" onClick={() => { setStopping(true); void postJSON("/api/chat/stop", thread ? { session_id: thread.id } : {}).catch(() => {}); }}
+                <button type="button" onClick={stopTurn}
                   disabled={stopping} aria-label="Stop"
                   className="shrink-0 w-[42px] h-[42px] rounded-full grid place-items-center bg-solid text-on-solid disabled:opacity-50 transition-opacity">
                   <Icon name="stop" size={12} filled />
@@ -1091,7 +1160,7 @@ export function Chat({ orb, setOrb, chatShown = true }: { orb: OrbState; setOrb:
   const talkOpen = talking || talkAudio !== null;
   return (
     <div className="flex h-full">
-      <EdgeGlow strength={chatGlow(busy, chatShown, talkOpen)} />
+      <EdgeGlow strength={chatGlow(busy || working, chatShown, talkOpen)} />
       {wide && !crisp && <ThreadsSidebar open={sidebar.open} onHide={hideSidebar} hideRef={hideThreadsRef} current={thread?.id ?? null} pickThread={pickThread}
         onOpen={setThread} onNewChat={() => void newChat()} reload={threadsReload} />}
       <div className="relative flex flex-col h-full flex-1 min-w-0">
@@ -1292,6 +1361,14 @@ export function Chat({ orb, setOrb, chatShown = true }: { orb: OrbState; setOrb:
                 );
               })}
             </AnimatePresence>
+            {working && !busy && !msgs.some((m) => m.awaiting) && (
+              <div className={`flex flex-col gap-2.5 ${msgs[msgs.length - 1]?.role === "odie" ? "mt-2" : "mt-5"}`}>
+                {crisp && msgs[msgs.length - 1]?.role !== "odie" && <ReplyWho name={name} face={<Avatar size={16} who={picked} light={lightOf(pick)} />} />}
+                {crisp ? <TypingDots label="Working on it" /> : (
+                  <div className="flex items-center gap-3"><Orb state="thinking" size={28} /><span className="text-ui font-semibold shimmer-text">Working on it</span></div>
+                )}
+              </div>
+            )}
             {!latestIsHello && <div ref={bottom} />}
             <div className="fade-bottom" />
             </ChatActions.Provider>

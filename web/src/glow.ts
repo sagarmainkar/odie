@@ -3,19 +3,20 @@
 import type { TalkPhase } from "./talk/phase";
 import type { Style } from "./theme";
 
-/** "full" while Odie works or speaks, "faint" while it listens in Talk, "off" otherwise. */
+/** "full" while Odie works or speaks, "faint" while it listens in Talk or works out of sight, "off" otherwise. */
 export type GlowStrength = "off" | "faint" | "full";
 /** While Odie speaks the glow breathes: with the voice's loudness when Talk has it, else a gentle pulse. */
 export type GlowBreath = "none" | "pulse" | "voice";
 
-/** The chat's glow: on from the moment a message is sent until the reply has finished, while the chat is the screen
- *  on show. When Talk is open, Talk draws its own glow and the chat's is off.
- *    busy, chat on screen, no Talk       -> "full"
- *    busy, but Pulse is on screen        -> "off"
- *    busy, Talk open (it says thinking)  -> "off" (Talk's own glow shows)
- *    not busy                            -> "off" */
-export function chatGlow(busy: boolean, onScreen: boolean, talkOpen: boolean): GlowStrength {
-  if (!busy || !onScreen || talkOpen) return "off";
+/** The chat's glow: on from the moment a message is sent until the reply has finished, also after the app was away or
+ *  was reloaded. On any other screen it stays, fainter. When Talk is open, Talk draws its own and the chat's is off.
+ *    working, chat on screen, no Talk       -> "full"
+ *    working, but Pulse is on screen        -> "faint"
+ *    working, Talk open (it says thinking)  -> "off" (Talk's own glow shows)
+ *    not working                            -> "off" */
+export function chatGlow(working: boolean, onScreen: boolean, talkOpen: boolean): GlowStrength {
+  if (!working || talkOpen) return "off";
+  if (!onScreen) return "faint";
   return "full";
 }
 

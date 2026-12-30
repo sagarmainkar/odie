@@ -776,6 +776,7 @@ class OdieRunner:
         self._windows: dict[str, int] = {}  # model_key -> the context size its provider said (_window_of)
         self.plugins: dict = {"skills": [], "servers": []}
         self._stop: set[str] = set()  # sessions the user asked to stop
+        self._answering: set[str] = set()  # sessions with a turn running now (is_answering)
         self._new_thread_lock = asyncio.Lock()  # one new personality thread at a time (odie.personalities)
         from odie.skills import builder
         builder.hooks.update(store=store, reload=self.load_plugins, reserved=lambda: self._all_tool_names())
@@ -952,6 +953,19 @@ class OdieRunner:
 
     def _remember_question(self, session_id: str, text: str) -> None:
         self._recent[session_id] = [text, *self._recent.get(session_id, [])][:2]
+
+    def is_answering(self, session_id: str) -> bool:
+        """Whether Odie is working on something the user asked for in this chat right now. An app that was away or was
+        reloaded reads it with the history, so it can show the work going on again."""
+        return session_id in self._answering
+
+    def _set_answering(self, session_id: str, on: bool) -> None:
+        """A turn in this chat began or ended: kept for the history, and every open app hears it."""
+        if on:
+            self._answering.add(session_id)
+        else:
+            self._answering.discard(session_id)
+        self.bus.emit({"type": "answering", "session_id": session_id, "on": on})
 
     def lock_for(self, session_id: str) -> asyncio.Lock:
         return self._locks.setdefault(session_id, asyncio.Lock())
@@ -1289,6 +1303,8 @@ class OdieRunner:
         from odie.agent import turns
         try:
             session_id = await self._ensure_session(session_id)
+            if via != reactions.VIA:  # an emoji may get no answer at all, so no app waits for one
+                self._set_answering(session_id, True)
             if via == "terminal":  # a program typed it: tools that act as him refuse (odie.loops.chat_done)
                 turns.mark(session_id, turns.TERMINAL)
             from odie import thinking as chat_thinking
@@ -1462,6 +1478,8 @@ class OdieRunner:
                     pass
             if via == "terminal":
                 turns.unmark(session_id)
+            if self.is_answering(session_id):
+                self._set_answering(session_id, False)
             lock.release()
         self._stop.discard(session_id)
         lost = None
@@ -1495,7 +1513,7 @@ class OdieRunner:
         self._stop.add(session_id)
 
     async def session_history(self, sid: str, limit: int | None = None, before: int | None = None) -> dict[str, Any]:
-        """One thread's messages, oldest first, paged like history()."""
+        """One thread's messages, oldest first, paged like history(). "working": a turn is running in it now."""
         s = config.settings
         sess = await self.session_service.get_session(app_name=s.app_name, user_id=s.user_id, session_id=sid)
         lines = steps_with_allowed(self.store, sid, self._marked(sid, events_to_history(sess.events if sess else [],
@@ -1506,19 +1524,20 @@ class OdieRunner:
         total = len(items)
         end = min(before, total) if before is not None else total
         start = max(0, end - limit) if limit else 0
-        return {"items": items[start:end], "total": total, "start": start}
+        return {"items": items[start:end], "total": total, "start": start, "working": self.is_answering(sid)}
 
     async def history(self, date: str, limit: int | None = None, before: int | None = None,
                       personality: str = "") -> dict[str, Any]:
         """Everyday Odie: all its segments of the day, oldest first, paged: the last `limit` items ending at index
         `before`. A personality's threads and imported threads are never part of the day (their numbers are simply
         skipped). A personality:
-        its current thread, with "thread" saying which one (None, and no items, when it has no thread yet)."""
+        its current thread, with "thread" saying which one (None, and no items, when it has no thread yet).
+        "working": a turn is running in the chat on show (the day's newest segment) right now."""
         from odie import personalities, threads
         if personality:
             current = self.current_thread(personality)
             if current is None:
-                return {"items": [], "total": 0, "start": 0, "thread": None}
+                return {"items": [], "total": 0, "start": 0, "thread": None, "working": False}
             shown = await self.session_history(current, limit=limit, before=before)
             shown["thread"] = current
             return shown
@@ -1541,7 +1560,8 @@ class OdieRunner:
         total = len(items)
         end = min(before, total) if before is not None else total
         start = max(0, end - limit) if limit else 0
-        return {"items": items[start:end], "total": total, "start": start}
+        working = self.is_answering(self.current_session_id(date))
+        return {"items": items[start:end], "total": total, "start": start, "working": working}
 
     def _marked(self, sid: str, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """A private segment's replies (it read a signed-in page): the app holds their web images until a tap."""
@@ -1628,6 +1648,7 @@ class OdieRunner:
             read = turn.READ.set(set(json.loads(row["detail_json"] or "{}").get("read") or ())
                                  | signin_guard.read_of(self.store, row["session_id"]))
             compact = turn.HISTORY_LIMIT.set(await self._history_limit(row["session_id"]))  # the same cut as the paused turn's
+            self._set_answering(row["session_id"], True)
             try:
                 async for ev in self.runner.run_async(user_id=s.user_id, session_id=row["session_id"], invocation_id=row["invocation_id"],
                                                       new_message=msg, run_config=chat_run_config()):
@@ -1654,6 +1675,7 @@ class OdieRunner:
                                         "session_id": row["session_id"]})
                 return {"error": text}
             finally:
+                self._set_answering(row["session_id"], False)
                 turn.USER_TEXT.reset(words)
                 turn.PRIVATE.reset(private)
                 turn.READ.reset(read)

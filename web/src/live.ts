@@ -3,6 +3,7 @@ import { onPickChange, withPick } from "./pick";
 
 export type LiveEvent = { type: "ping" } | { type: "message"; text: string; ts: number; session_id: string; personality?: string } | { type: "task"; id: number; status: string; until?: string }
   | { type: "thinking"; session_id: string; on: boolean }  // a chat's Think harder changed, in any app
+  | { type: "answering"; session_id: string; on: boolean }  // Odie began or finished working on something asked in this chat, from any app
   | { type: "elsewhere"; personality: string; what: "reply" | "card" }
   | { type: "running"; owner: string; ended?: "done" | "failed" };  // the background jobs' list changed (running.ts reads it again); `ended`: a job just finished, and how  // something waits in a personality that isn't on screen (no words)
 

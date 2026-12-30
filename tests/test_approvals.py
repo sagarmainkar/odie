@@ -250,6 +250,8 @@ async def test_resume_publishes_the_runs_step_starts_and_waits(isolated_settings
         "originalFunctionCall": {"id": "c2", "name": "run_shell", "args": {"command": "rm old.txt"}}, "toolConfirmation": {"hint": ""}})
     card = SimpleNamespace(author="odie", partial=False, invocation_id="inv-1", content=types.Content(role="model", parts=[types.Part(function_call=ask)]))
     got = await _resume_and_collect(r, aid, True, [_answer_event(("c1", "gmail_send_draft", {"result": "Sent."})), start, wait, card])
+    assert [e["on"] for e in got if e["type"] == "answering"] == [True, False]  # around the run
+    got = [e for e in got if e["type"] != "answering"]
     kinds = [e["type"] for e in got]
     assert kinds == ["approval", "step", "step_start", "step_wait", "approval", "approval_done"]
     assert got[1]["inv"] == "inv-1"

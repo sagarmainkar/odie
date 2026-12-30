@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { chatGlow, styleHasGlow, talkBreath, talkGlow, turnRate } from "./glow";
 
 describe("the glow around the screen", () => {
-  it("in the chat: full while a reply is being written and the chat is on screen, off while Talk has its own", () => {
+  it("in the chat: full while Odie works, faint on another screen, off while Talk has its own", () => {
     expect(chatGlow(true, true, false)).toBe("full");
-    expect(chatGlow(true, false, false)).toBe("off");
+    expect(chatGlow(true, false, false)).toBe("faint");
+    expect(chatGlow(true, false, true)).toBe("off");
     expect(chatGlow(true, true, true)).toBe("off");
     expect(chatGlow(false, true, false)).toBe("off");
   });
