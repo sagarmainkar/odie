@@ -77,6 +77,17 @@ create table if not exists block_state (
   primary key (session_id, message_key, block_path)
 );
 
+-- the user's emoji on Odie's replies (odie.reactions), one per reply, named like block_state. told_at: when Odie read it
+-- (in a turn of its own, or mentioned with the next message); NULL = not yet
+create table if not exists reactions (
+  session_id text not null,
+  message_key text not null,
+  emoji text not null,
+  created_at text not null,
+  told_at text,
+  primary key (session_id, message_key)
+);
+
 -- open loops (proactive design §5): one row per real-world thing Odie follows until it closes, whatever source it came
 -- from (odie.loops.ledger). personality NULL = everyday Odie's, as tasks. loop_events is each loop's evidence, append-only.
 create table if not exists loops (

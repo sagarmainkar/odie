@@ -112,15 +112,15 @@ def not_typed(args_json: str | None) -> bool:
         args = json.loads(args_json or "null")
     except ValueError:
         return False
-    return isinstance(args, dict) and args.get("via") in ("terminal", "tap")
+    return isinstance(args, dict) and args.get("via") in ("terminal", "tap", "reaction")
 
 
 def typed_now() -> str | None:
-    """This turn's words when he typed or dictated them; None when a tap sent them (a button's or a card's words never
+    """This turn's words when he typed or dictated them; None when a tap or an emoji sent them (such words never
     name his folders: odie.agent.turn.SENT_VIA). The terminal's words count, as before: an agent he runs typed them.
       he typed "test ~/work/app" -> that;  a card's "Open the email from … about ~/x" -> None"""
     from odie.agent import turn
-    if turn.SENT_VIA.get() == "tap":
+    if turn.SENT_VIA.get() in ("tap", "reaction"):
         return None
     return turn.USER_TEXT.get()
 

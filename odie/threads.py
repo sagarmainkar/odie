@@ -93,11 +93,11 @@ def _text(event_data: str) -> tuple[str, str]:
 
 def _clean(text: str) -> str:
     """A message as a title or a search snippet shows it: without what Odie appended, its image markers, a form
-    answer's fence (odie.blocks.answers) or Libra's voice markup, on one line."""
-    from odie import voice_libra
+    answer's fence (odie.blocks.answers), Odie's emoji marks (odie.reactions) or Libra's voice markup, on one line."""
+    from odie import reactions, voice_libra
     from odie.app.runner import split_images, strip_trailer
     from odie.blocks.answers import without_form_answers
-    shown = without_form_answers(split_images(strip_trailer(text))[0])
+    shown = reactions.without_marks(without_form_answers(split_images(strip_trailer(text))[0]))
     return " ".join(voice_libra.hidden(shown).split())
 
 

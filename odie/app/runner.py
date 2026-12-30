@@ -36,6 +36,7 @@ from odie.agent.agent import GATED_TOOLS
 from odie.agent.tools.local import threads_summary
 from odie.app.events import EventBus
 from odie.app.steps import allowed_of, answer_of, capped_args
+from odie import reactions
 from odie.blocks import boards
 from odie.memory.index import build_index, render_prefetch
 from odie.memory.review import run_review
@@ -167,6 +168,7 @@ def events_to_history(events: list[Any], expand: Callable[[str], str] | None = N
     out: list[dict[str, Any]] = []
     steps_by_id: dict[str, dict[str, Any]] = {}
     asked: set[str] = set()  # the calls a card asked about
+    reacting = False  # this turn answers the user's emoji on a reply (odie.reactions), not a message
     closed: list[dict[str, Any]] = []  # the lines an approval card was raised after
 
     def adds_to_last() -> bool:
@@ -214,9 +216,13 @@ def events_to_history(events: list[Any], expand: Callable[[str], str] | None = N
                 out.append(line("odie", "", [], ts, inv, media=made))
             continue
         if ev.author == "user":
+            if texts and "".join(texts).startswith(REACTION_PREFIX):
+                reacting = True  # shown on the reply it sits on, never as a message
+                continue
             if texts and "".join(texts).startswith(CHECK_PREFIX):
                 continue  # a code-made nudge, not something the user said
             if texts:
+                reacting = False
                 sent = "".join(texts)
                 clean, imgs = split_images(strip_trailer(sent))
                 if came_via_terminal(sent):
@@ -231,7 +237,13 @@ def events_to_history(events: list[Any], expand: Callable[[str], str] | None = N
                 out.append(line("odie", "", tools, ts, inv))
             out[-1]["steps"] += new_steps
         if texts:
-            said = "".join(texts)
+            written = "".join(texts)
+            said = reactions.without_marks(written)
+            emoji = reactions.emoji_in(written)
+            if emoji and not reacting:
+                put_on_users_message(out, emoji)
+            if not said and written.strip() and not adds_to_last():
+                continue  # only an emoji, or nothing to say to one: no line
             if expand is not None:
                 said = expand(said)
             if adds_to_last():
@@ -256,6 +268,15 @@ def events_to_history(events: list[Any], expand: Callable[[str], str] | None = N
         if asks_for_tap and out:  # the app pauses here; whatever follows the tap goes below the card
             closed.append(out[-1])
     return out
+
+
+def put_on_users_message(lines: list[dict[str, Any]], emoji: str) -> None:
+    """Puts Odie's emoji on the user's last message in these history lines, as "reaction"; no such line: nothing.
+      [user "thanks", odie ""] + "❤️" -> [user "thanks" with reaction "❤️", odie ""]"""
+    for line in reversed(lines):
+        if line["role"] == "user":
+            line["reaction"] = emoji
+            return
 
 
 def marked_chat_pass(store: Store, session_id: str, item: dict[str, Any]) -> dict[str, Any]:
@@ -304,6 +325,7 @@ def steps_with_allowed(store: Store, session_id: str, lines: list[dict[str, Any]
 
 CONFIRM = "adk_request_confirmation"
 CHECK_PREFIX = "[odie check] "  # a nudge from code, never shown in history
+REACTION_PREFIX = CHECK_PREFIX + "[reaction] "  # the user's emoji on a reply: never shown, listed or recalled as words
 CHECK_TEXT = ("Your reply says it was saved, but {tool} was never called, so nothing was saved. Call {tool} now with the "
               "details from the user's message, then confirm in one short line. Don't apologise at length.")
 _CLAIMS = {
@@ -314,6 +336,8 @@ _CLAIMS = {
         r"\b(i(?:'|\s+ha)ve|i've)\s+(?:now\s+)?(?:set up|started|created|added)\s+(?:a\s+)?track"
         r"|\b(?:i'?m|i am)\s+(?:now\s+)?tracking\b|\btracking\s+(?:it|this|that)\s+now\b", re.I),
 }
+# "No milk reminder added." says that nothing was saved (the answer to a no): taken out before the claims are looked for.
+_NOTHING_SAVED = re.compile(r"\bno\s+(?:[\w'-]+\s+){0,3}reminder\s+(?:is\s+|was\s+)?(?:set|scheduled|saved|added|created)\b", re.I)
 _DONE_BY = {"task_add": {"task_add", "task_update", "task_list"}, "track": {"track", "list_trackers"}}  # listing = describing ones that exist
 
 
@@ -358,9 +382,11 @@ def _has_pending_call(ev: Any) -> bool:
 
 
 def claimed_but_not_done(text: str, called: set[str]) -> str | None:
-    """The tool a reply says it used but didn't: 'I've set a reminder' with no task_add in the turn."""
+    """The tool a reply says it used but didn't: 'I've set a reminder' with no task_add in the turn. "No reminder set."
+    claims nothing."""
+    text = _NOTHING_SAVED.sub("", text or "")
     for tool, rx in _CLAIMS.items():
-        if rx.search(text or "") and not (called & _DONE_BY[tool]):
+        if rx.search(text) and not (called & _DONE_BY[tool]):
             return tool
     return None
 _ANNOUNCE = re.compile(r"^(here(?:'s| is| are| it is)|below is|i've drawn|drawn below)\b[^:]*:?\s*$", re.I)
@@ -655,6 +681,17 @@ def boards_drawn(ev: Any) -> list[str]:
     return ids
 
 
+def without_reaction_marks(item: dict[str, Any], marks: reactions.StreamedMarks) -> dict[str, Any]:
+    """A chat stream item without Odie's emoji marks (odie.reactions); any other item as it is.
+      {"type": "token", "text": "<react:❤"}          -> {"type": "token", "text": ""}  (held back)
+      {"type": "text", "text": "<react:❤️> Good!"}   -> {"type": "text", "text": "Good!"}"""
+    if item["type"] == "token":
+        return {**item, "text": marks.feed(item["text"])}
+    if item["type"] == "text":
+        return {**item, "text": marks.whole(item["text"])}
+    return item
+
+
 def with_boards(item: dict[str, Any], streamed: boards.StreamedTags) -> dict[str, Any]:
     """A chat stream item with its board tags put right: a streamed piece through `streamed` (which holds back the end
     of a tag still being written), the finished text expanded whole; any other item as it is.
@@ -892,6 +929,20 @@ class OdieRunner:
                 break
             replies.append(item["text"])
         return "\n".join(reversed(replies))
+
+    async def _untold_reactions(self, session_id: str) -> str:
+        """The user's reactions Odie hasn't read yet, for this message's hidden context (reactions.untold_lines). The
+        chat is read only when there are some."""
+        if not self.store.one("select 1 from reactions where session_id=? and told_at is null", (session_id,)):
+            return ""
+        return reactions.untold_lines(self.store, session_id, await self.replies_by_key(session_id))
+
+    async def replies_by_key(self, session_id: str) -> dict[str, str]:
+        """Odie's replies in one chat by their lasting names: {"3f2b…": "Shall I remind you at 6?"}."""
+        s = config.settings
+        sess = await self.session_service.get_session(app_name=s.app_name, user_id=s.user_id, session_id=session_id)
+        lines = events_to_history(sess.events if sess else [], self.expand_boards)
+        return {line["key"]: line["text"] for line in lines if line.get("key") and line["text"]}
 
     def expand_boards(self, text: str) -> str:
         """Odie's text as the user sees it: each board tag show_blocks handed out replaced by its ```odie-blocks fence,
@@ -1217,13 +1268,17 @@ class OdieRunner:
                    assistant=assistant)
 
     async def chat(self, text: str, thinking: str | bool | None = None, session_id: str | None = None,
-                   images: list[str] | None = None, via: str | None = None) -> AsyncIterator[dict[str, Any]]:
+                   images: list[str] | None = None, via: str | None = None,
+                   on_reply: str = "", reacts: bool = False) -> AsyncIterator[dict[str, Any]]:
         """One user turn. session_id defaults to today's chat session; pass one to start elsewhere (eval, new thread).
         thinking: the effort level for this turn ("none" to "max"; an older True/False is medium/low); None (every app
         now) uses the chat's own (odie.thinking).
         images: upload ids; each becomes an inline image part the vision model sees, and an [image:id] marker in the text.
         via: "terminal" when the odie command sent it (odie chat): VIA_TERMINAL joins the hidden context; "tap" when a
-        button or a card in the app sent it for him (recorded so, never taken as his typed words)."""
+        button or a card in the app sent it for him (recorded so, never taken as his typed words); "reaction" when
+        text is the emoji he put on a reply, and on_reply is that reply's words (odie.reactions).
+        reacts: whether the app can draw Odie's emoji on his message; one that can't (the Mac app, the terminal) gets
+        an emoji-only answer as the reply's text."""
         s = config.settings
         today = datetime.now(self.tz).strftime("%Y-%m-%d")
         session_id = session_id or self.current_session_id(today)
@@ -1244,8 +1299,16 @@ class OdieRunner:
             selection = brains.for_thread(self.store, session_id)  # its owner's brain; raises BrainGone, with words
             from odie.blocks.answers import without_form_answers
             words = without_form_answers(text)  # a form's answer: lookups use its line, not the fence the model reads
-            trailer = self._prepare_prompt(session_id, words) + await self._visual_nudge(session_id, text)
-            trailer += self._job_nudge(session_id, text)
+            reacting = via == reactions.VIA
+            if reacting:  # an emoji: nothing to look up, and no words that could ask for a drawing or a job
+                words = ""
+            trailer = self._prepare_prompt(session_id, words)
+            if reacting:
+                trailer += reactions.HOW_TO_READ
+            else:
+                trailer += await self._untold_reactions(session_id)
+                trailer += await self._visual_nudge(session_id, text)
+                trailer += self._job_nudge(session_id, text)
             # The effort on a local server: words at the very end, after everything its cache holds (the effort stays).
             # They stay in the history as sent, so later turns replay the same text.
             trailer += effort_words(selection, level)
@@ -1270,7 +1333,8 @@ class OdieRunner:
                     kinds = [o.split(":")[0].strip("[") for o, _ in prefetch.block_marks() if o in blocks]
                     self.store.audit("agent", "prefetch", result_summary=f"chars={len(blocks)} blocks={','.join(kinds) or 'none'}",
                                      session_id=session_id)
-            self._remember_question(session_id, words)
+            if not reacting:
+                self._remember_question(session_id, words)
             from odie.agent import turn as turn_words
             turn_token = turn_words.USER_TEXT.set(text)  # the user's own words, for tools that act only when asked
             via_token = turn_words.SENT_VIA.set(via)  # a tap's or the terminal's: not his typing (odie.workers.tools)
@@ -1278,13 +1342,16 @@ class OdieRunner:
             private_token = turn_words.PRIVATE.set(signin_guard.private_of(self.store, session_id))
             read_token = turn_words.READ.set(signin_guard.read_of(self.store, session_id))  # its mail, notes, memory read so far
             compact_token = turn_words.HISTORY_LIMIT.set(await self._history_limit(session_id))
-            sent_text = f"{text}{markers}" + (f"\n\n{blocks}" if blocks else "") + f"\n\n{trailer}"
+            own_words = text
+            if reacting:
+                own_words = REACTION_PREFIX + reactions.message_for_model(text, on_reply)
+            sent_text = f"{own_words}{markers}" + (f"\n\n{blocks}" if blocks else "") + f"\n\n{trailer}"
             parts.insert(0, types.Part(text=sent_text))
             effort = chat_effort(selection, level)  # always the same one on a local server
             model_token = turn_words.MODEL.set(self._chat_model(selection, effort))  # this turn's, for all its calls
             self.agent.generate_content_config = chat_generate_config(self.store)  # Creativity, as set right now
             sent_by = None
-            if via in ("terminal", "tap"):
+            if via in ("terminal", "tap", reactions.VIA):
                 sent_by = {"via": via}  # not his typing: a Worker's brief never takes it (odie.workers.tools)
             self.store.audit("user", "message", args=sent_by, result_summary=text, session_id=session_id)
             final: list[str] = []
@@ -1302,6 +1369,7 @@ class OdieRunner:
             said_private = False
             asked: set[str] = set()  # the calls a card asked about in this turn: their results are never a pass
             streamed = boards.StreamedTags(self.expand_boards)  # the stream's pieces, with board tags put right
+            marks = reactions.StreamedMarks()  # and with its emoji marks taken out
             drawn: list[str] = []  # the boards show_blocks saved in this turn
             written: list[str] = []  # the reply as the model wrote it, tags and all
             for attempt in range(2):
@@ -1311,8 +1379,17 @@ class OdieRunner:
                     async for ev in events:
                         for item in event_to_sse(ev, asked):
                             item = marked_chat_pass(self.store, session_id, item)
+                            emoji = ""
                             if item["type"] == "text":
                                 written.append(item["text"])
+                                emoji = reactions.emoji_in(item["text"])
+                                if reacting:
+                                    emoji = ""  # there is no message of his to put it on
+                                if emoji and reacts:
+                                    yield {"type": "react", "emoji": emoji, "session_id": session_id}
+                            item = without_reaction_marks(item, marks)
+                            if emoji and not reacts and not item["text"]:
+                                item["text"] = emoji
                             item = with_boards(item, streamed)
                             if item["type"] in ("token", "text") and not said_private and turn_words.private_sites():
                                 said_private = True
@@ -1406,7 +1483,10 @@ class OdieRunner:
             if via is None:  # he typed or dictated it: a tap's words, or the terminal's, never carry a rule
                 from odie.blocks.answers import without_form_answers
                 typed = without_form_answers(text)
-            self._note_turn(session_id, text, "".join(final), typed)
+            said_by_user = text
+            if reacting:
+                said_by_user = f'(put {text} on the reply "{reactions.quoted(on_reply, 200)}")'
+            self._note_turn(session_id, said_by_user, "".join(final), typed)
         self._read_for_promises(session_id, text, "".join(final), via, was_private, turn_started)
         yield {"type": "done", "text": "".join(final), "session_id": session_id}  # the thread, also when a card ended it
 
@@ -1420,6 +1500,7 @@ class OdieRunner:
         sess = await self.session_service.get_session(app_name=s.app_name, user_id=s.user_id, session_id=sid)
         lines = steps_with_allowed(self.store, sid, self._marked(sid, events_to_history(sess.events if sess else [],
                                                                                         self.expand_boards)))
+        lines = reactions.with_reactions(self.store, sid, lines)
         items = merge_approvals(lines, self.store.approvals_in_sessions([sid]))
         items = with_session(sid, items)
         total = len(items)
@@ -1453,6 +1534,7 @@ class OdieRunner:
                 continue
             lines = events_to_history(sess.events, self.expand_boards)
             lines = steps_with_allowed(self.store, sid, self._marked(sid, lines))
+            lines = reactions.with_reactions(self.store, sid, lines)
             items += with_session(sid, lines)
             sids.append(sid)
         items = merge_approvals(items, self.store.approvals_in_sessions(sids))
@@ -1800,7 +1882,7 @@ class OdieRunner:
         s = config.settings
         today = datetime.now(self.tz).strftime("%Y-%m-%d")
         sid = session_id or self.current_session_id(today)
-        text = self.expand_boards(text)  # a tag in it would reach the bus as it is
+        text = self.expand_boards(reactions.without_marks(text))  # a tag in it would reach the bus as it is
         async with self.lock_for(sid):
             sid = await self._ensure_session(sid)
             sess = await self.session_service.get_session(app_name=s.app_name, user_id=s.user_id, session_id=sid)
@@ -1818,6 +1900,7 @@ class OdieRunner:
             on_screen = shown
         self.store.audit("agent", "message", result_summary=on_screen, session_id=sid)
         await self.bus.publish({"type": "message", "kind": kind, "text": on_screen, "ts": ev.timestamp, "session_id": sid,
+                                "key": ev.id,
                                 **({"media": media} if media else {})})
         return ev
 

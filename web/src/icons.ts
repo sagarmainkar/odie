@@ -10,7 +10,7 @@ import {
   ChevronLeft, ChevronRight, Clapperboard, Clock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, Copy,
   CreditCard, Equal, FileText, Flame, Footprints, Globe, Heart, House, Image, IndianRupee, Info, Keyboard,
   Leaf, Lock, Mail, MapPin, Maximize2, MessageCircle, Mic, MicOff, Music, Moon, PanelLeft, Pause, Plane, Play, Plus, RotateCw,
-  Search, Send, ShoppingBag, SquarePen, Share, SlidersHorizontal, Sparkle, Square, SquareTerminal, Star, Sun, Sunrise,
+  Search, Send, ShoppingBag, SquarePen, Share, SlidersHorizontal, Smile, Sparkle, Square, SquareTerminal, Star, Sun, Sunrise,
   Sunset, TextAlignStart, Ticket, TriangleAlert, Trash2, Trophy, Utensils, Volume2, X, createLucideIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -81,6 +81,7 @@ export const DRAWN = {
   refresh: RotateCw,
   wave: AudioLines,
   share: Share,
+  smile: Smile,
   enlarge: Maximize2,
   keyboard: Keyboard,
   card: CreditCard,

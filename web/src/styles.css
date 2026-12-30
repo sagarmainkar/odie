@@ -284,6 +284,14 @@ input, button, textarea { font-family: inherit; }
 .chip-warn { background: var(--t-warn-tint); color: var(--t-warn-ink); }
 .chip-soft { background: var(--t-well); color: var(--t-ink-2); }
 .bg-iris { background: var(--t-iris); }
+/* Emoji on a message (components/Reactions.tsx): the row to pick from, and the chip a pick becomes. */
+.reaction-bar { display: flex; flex-wrap: wrap; gap: 2px; width: fit-content; max-width: 100%; padding: 3px 5px; border-radius: 22px; background: var(--t-surface-2); border: 1px solid var(--t-line-2); animation: rise 180ms var(--ease-out) backwards; }
+.reaction-bar button { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; font-size: 21px; line-height: 1; transition: transform 120ms var(--ease-out); }
+.reaction-bar button:active { transform: scale(1.18); }
+@media (hover: hover) { .reaction-bar button:hover { transform: scale(1.12); } }
+.reaction-chip { display: inline-grid; place-items: center; height: 28px; min-width: 36px; padding: 0 9px; border-radius: 14px; background: var(--t-well); font-size: 15px; line-height: 1; animation: reaction-pop 280ms cubic-bezier(.2, 1.4, .4, 1) backwards; }
+@keyframes reaction-pop { from { transform: scale(.3); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .reaction-bar, .reaction-chip { animation: none; } .reaction-bar button { transition: none; } }
 .bubble-me { background: var(--t-bubble); border: 1px solid var(--t-hairline); color: var(--t-ink); }
 .serif { font-family: "Instrument Serif", Georgia, serif; font-style: italic; font-weight: 400; letter-spacing: 0; }
 

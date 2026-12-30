@@ -17,7 +17,7 @@ from fastapi.responses import JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
 
-from odie import approvals_mode, config, devices, persona, qr
+from odie import approvals_mode, config, devices, persona, qr, reactions
 from odie.models import (BASE_URL_ENV, PRESET_BY_ID, PRESETS, Provider, address_problem, address_set_in_environment,
                          all_providers, auth_headers, brain_chosen, check_address, context_problem, context_setting,
                          custom_key_name, custom_providers,
@@ -41,7 +41,11 @@ class ChatIn(BaseModel):
     session_id: str | None = None  # continue an older thread; None = today's
     # Who sent it when he didn't type it: "terminal" is the odie command (odie chat), for an agent or script; "tap" is a
     # button or a card the app sent for him (its words came from the model or a mail: never "his typed words").
-    via: Literal["terminal", "tap"] | None = None
+    # "reaction": text is the emoji he put on the reply named by on_key (odie.reactions; PUT /api/reactions saved it).
+    via: Literal["terminal", "tap", "reaction"] | None = None
+    on_key: str = Field(default="", max_length=64)
+    on_session: str = Field(default="", max_length=40)  # the chat that reply is in; "" = session_id's
+    reacts: bool = False  # this app draws Odie's emoji on his message; False: an emoji-only answer comes as text
 
 
 class Keys(BaseModel):
@@ -168,8 +172,53 @@ async def chat(body: ChatIn, request: Request):
     device = devices.device_for(store, request.cookies.get(devices.COOKIE))
     if devices.is_terminal(device):  # the odie command's key: a terminal turn, whatever the body says
         kw["via"] = "terminal"
+    if kw.get("via") == reactions.VIA:
+        reply = await _taken_reaction(request, body)
+        if reply is None:  # read already, taken back, or on a reply that is gone: nothing to do
+            return _sse(_nothing_to_do())
+        kw["on_reply"] = reply
+    if body.reacts:
+        kw["reacts"] = True
     turn = request.app.state.runner.chat(body.text, thinking=body.thinking, images=body.images or None, **kw)
     return _sse(detached(turn, on_orphaned_done=answered_while_away))
+
+
+async def _nothing_to_do():
+    yield {"type": "done", "text": ""}
+
+
+async def _taken_reaction(request: Request, body: ChatIn) -> str | None:
+    """The words of the reply this reaction sits on, the reaction now marked as read; None when there is nothing to
+    read: it was read already, taken back or changed, or the reply is gone."""
+    session_id = _chat_session(body.on_session or body.session_id or "")
+    _own_thread(request, session_id)
+    reply = (await request.app.state.runner.replies_by_key(session_id)).get(body.on_key)
+    if reply is None:
+        return None
+    if not reactions.take(request.app.state.store, session_id, body.on_key, body.text):
+        return None
+    return reply
+
+
+class ReactionIn(BaseModel):
+    session_id: str = Field(max_length=40)
+    message_key: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
+    emoji: str = Field(max_length=reactions.EMOJI_MAX)  # "" takes it off
+
+
+@router.put("/reactions")
+async def reaction_put(body: ReactionIn, request: Request):
+    """Puts his emoji on one of Odie's replies, or takes it off. {"asks": true} means Odie should read it now: the app
+    then sends it as a turn (POST /chat, via "reaction"), after the few seconds in which he can still take it back."""
+    session_id = _chat_session(body.session_id)
+    _own_thread(request, session_id)
+    if body.emoji and not reactions.is_emoji(body.emoji):
+        raise HTTPException(422, "not an emoji")
+    reply = (await request.app.state.runner.replies_by_key(session_id)).get(body.message_key)
+    if reply is None:
+        raise HTTPException(404, "no such reply")
+    reactions.save(request.app.state.store, session_id, body.message_key, body.emoji)
+    return {"emoji": body.emoji, "asks": bool(body.emoji) and reactions.needs_a_turn(body.emoji, reply)}
 
 
 @router.post("/upload")
