@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chatOnScreen, shouldShowMorning } from "../morning";
-import { afterLastNewChat, askedFromHash, composerHeight, runFromHash, showsTalkHere } from "./Chat";
+import { afterLastNewChat, askedFromHash, composerHeight, runFromHash, showsSpeak, showsTalkHere } from "./Chat";
 
 describe("composerHeight", () => {
   it("grows from one to five lines", () => {
@@ -68,5 +68,18 @@ describe("showsTalkHere", () => {
     expect(showsTalkHere(new Set(["local_talk"]))).toBe(true);
     expect(showsTalkHere(new Set(["dictation"]))).toBe(false);
     expect(showsTalkHere(new Set(["local_talk", "talk"]))).toBe(false); // the held-back OpenAI Speak takes its place
+  });
+
+  // seen 31 Dec: the phone never got the list, so the app offered the held-back Speak ("Talk isn't available in this
+  // version of Odie") and hid the Talk that works.
+  it("shows Talk on this Mac, not the held-back Speak, while the list isn't known", () => {
+    expect(showsTalkHere(null)).toBe(true);
+    expect(showsSpeak(null, "")).toBe(false);
+  });
+
+  it("shows Speak only when the server grants it, for everyday Odie", () => {
+    expect(showsSpeak(new Set(["local_talk"]), "")).toBe(false);
+    expect(showsSpeak(new Set(["local_talk", "talk"]), "")).toBe(true);
+    expect(showsSpeak(new Set(["local_talk", "talk"]), "mira")).toBe(false);
   });
 });
