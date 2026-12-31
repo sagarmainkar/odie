@@ -9,7 +9,7 @@ import { JobFaces } from "../components/JobFaces";
 import { useRunning } from "../running";
 import { ChatSkeleton } from "../components/Skeleton";
 import { CrispComposerRow } from "../components/CrispComposer";
-import { type Caps, has, useCaps, userCountry } from "../capabilities";
+import { type Caps, granted, has, useCaps, userCountry } from "../capabilities";
 import { ideasFor } from "../ideas";
 import { getJSON, postJSON, todayISO } from "../api";
 import { speak, stopSpeaking } from "../voice";
@@ -295,10 +295,19 @@ export function runFromHash(hash: string): string | null {
 /**
  * Whether the composer offers Talk on this Mac (LocalTalk): when the Mac can listen, for everyday Odie and for any
  * personality alike (the spoken words go through the chat's own send, to whoever is picked). The held-back OpenAI
- * Speak takes its place when granted.  ["local_talk"] → true;  ["local_talk", "talk"] → false;  [] → false
+ * Speak takes its place when granted. While the list isn't known, this is the Talk to show.
+ *    ["local_talk"] → true;  null → true;  ["local_talk", "talk"] → false;  [] → false
  */
 export function showsTalkHere(caps: Caps): boolean {
-  return has(caps, "local_talk") && !has(caps, "talk");
+  return has(caps, "local_talk") && !granted(caps, "talk");
+}
+
+/**
+ * Whether the composer offers Speak (TalkMode, a live conversation through OpenAI): only when the server grants it, and
+ * only for everyday Odie.  ["talk"], "" → true;  ["talk"], "mira" → false;  ["local_talk"], "" → false;  null, "" → false
+ */
+export function showsSpeak(caps: Caps, pick: string): boolean {
+  return granted(caps, "talk") && pick === "";
 }
 
 export function composerHeight(scrollHeight: number): string {
@@ -957,7 +966,7 @@ export function Chat({ orb, setOrb, chatShown = true }: { orb: OrbState; setOrb:
             {showsTalkHere(caps) && (  /* Talk on this Mac, with whoever is picked */
               <button type="button" onClick={() => { stopSpeaking(); setTalkAudio(openTalkAudio()); }} aria-label={talkLabel} className={talkClass}><Icon name="wave" size={20} />{talkWord("Talk")}</button>
             )}
-            {has(caps, "talk") && pick === "" && (  /* Talk is everyday Odie's in this build */
+            {showsSpeak(caps, pick) && (  /* Talk is everyday Odie's in this build */
               <button type="button" onClick={() => { stopSpeaking(); setTalking(true); }} aria-label={talkLabel} className={talkClass}><Icon name="wave" size={20} />{talkWord("Speak")}</button>
             )}
     </>
