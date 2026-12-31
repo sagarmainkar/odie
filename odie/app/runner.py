@@ -242,7 +242,7 @@ def events_to_history(events: list[Any], expand: Callable[[str], str] | None = N
             emoji = reactions.emoji_in(written)
             if emoji and not reacting:
                 put_on_users_message(out, emoji)
-            if not said and written.strip() and not adds_to_last():
+            if not said.strip() and (reacting or written.strip()) and not adds_to_last():
                 continue  # only an emoji, or nothing to say to one: no line
             if expand is not None:
                 said = expand(said)
@@ -1283,14 +1283,14 @@ class OdieRunner:
 
     async def chat(self, text: str, thinking: str | bool | None = None, session_id: str | None = None,
                    images: list[str] | None = None, via: str | None = None,
-                   on_reply: str = "", reacts: bool = False) -> AsyncIterator[dict[str, Any]]:
+                   on_reply: reactions.OnReply | None = None, reacts: bool = False) -> AsyncIterator[dict[str, Any]]:
         """One user turn. session_id defaults to today's chat session; pass one to start elsewhere (eval, new thread).
         thinking: the effort level for this turn ("none" to "max"; an older True/False is medium/low); None (every app
         now) uses the chat's own (odie.thinking).
         images: upload ids; each becomes an inline image part the vision model sees, and an [image:id] marker in the text.
         via: "terminal" when the odie command sent it (odie chat): VIA_TERMINAL joins the hidden context; "tap" when a
         button or a card in the app sent it for him (recorded so, never taken as his typed words); "reaction" when
-        text is the emoji he put on a reply, and on_reply is that reply's words (odie.reactions).
+        text is the emoji he put on a reply, and on_reply is that reply (odie.reactions).
         reacts: whether the app can draw Odie's emoji on his message; one that can't (the Mac app, the terminal) gets
         an emoji-only answer as the reply's text."""
         s = config.settings
@@ -1360,7 +1360,7 @@ class OdieRunner:
             compact_token = turn_words.HISTORY_LIMIT.set(await self._history_limit(session_id))
             own_words = text
             if reacting:
-                own_words = REACTION_PREFIX + reactions.message_for_model(text, on_reply)
+                own_words = REACTION_PREFIX + reactions.message_for_model(text, on_reply.words)
             sent_text = f"{own_words}{markers}" + (f"\n\n{blocks}" if blocks else "") + f"\n\n{trailer}"
             parts.insert(0, types.Part(text=sent_text))
             effort = chat_effort(selection, level)  # always the same one on a local server
@@ -1388,6 +1388,8 @@ class OdieRunner:
             marks = reactions.StreamedMarks()  # and with its emoji marks taken out
             drawn: list[str] = []  # the boards show_blocks saved in this turn
             written: list[str] = []  # the reply as the model wrote it, tags and all
+            emoji_back = ""  # Odie's emoji in answer to his
+            card_asked = False
             for attempt in range(2):
                 text_before = len(final)
                 async with aclosing(self.runner.run_async(user_id=s.user_id, session_id=session_id, new_message=message,
@@ -1399,8 +1401,9 @@ class OdieRunner:
                             if item["type"] == "text":
                                 written.append(item["text"])
                                 emoji = reactions.emoji_in(item["text"])
-                                if reacting:
-                                    emoji = ""  # there is no message of his to put it on
+                                if reacting:  # it goes beside his emoji, once the turn is over
+                                    emoji_back = emoji or emoji_back
+                                    emoji = ""
                                 if emoji and reacts:
                                     yield {"type": "react", "emoji": emoji, "session_id": session_id}
                             item = without_reaction_marks(item, marks)
@@ -1418,6 +1421,7 @@ class OdieRunner:
                                 called.add(item["tool"])
                             yield item
                         for card in self._approvals_in(ev, session_id):
+                            card_asked = True
                             called.add(card.get("tool", ""))
                             await self.bus.publish(card)  # live too: the stream is cut if the app went to the background
                             yield card
@@ -1489,6 +1493,12 @@ class OdieRunner:
             log.info("the reply left out the board it drew; posted after it")
             await self.post_message(boards.tag_for(lost), session_id=session_id, kind="reply")
             final.append("\n\n" + self.expand_boards(boards.tag_for(lost)))
+        if reacting:
+            something_to_see = bool("".join(final).strip()) or card_asked or stopped or bool(halt)
+            if not emoji_back and not something_to_see:
+                emoji_back = reactions.SEEN
+            if emoji_back and reactions.answer(self.store, on_reply.session_id, on_reply.key, text, emoji_back):
+                yield {"type": "react", "emoji": emoji_back, "session_id": on_reply.session_id, "key": on_reply.key}
         if stopped:
             await self.post_message("Stopped.", session_id=session_id)
         elif halt:
@@ -1503,7 +1513,7 @@ class OdieRunner:
                 typed = without_form_answers(text)
             said_by_user = text
             if reacting:
-                said_by_user = f'(put {text} on the reply "{reactions.quoted(on_reply, 200)}")'
+                said_by_user = f'(put {text} on the reply "{reactions.quoted(on_reply.words, 200)}")'
             self._note_turn(session_id, said_by_user, "".join(final), typed)
         self._read_for_promises(session_id, text, "".join(final), via, was_private, turn_started)
         yield {"type": "done", "text": "".join(final), "session_id": session_id}  # the thread, also when a card ended it

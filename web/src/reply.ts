@@ -9,6 +9,12 @@ export function replyArrived(items: { role: string; ts?: number; text?: string; 
   return last.role === "odie" && !(last.text === "" && !last.media?.length);
 }
 
+/** Whether Odie's emoji back is in the history: the reply his emoji sits on has one beside it.
+ *    [odie k1 👍 back 🙌], k1 -> true;  [odie k1 👍], k1 -> false;  k1 not among the items -> false */
+export function emojiCameBack(items: { key?: string; back?: string }[], key: string): boolean {
+  return items.some((item) => item.key === key && !!item.back);
+}
+
 /** Back on screen with an answer still "streaming": iOS often leaves a suspended stream hanging, not closed. Quiet for
  * this long means it's stuck; drop it and fetch the saved answer instead. */
 export const STALL_MS = 4000;

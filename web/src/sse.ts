@@ -10,7 +10,7 @@ export type ChatEvent =
   | ({ type: "tool_start"; inv?: string } & StartEvent)  // id, args, gated: the step's receipt (see steps.ts)
   | ({ type: "tool_wait"; inv?: string } & WaitEvent)  // a gated call waiting for your tap
   | ({ type: "tool_done"; inv?: string } & DoneEvent)  // result, allowed: what it gave and who let it run
-  | { type: "react"; emoji: string }  // Odie's emoji on the message just sent (reactions.ts)
+  | { type: "react"; emoji: string; key?: string }  // Odie's emoji on the message just sent; with a key, beside his on that reply (reactions.ts)
   | { type: "done"; text: string }
   | { type: "error"; message: string }
   | { type: string; [k: string]: unknown };

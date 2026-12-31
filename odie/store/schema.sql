@@ -78,13 +78,14 @@ create table if not exists block_state (
 );
 
 -- the user's emoji on Odie's replies (odie.reactions), one per reply, named like block_state. told_at: when Odie read it
--- (in a turn of its own, or mentioned with the next message); NULL = not yet
+-- (in a turn of its own, or mentioned with the next message); NULL = not yet. answer: the emoji Odie put back beside it
 create table if not exists reactions (
   session_id text not null,
   message_key text not null,
   emoji text not null,
   created_at text not null,
   told_at text,
+  answer text,
   primary key (session_id, message_key)
 );
 

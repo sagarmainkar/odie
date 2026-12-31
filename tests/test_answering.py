@@ -102,7 +102,7 @@ async def test_an_emoji_is_not_waited_for(app):
     Slow.go.set()
     await _run(app.runner.chat("Train?", session_id=SESSION))
     _said_live(app)
-    await _run(app.runner.chat("👍", session_id=SESSION, via=reactions.VIA, on_reply="Your train is confirmed."))
+    await _run(app.runner.chat("👍", session_id=SESSION, via=reactions.VIA, on_reply=reactions.OnReply(SESSION, "k", "Your train is confirmed.")))
     assert _said_live(app) == []
 
 

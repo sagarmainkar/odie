@@ -1,6 +1,6 @@
 // Emoji on Odie's replies. A pick is saved at once (PUT /api/reactions), so every device shows it. When the server says
 // Odie should read it ("asks"), the app sends it as a turn a few seconds later (TAKE_BACK_MS): until then a second tap on
-// the emoji takes it back and nothing happens. Plain warmth on a plain reply asks nothing, so no turn is sent.
+// the emoji takes it back and nothing happens. Odie answers in words, or with an emoji of its own beside his.
 import { withPick } from "./pick";
 
 /** The first row, one tap away; the plus opens the rest. */

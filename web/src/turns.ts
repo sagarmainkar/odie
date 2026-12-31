@@ -16,6 +16,7 @@ export type HistoryItem = {
   steps?: HistoryStep[]; ts?: number; images?: string[]; approval?: Approval; media?: Media[]; private?: boolean;
   usage?: ReplyUsage; via?: "terminal";  // via: a message the odie command sent (an agent or a script), not typed here
   reaction?: string;  // the emoji on it: his on an Odie line, Odie's on a line of his (reactions.ts)
+  back?: string;  // on an Odie line with his emoji: the one Odie put back beside it
   kind?: string;  // a message Odie posted on its own ("job"): its label after Odie's name, as when it arrived live
 };
 
@@ -81,6 +82,7 @@ function joined(first: HistoryItem, next: HistoryItem): HistoryItem {
     key: named.key,
     sid: named.sid,
     reaction: named.reaction,
+    back: named.back,
     private: first.private || next.private,
     usage: next.usage ?? first.usage,
   };

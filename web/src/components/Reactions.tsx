@@ -1,6 +1,6 @@
 // The emoji pieces of the chat: the small smiley under a reply, the row of emoji it opens, and the chip an emoji becomes
 // (the user's under Odie's reply, Odie's under the user's message). What a pick does is Chat's (reactions.ts).
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { MORE, QUICK } from "../reactions";
 import { Icon } from "./Icon";
 import { Tooltip } from "./Tooltip";
@@ -26,8 +26,9 @@ export function ReactionBar({ onPick }: { onPick: (emoji: string) => void }) {
   );
 }
 
-/** An emoji on a message. With onTakeBack (his own) it is a button that takes it off; Odie's is only shown. */
-export function ReactionChip({ emoji, from, onTakeBack }: { emoji: string; from: string; onTakeBack?: () => void }) {
+/** An emoji on a message. With onTakeBack (his own) it is a button that takes it off; Odie's is only shown. face: Odie's
+ *  small face before it, where it sits beside his, so it's clear whose it is. */
+export function ReactionChip({ emoji, from, face, onTakeBack }: { emoji: string; from: string; face?: ReactNode; onTakeBack?: () => void }) {
   if (onTakeBack) return <button type="button" className="reaction-chip" aria-label={`Take back ${emoji}`} onClick={onTakeBack}>{emoji}</button>;
-  return <span className="reaction-chip" role="img" aria-label={`${from} reacted ${emoji}`}>{emoji}</span>;
+  return <span className="reaction-chip" role="img" aria-label={`${from} reacted ${emoji}`}>{face}{emoji}</span>;
 }

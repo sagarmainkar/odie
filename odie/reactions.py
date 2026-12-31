@@ -1,18 +1,20 @@
 """Emoji reactions in a chat, both ways.
 
-The user puts an emoji on one of Odie's replies. It is saved here at once, so it shows on every device. Then either
-Odie reads it in a turn of its own (OdieRunner.chat with via="reaction"), judging it by the reply it sits on: a 👍 on
-"Shall I remind you at 6?" is a yes. Or, when it is plain warmth on a reply that asked nothing (needs_a_turn), no model
-runs, and the next message's hidden context mentions it (untold_lines).
+The user puts an emoji on one of Odie's replies. It is saved here at once, so it shows on every device. Then Odie reads it
+in a turn of its own (OdieRunner.chat with via="reaction"), judging it by the reply it sits on: a 👍 on "Shall I remind you
+at 6?" is a yes. The user always sees that it was read: words when the reply asked something, else an emoji back beside
+theirs (answer). One the app never got to send is mentioned in the next message's hidden context (untold_lines).
 
 Odie puts an emoji on the user's message by writing a mark in its reply: <react:❤️>. The mark is taken out everywhere the
-reply leaves the server and the emoji goes on the user's message instead. A reply that is only the mark shows no
-bubble at all. <quiet> is the answer to a reaction that needs no words. The model's own history keeps both marks.
+reply leaves the server and the emoji goes on the user's message instead, or beside the user's emoji when it answers one.
+A reply that is only the mark shows no bubble at all. The model's own history keeps the marks, and in older chats
+<quiet>, which was the answer to a reaction that needed no words.
 """
 from __future__ import annotations
 
 import re
 import unicodedata
+from dataclasses import dataclass
 
 from odie.store.db import Store, now_iso
 
@@ -20,9 +22,7 @@ VIA = "reaction"  # ChatIn.via, and what odie.agent.turn.SENT_VIA says during su
 EMOJI_MAX = 12    # characters: a family emoji is 7 to 11 joined ones
 QUOTE_MAX = 700   # characters of the reply quoted to the model; its end matters most, a question sits there
 
-# Warmth: on a reply that asks nothing it needs no answer. 👍 is not here: after "I can book it for you." it means yes,
-# and there is no question mark to tell.
-WARM = frozenset({"❤", "😂", "🤣", "😍", "🥰", "😊", "😄", "😁", "🎉", "🔥", "👏", "💯", "🤩", "😎"})
+SEEN = "👀"        # what goes back when the model left nothing to see: "I saw it"
 
 MARK_START = "<react:"
 QUIET = "<quiet>"
@@ -40,32 +40,25 @@ def is_emoji(text: str) -> bool:
     return "So" in kinds and all(kind in allowed for kind in kinds)
 
 
-def _bare(emoji: str) -> str:
-    """The emoji without its colour mark and skin tone, to look it up: "❤️" -> "❤";  "👏🏽" -> "👏"."""
-    return "".join(ch for ch in emoji if unicodedata.category(ch) == "So")
-
-
-def needs_a_turn(emoji: str, reply: str) -> bool:
-    """Whether Odie should read this reaction now. Everything goes to the model except plain warmth on a reply that
-    asks nothing:
-      "❤️" on "Your train is confirmed."          -> False (nothing to say or do)
-      "❤️" on "Shall I book it?"                  -> True  (it may be a yes)
-      "👍" on "I can book it for you."            -> True
-      "🤔" on "Your train is confirmed."          -> True"""
-    if _bare(emoji) not in WARM:
-        return True
-    return "?" in reply
+@dataclass(frozen=True)
+class OnReply:
+    """The reply a reaction sits on: the chat it is in, its lasting name there, and its words."""
+    session_id: str
+    key: str
+    words: str
 
 
 # --- the user's emoji on a reply ---
 
 def save(store: Store, session_id: str, message_key: str, emoji: str) -> None:
-    """Puts the user's emoji on a reply, in place of the one before; "" takes it off. A new emoji is unread again."""
+    """Puts the user's emoji on a reply, in place of the one before; "" takes it off. A new emoji is unread again,
+    and Odie's answer to the old one goes."""
     if not emoji:
         store.execute("delete from reactions where session_id=? and message_key=?", (session_id, message_key))
         return
     store.execute("insert into reactions(session_id, message_key, emoji, created_at, told_at) values (?,?,?,?,null) "
-                  "on conflict(session_id, message_key) do update set emoji=excluded.emoji, created_at=excluded.created_at, told_at=null",
+                  "on conflict(session_id, message_key) do update set emoji=excluded.emoji, created_at=excluded.created_at, "
+                  "told_at=null, answer=null",
                   (session_id, message_key, emoji, now_iso()))
 
 
@@ -77,19 +70,26 @@ def take(store: Store, session_id: str, message_key: str, emoji: str) -> bool:
     return told.rowcount == 1
 
 
-def on_replies(store: Store, session_id: str) -> dict[str, str]:
-    """The user's emoji in one chat, by the reply's key: {"3f2b…": "👍"}."""
-    rows = store.query("select message_key, emoji from reactions where session_id=?", (session_id,))
-    return {row["message_key"]: row["emoji"] for row in rows}
+def answer(store: Store, session_id: str, message_key: str, emoji: str, back: str) -> bool:
+    """Puts Odie's emoji beside the user's. False, and nothing saved, when theirs was taken back or changed while Odie
+    was reading it."""
+    put = store.execute("update reactions set answer=? where session_id=? and message_key=? and emoji=?",
+                        (back, session_id, message_key, emoji))
+    return put.rowcount == 1
 
 
 def with_reactions(store: Store, session_id: str, lines: list[dict]) -> list[dict]:
-    """History lines with the user's emoji put on the replies they sit on, as "reaction"."""
-    found = on_replies(store, session_id)
+    """History lines with the user's emoji put on the replies they sit on, as "reaction", and Odie's beside it, as
+    "back"."""
+    rows = store.query("select message_key, emoji, answer from reactions where session_id=?", (session_id,))
+    found = {row["message_key"]: row for row in rows}
     for line in lines:
-        emoji = found.get(line.get("key") or "")
-        if emoji and line.get("role") == "odie":
-            line["reaction"] = emoji
+        row = found.get(line.get("key") or "")
+        if row is None or line.get("role") != "odie":
+            continue
+        line["reaction"] = row["emoji"]
+        if row["answer"]:
+            line["back"] = row["answer"]
     return lines
 
 
@@ -123,10 +123,12 @@ def message_for_model(emoji: str, reply: str) -> str:
 
 
 HOW_TO_READ = (
-    "\n[A reaction, not a typed message. Read the emoji by that reply:\n"
+    "\n[A reaction, not a typed message. Read the emoji by that reply. Never stay silent: they must see that you noticed.\n"
     "- The reply asked or offered one thing: 👍 ✅ 🙏 or similar is yes, so do it now with your tools; 👎 ❌ is no, so say in "
     "a few words that you left it.\n"
-    f"- The reply only told them something: a warm or 'seen' emoji needs nothing. Answer exactly {QUIET} and nothing else.\n"
+    "- The reply asked an open question, anywhere in it (\"what shall we start with?\", \"how did it go?\"): an emoji only "
+    "answers half of it. Take its mood as the answer and carry on in one short sentence, in words.\n"
+    "- The reply only told them something: answer with one emoji that fits, written <react:🙌>, and nothing else.\n"
     "- 🤔 😕: explain that reply more simply, in a sentence or two. 👎 on information: ask what was wrong.\n"
     "- It could mean two things (the reply gave a choice, or the emoji doesn't fit): don't guess. Ask one short question, "
     "with an actions block of 2 or 3 buttons when the answers are few.\n"

@@ -68,7 +68,7 @@ import { useNewChatHandler, useThreads } from "../threadsState";
 import { useWide } from "../layout";
 import { belongsHere, type Thread } from "../threads";
 import { drawnText } from "../blocks/drawnText";
-import { replyArrived, streamStalled, tapFinished } from "../reply";
+import { emojiCameBack, replyArrived, streamStalled, tapFinished } from "../reply";
 import { ChatApproval, type Approval } from "../components/ApprovalCard";
 import { answered } from "../approvals";
 import { ChartBlock, ChartPending } from "../components/ChartBlock";
@@ -100,7 +100,7 @@ import { Arriving, edgeLines, flipFrom, risesIn, wantsLessMotion, type Box } fro
 
 // key and sid: the name the server gave a reply (its ADK event id) and the session it is in; its saved ticks hang off them.
 // inv: the turn it belongs to; what Odie does after a tap joins the message of its turn (turns.ts).
-type Msg = { id: number; key?: string; sid?: string; inv?: string; role: "user" | "odie" | "approval"; text: string; tools: Tool[]; error?: string; awaiting?: boolean; ts?: number; live?: boolean; label?: string; approval?: Approval; images?: string[]; asked?: string; askedVia?: SentVia; media?: Media[]; autoplay?: string; private?: boolean; usage?: ReplyUsage; via?: "terminal"; fresh?: boolean; worked?: number; reaction?: string; hush?: boolean };  // reaction: the emoji on it, his on a reply, Odie's on his message; hush: the answer to an emoji, not drawn until it has something to show; fresh: arrived while the chat was open (it rises in, motion.ts); private: its chat read a signed-in page; usage: the reply's own token counts
+type Msg = { id: number; key?: string; sid?: string; inv?: string; role: "user" | "odie" | "approval"; text: string; tools: Tool[]; error?: string; awaiting?: boolean; ts?: number; live?: boolean; label?: string; approval?: Approval; images?: string[]; asked?: string; askedVia?: SentVia; media?: Media[]; autoplay?: string; private?: boolean; usage?: ReplyUsage; via?: "terminal"; fresh?: boolean; worked?: number; reaction?: string; back?: string; hush?: boolean };  // reaction: the emoji on it, his on a reply, Odie's on his message; back: Odie's beside his, on a reply; hush: the answer to an emoji, not drawn until it has something to show; fresh: arrived while the chat was open (it rises in, motion.ts); private: its chat read a signed-in page; usage: the reply's own token counts
 type Pending = { id: string; url: string; w: number; h: number };
 let nextId = 1;
 const GAP_FOR_DIVIDER = 20 * 60;   // seconds between messages before a time divider appears
@@ -455,7 +455,7 @@ export function Chat({ orb, setOrb, chatShown = true }: { orb: OrbState; setOrb:
   const mainRef = useRef<HTMLElement>(null);
   type H = { items: HistoryItem[]; total: number; start: number; working?: boolean };
   // One turn, one message: a turn's lines fold into one first (turns.ts), however many taps it took.
-  const toMsgs = (items: H["items"]): Msg[] => foldTurns(items).filter((m) => m.text || m.tools.length || m.images?.length || m.approval || m.media?.length).map((m) => ({ id: nextId++, key: m.key, sid: m.sid, inv: m.inv, role: m.role, text: m.text, ts: m.ts, images: m.images, approval: m.approval, media: m.media, private: m.private, usage: m.usage, via: m.via, reaction: m.reaction, live: !!m.kind, label: m.kind ? liveLabel(m.kind) : undefined, tools: fromHistory(m) }));
+  const toMsgs = (items: H["items"]): Msg[] => foldTurns(items).filter((m) => m.text || m.tools.length || m.images?.length || m.approval || m.media?.length).map((m) => ({ id: nextId++, key: m.key, sid: m.sid, inv: m.inv, role: m.role, text: m.text, ts: m.ts, images: m.images, approval: m.approval, media: m.media, private: m.private, usage: m.usage, via: m.via, reaction: m.reaction, back: m.back, live: !!m.kind, label: m.kind ? liveLabel(m.kind) : undefined, tools: fromHistory(m) }));
   const [pending, setPending] = useState<Pending[]>([]);
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -718,16 +718,18 @@ export function Chat({ orb, setOrb, chatShown = true }: { orb: OrbState; setOrb:
   }
 
   const waitTimer = useRef<number | null>(null);
-  function waitForReply(sentAt: number, mayBeQuiet = false) {
+  // on: the reply his emoji sits on, when it is an emoji that waits: Odie's answer may be an emoji beside it.
+  function waitForReply(sentAt: number, on?: OnReply) {
     let tries = 0;
     const check = async () => {
       tries += 1;
       try {
-        const h = await getJSON<H>(historyUrl("limit=2"));
+        const h = await getJSON<H>(historyUrl(on ? "limit=30" : "limit=2"));
+        if (on && emojiCameBack(h.items, on.key)) { stop(); await loadHistory(); return; }
         if (h.working) { tries = 0; return; }  // still at it, however long that takes
         if (replyArrived(h.items, sentAt)) { stop(); ringTheEnd(); await loadHistory(); return; }
       } catch { /* still offline */ }
-      if (mayBeQuiet && tries >= 20) { stop(); return; }  // a minute: Odie had nothing to say to the emoji
+      if (on && tries >= 20) { stop(); return; }  // a minute: an emoji is not worth an error
       if (tries >= 100) { stop(); wince(); setMsgs((m) => m.map((x) => (x.awaiting ? { ...x, awaiting: false, error: "connection dropped" } : x))); }
     };
     const onVisible = () => { if (document.visibilityState === "visible") void check(); };
@@ -810,6 +812,7 @@ export function Chat({ orb, setOrb, chatShown = true }: { orb: OrbState; setOrb:
         else if (ev.type === "tool_wait") patch((l) => ({ ...l, tools: toolWaiting(l.tools, ev as WaitEvent) }));
         else if (ev.type === "tool_done") patch((l) => ({ ...l, tools: toolDone(l.tools, ev as DoneEvent) }));
         else if (ev.type === "media") setMsgs((m) => withMedia(m, (ev as unknown as { media: Media }).media, (x) => x.id === replyId));
+        else if (ev.type === "react" && ev.key) { const { key, emoji } = ev as { key: string; emoji: string }; setMsgs((m) => m.map((x) => (x.key === key && x.reaction ? { ...x, back: emoji } : x))); }
         else if (ev.type === "react") { const emoji = String((ev as { emoji: string }).emoji); onlyEmoji = true; setMsgs((m) => m.map((x) => (x.id === replyId - 1 ? { ...x, reaction: emoji } : x))); }
         else if (ev.type === "private") patch((l) => ({ ...l, private: true }));  // web images in it wait for a tap
         else if (ev.type === "token") { streamed += String(ev.text); patch((l) => ({ ...l, text: streamed, ...replyName(ev) })); }
@@ -826,11 +829,11 @@ export function Chat({ orb, setOrb, chatShown = true }: { orb: OrbState; setOrb:
     streamAbort.current = null;
     if (onlyEmoji) setMsgs((m) => m.filter((x) => x.id !== replyId || !nothingToShow(x)));
     if (!ended) {
-      // The server keeps working when the connection drops; wait for the saved answer instead of failing. An emoji may
-      // get no answer at all, so nothing says "still working" then.
+      // The server keeps working when the connection drops; wait for the saved answer instead of failing. The answer to
+      // an emoji may be only an emoji, so nothing says "still working" then.
       if (!reacting) patch((l) => ({ ...l, awaiting: true }));
       if (!reacting && sentIn === hereRef.current) setWorking(true);  // the glow stays until the server says it is done
-      waitForReply(now, reacting);
+      waitForReply(now, on);
     } else {
       setWorking(false);
       ringTheEnd();
@@ -867,14 +870,14 @@ export function Chat({ orb, setOrb, chatShown = true }: { orb: OrbState; setOrb:
     if (!m.key || !m.sid) return;
     const on = { key: m.key, sid: m.sid };
     const emoji = afterPick(m.reaction, picked);
-    const show = (e: string) => setMsgs((all) => all.map((x) => (x.id === m.id ? { ...x, reaction: e || undefined } : x)));
+    const show = (his: string, back?: string) => setMsgs((all) => all.map((x) => (x.id === m.id ? { ...x, reaction: his || undefined, back } : x)));
     setPicking(null);
     if (held.current && held.current.id !== m.id) letGo();
     drop();
     show(emoji);
     const mine = ++lastPick.current;
     let asks = false;
-    try { asks = await saveReaction(on, emoji); } catch { show(m.reaction ?? ""); return; }
+    try { asks = await saveReaction(on, emoji); } catch { show(m.reaction ?? "", m.back); return; }
     if (!asks || mine !== lastPick.current) return;
     const go = () => { drop(); setQueued((q) => [...q, { text: emoji, via: "reaction", on }]); };
     held.current = { id: m.id, timer: window.setTimeout(go, TAKE_BACK_MS), go };
@@ -1351,6 +1354,7 @@ export function Chat({ orb, setOrb, chatShown = true }: { orb: OrbState; setOrb:
                             <ShareWords text={m.text} title={name} bubbleId={String(m.id)} />
                             {m.key && m.sid && <ReactButton open={picking === m.id} onToggle={() => setPicking((open) => (open === m.id ? null : m.id))} />}
                             {m.reaction && <ReactionChip emoji={m.reaction} from="You" onTakeBack={() => void react(m, m.reaction!)} />}
+                            {m.reaction && m.back && <ReactionChip emoji={m.back} from={name} face={<Avatar size={14} who={picked} light={lightOf(pick)} />} />}
                             {(m.ts || m.usage) && <span className="ml-2 text-caption text-dim whitespace-nowrap">{[fmtTime(m.ts), m.usage ? replyLine(m.usage) : ""].filter(Boolean).join(" · ")}</span>}
                           </motion.div>
                         )}

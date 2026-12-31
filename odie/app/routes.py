@@ -187,8 +187,8 @@ async def _nothing_to_do():
     yield {"type": "done", "text": ""}
 
 
-async def _taken_reaction(request: Request, body: ChatIn) -> str | None:
-    """The words of the reply this reaction sits on, the reaction now marked as read; None when there is nothing to
+async def _taken_reaction(request: Request, body: ChatIn) -> reactions.OnReply | None:
+    """The reply this reaction sits on, the reaction now marked as read; None when there is nothing to
     read: it was read already, taken back or changed, or the reply is gone."""
     session_id = _chat_session(body.on_session or body.session_id or "")
     _own_thread(request, session_id)
@@ -197,7 +197,7 @@ async def _taken_reaction(request: Request, body: ChatIn) -> str | None:
         return None
     if not reactions.take(request.app.state.store, session_id, body.on_key, body.text):
         return None
-    return reply
+    return reactions.OnReply(session_id, body.on_key, reply)
 
 
 class ReactionIn(BaseModel):
@@ -218,7 +218,7 @@ async def reaction_put(body: ReactionIn, request: Request):
     if reply is None:
         raise HTTPException(404, "no such reply")
     reactions.save(request.app.state.store, session_id, body.message_key, body.emoji)
-    return {"emoji": body.emoji, "asks": bool(body.emoji) and reactions.needs_a_turn(body.emoji, reply)}
+    return {"emoji": body.emoji, "asks": bool(body.emoji)}
 
 
 @router.post("/upload")

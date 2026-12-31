@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { afterPick, MORE, nothingToShow, QUICK, saveReaction } from "../reactions";
-import { replyArrived } from "../reply";
+import { emojiCameBack, replyArrived } from "../reply";
 import { foldTurns, type HistoryItem } from "../turns";
 import { ReactionBar, ReactionChip } from "./Reactions";
 import { YourMessage } from "./YourMessage";
@@ -63,6 +63,11 @@ describe("an emoji on a message", () => {
     expect(odies.host.querySelector('[aria-label="Odie reacted ❤️"]')?.textContent).toBe("❤️");
     expect(labels(odies.host)).toEqual(["Copy message"]);
     odies.done();
+    const beside = await draw(<ReactionChip emoji="🙌" from="Odie" face={<i>face</i>} />);
+    const chip = beside.host.querySelector(".reaction-chip")!;
+    expect([chip.getAttribute("aria-label"), chip.textContent]).toEqual(["Odie reacted 🙌", "face🙌"]);
+    expect(labels(beside.host)).toEqual([]);
+    beside.done();
   });
 });
 
@@ -77,11 +82,13 @@ describe("a turn that ends with only an emoji", () => {
   it("counts as answered after a dropped connection", () => {
     expect(replyArrived([{ role: "user", ts: 10, text: "Thanks", reaction: "❤️" }], 9)).toBe(true);
     expect(replyArrived([{ role: "user", ts: 10, text: "Thanks" }], 9)).toBe(false);
+    expect(emojiCameBack([{ key: "k1", back: "🙌" }, {}], "k1")).toBe(true);
+    expect(emojiCameBack([{ key: "k1" }, { key: "k2", back: "🙌" }], "k1")).toBe(false);
   });
 });
 
 it("a folded turn keeps the emoji of the line that names it", () => {
   const line = (text: string, more: Partial<HistoryItem>): HistoryItem => ({ role: "odie", inv: "A", text, tools: [], ...more });
-  const [one] = foldTurns([line("Sure.", { key: "k1" }), line("Removed.", { key: "k2", reaction: "👍" })]);
-  expect([one.key, one.reaction]).toEqual(["k2", "👍"]);
+  const [one] = foldTurns([line("Sure.", { key: "k1" }), line("Removed.", { key: "k2", reaction: "👍", back: "🙌" })]);
+  expect([one.key, one.reaction, one.back]).toEqual(["k2", "👍", "🙌"]);
 });
