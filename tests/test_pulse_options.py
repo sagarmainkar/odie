@@ -98,10 +98,20 @@ def test_the_button_does_what_it_says(store):
     assert back["later"]["label"] == "Tonight"  # due tomorrow now
 
 
-def test_the_third_put_off_says_sunday_because_that_is_where_it_goes(store):
+def test_the_third_put_off_of_a_dated_card_still_follows_its_date(store):
     lid = bill_due_friday(store)
+    for _ in range(cards.LATERS_TO_SUNDAY - 1):
+        ledger.note_later(store, lid, MONDAY, "2026-12-14T09:00:00+05:30")
     loop = ledger.get(store, lid)
-    assert cards.put_off_word(loop, MONDAY, put_off_before=0) == "Thursday"
+    assert cards.put_off_word(loop, MONDAY, put_off_before=cards.LATERS_TO_SUNDAY - 1) == "Thursday"
+    assert needs.later(store, f"loop:{lid}", MONDAY) == "2026-12-17T09:00:00+05:30"
+
+
+def test_the_third_put_off_with_no_date_says_sunday_because_that_is_where_it_goes(store):
+    lid = ledger.open_loop(store, "", MONDAY, "Choose a school bag", "decision", owner="you", state="ready",
+                           source="mail", ref="mail:b1", fact="asked", refs=["mail:b1"])
+    loop = ledger.get(store, lid)
+    assert cards.put_off_word(loop, MONDAY, put_off_before=0) == "Tomorrow"
     assert cards.put_off_word(loop, MONDAY, put_off_before=cards.LATERS_TO_SUNDAY - 1) == "Sunday"
     for _ in range(cards.LATERS_TO_SUNDAY - 1):
         ledger.note_later(store, lid, MONDAY, "2026-12-14T09:00:00+05:30")  # put off twice, back already

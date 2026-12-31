@@ -6,12 +6,13 @@ or an issue, its page from the loop's checked ref; for a pull request Odie teste
 the tests passed and CI isn't failing, [Show failures] when they failed; for anything else, the draft Odie wrote
 ("Show the draft"), the one move the check suggested, or "Tell me more" in chat. Loops Odie is still working on or
 waiting on are listed under "Odie is on it"; the ones it closed today, with why, under "Done today", each with Reopen.
-On Sundays, cards waiting over a week fold into one "Still care?" card (the follow-up ladder, odie.loops.ladder)."""
+On Sundays, cards waiting over a week fold into one "Still care?" card (the follow-up ladder, odie.loops.ladder).
+Only what needs him is a card; the rest folds into "Good to know" and "Not yet" (odie.loops.shelf)."""
 from __future__ import annotations
 
 from datetime import datetime, time, timedelta
 
-from odie.loops import github, ledger, pr_test
+from odie.loops import github, ledger, pr_test, shelf
 from odie.watch import cards as card_text
 from odie.watch import options
 
@@ -24,10 +25,7 @@ SUNDAY = 6  # datetime.weekday()
 def hidden(loop: dict, now: datetime) -> bool:
     """Whether a loop's card is put off (Later): hidden until 09:00 tomorrow, asked at 12:00 today -> True; at 09:00
     tomorrow -> False; never put off -> False."""
-    until = loop.get("hidden_until")
-    if not until:
-        return False
-    return datetime.fromisoformat(until) > now
+    return shelf.put_off(loop, now)
 
 
 def move_of(loop: dict) -> dict:
@@ -197,22 +195,29 @@ def handled_word(loop: dict) -> str:
 
 
 def put_off_word(loop: dict, now: datetime, put_off_before: int) -> str:
-    """The third button's word: when the card would come back if he put it off now. The third time it goes to
-    Sunday's batch (later(), below), so the button says so.
+    """The third button's word: when the card would come back if he put it off now. The third time, one with no date
+    ahead goes to Sunday's batch (later(), below), so the button says so.
       a bill due Friday, asked on Monday, never put off -> "Thursday"
-      the same bill, already put off twice              -> "Sunday"
-      a card with no date                               -> "Tomorrow" """
-    if put_off_before + 1 >= LATERS_TO_SUNDAY:
+      the same bill, already put off twice              -> "Thursday"
+      a card with no date                               -> "Tomorrow";  put off twice already -> "Sunday" """
+    if put_off_before + 1 >= LATERS_TO_SUNDAY and not due_ahead(loop, now):
         return "Sunday"
     word, _until = options.put_off(loop.get("due_at"), now)
     return word
 
 
+def due_ahead(loop: dict, now: datetime) -> bool:
+    """Whether a loop's own day is still to come (today not counted): due tomorrow -> True; today, past or none -> False."""
+    due = shelf.day_of(loop.get("due_at"))
+    return due is not None and due > now.date()
+
+
 def waits_for_sunday(loop: dict, now: datetime) -> bool:
     """Whether a card goes into Sunday's "Still care?" batch instead of showing on its own: it is Sunday, it is his
     (no playbook), and it has waited STILL_CARE_DAYS since it was first shown. Shown 8 days ago, asked on a Sunday ->
-    True; the same on a Monday -> False; shown yesterday -> False; a pull request -> False."""
-    if now.weekday() != SUNDAY or loop["playbook"] or loop["owner"] != "you":
+    True; the same on a Monday -> False; shown yesterday -> False; a pull request -> False; one whose date is still
+    ahead -> False (its date asks, not the week)."""
+    if now.weekday() != SUNDAY or loop["playbook"] or loop["owner"] != "you" or due_ahead(loop, now):
         return False
     shown = loop.get("shown_at") or loop["created_at"]
     return now - datetime.fromisoformat(shown) >= timedelta(days=STILL_CARE_DAYS)
@@ -236,14 +241,52 @@ def batch_card(loops: list[dict]) -> dict:
             "since": lines[0]["at"], "decide": False, "evidence": lines}
 
 
-def ready_loops(store, pid: str, now: datetime) -> list[dict]:
-    """This owner's ready loops that are cards: not put off with Later, and not digest lines (a kind he quieted or
-    rarely acts on: odie.loops.quiet.digest_only), newest first."""
+def placed(store, pid: str, now: datetime, where: str) -> list[dict]:
+    """This owner's ready loops that show in one place (odie.loops.shelf: a card, "good to know", "not yet"), newest
+    first. Digest lines (a kind he quieted or rarely acts on: odie.loops.quiet.digest_only) are in none."""
     from odie.loops import quiet
-    ready = [lp for lp in ledger.open_loops(store, pid)
-             if lp["state"] == "ready" and not hidden(lp, now) and not quiet.digest_only(store, lp)]
-    ready.sort(key=lambda lp: lp["id"], reverse=True)
-    return ready
+    ready = [lp for lp in ledger.open_loops(store, pid) if lp["state"] == "ready" and not quiet.digest_only(store, lp)]
+    finished = ledger.finished(store, pid, now) if ready else []
+    out = [lp for lp in ready if shelf.place(lp, now, finished) == where]
+    out.sort(key=lambda lp: lp["id"], reverse=True)
+    return out
+
+
+def ready_loops(store, pid: str, now: datetime) -> list[dict]:
+    """This owner's ready loops that need him, so are cards: not put off, not only good to know, not far ahead."""
+    return placed(store, pid, now, shelf.CARD)
+
+
+def folded(store, pid: str, now: datetime, where: str) -> list[dict]:
+    """The loops of a fold on Pulse, in the shape of a card with the fold's own small line ("note"): "Good to know"
+    newest first, "Not yet" by the day each comes back."""
+    loops = placed(store, pid, now, where)
+    if where == shelf.LATER:
+        loops.sort(key=lambda lp: str(shelf.shows_on(lp, now)))
+    finished = ledger.finished(store, pid, now) if loops else []
+    out = []
+    for lp in loops:
+        shown = card(lp, evidence=ledger.events(store, lp["id"]), now=now, put_off_before=ledger.laters(store, lp["id"]))
+        out.append({**shown, "note": shelf.note(lp, now, finished)})
+    return out
+
+
+CLEARED = "Cleared from Good to know"
+
+
+def clear_known(store, pid: str, now: datetime, loop_ids: list[int]) -> list[int]:
+    """Clears lines of "Good to know" in one go and returns the ones cleared. Only loops that are in that fold now: a
+    card that needs him is never closed by it, whatever number is sent. Remembered as his, like Done; counted as not
+    opened (odie.loops.learn)."""
+    there = {lp["id"] for lp in placed(store, pid, now, shelf.KNOWN)}
+    out = []
+    for lid in dict.fromkeys(loop_ids):
+        if lid not in there:
+            continue
+        ledger.close(store, lid, now, ledger.CLOSED_BY_USER, CLEARED)
+        ledger.update(store, lid, now, tapped="clear")
+        out.append(lid)
+    return out
 
 
 def cards(store, pid: str, now: datetime) -> list[dict]:
@@ -270,16 +313,17 @@ def next_sunday(now: datetime) -> str:
     return datetime.combine(day, time(9, 0), now.tzinfo).isoformat(timespec="seconds")
 
 
-LATERS_TO_SUNDAY = 3  # the third Later on one loop sends it to Sunday (design §8)
+LATERS_TO_SUNDAY = 3  # the third Later on one loop with no date ahead sends it to Sunday (design §8)
 
 
 def later(store, loop_id: int, until: str, pid: str, now: datetime) -> str | None:
     """Puts a loop's card off and says until when; None when it isn't this owner's open loop. The third Later on one
-    loop sends it to Sunday's batch instead of tomorrow: put off twice already, asked Thursday -> Sunday 09:00."""
+    loop sends it to Sunday's batch instead of tomorrow: put off twice already, asked Thursday -> Sunday 09:00. One
+    whose date is still ahead follows its date every time: due 1 Jan -> 31 Dec, never the Sunday before."""
     loop = ledger.get(store, loop_id)
     if loop is None or loop["personality"] != pid or loop["state"] not in ledger.OPEN:
         return None
-    if ledger.laters(store, loop_id) + 1 >= LATERS_TO_SUNDAY:
+    if ledger.laters(store, loop_id) + 1 >= LATERS_TO_SUNDAY and not due_ahead(loop, now):
         until = next_sunday(now)
     ledger.note_later(store, loop_id, now, until)
     return until

@@ -38,7 +38,8 @@ def test_two_different_open_things_on_one_mail_both_stay_cards(store):
          due="2026-11-30T09:00+05:30")
     store.set_setting("watch.card", {"needs_you": [item("mail:school1", "PTM on Saturday")]})
     migrate.run(store, NOW)
-    assert "PTM on Saturday" in titles(store) and "Pay term fee Rs 12,000" in titles(store)
+    assert "PTM on Saturday" in titles(store)
+    assert [c["title"] for c in needs.not_yet(store, NOW)] == ["Pay term fee Rs 12,000"]  # due 30 Nov: a card a week before
 
 
 def test_an_open_item_on_the_mail_of_an_order_odie_follows_stays_a_card(store):

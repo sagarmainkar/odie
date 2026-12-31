@@ -44,18 +44,12 @@ def cards(store, now: datetime, owner: str = ODIE) -> list[dict]:
     open tasks. Everyday Odie's Pulse (owner ""), or a personality's: its own loops and tasks, never the everyday ones
     (they are on Odie's)."""
     from odie.loops import cards as loop_cards
-    from odie.loops import learn, offers, quiet
     from odie.loops import now as now_list
+    from odie.loops import offers, quiet
     out = loop_cards.cards(store, owner, now)  # one card per ready loop, first
     out += offers.cards(store, owner, now)  # "Track this?": his own words from chat, tracked only on his tap
     out += now_list.cards(store, owner)  # "Update your Now?": Odie's weekly proposal, changed only on his tap
     out += quiet.proposal_cards(store, owner)  # "Quiet these?": the evening review's proposal, a rule only on his tap
-    out += learn.notice_cards(store, owner)  # "Fewer cards for X": said once, with Undo
-    from odie.memory import rules
-    out += rules.notice_cards(store, owner)  # "Rule saved": said once, with Undo
-    if owner == ODIE:
-        from odie.skills import fade
-        out += fade.notice_cards(store)  # "Put away: X" (a learned skill unused 30 days): said once, with Undo
     from odie.workers import cards as job_cards
     out += job_cards.cards(store, owner, now)  # a job that failed, got stuck or needed his OK
     a_loops = loops_reminders(store, owner)
@@ -63,6 +57,27 @@ def cards(store, now: datetime, owner: str = ODIE) -> list[dict]:
     tasks.sort(key=lambda t: t["due_at"] or "9999")
     out += [task_card(t, now) for t in tasks]
     return out
+
+
+def good_to_know(store, now: datetime, owner: str = ODIE) -> list[dict]:
+    """Pulse's "Good to know" fold: what Odie did on its own and says once (each with Undo), then the loops nobody
+    waits for (odie.loops.shelf). Each is a card with a small line of its own ("note")."""
+    from odie.loops import cards as loop_cards
+    from odie.loops import learn, shelf
+    from odie.memory import rules
+    notices = learn.notice_cards(store, owner)  # "Fewer cards for X"
+    notices += rules.notice_cards(store, owner)  # "Rule saved"
+    if owner == ODIE:
+        from odie.skills import fade
+        notices += fade.notice_cards(store)  # "Put away: X" (a learned skill unused 30 days)
+    return [{**card, "note": card["why"]} for card in notices] + loop_cards.folded(store, owner, now, shelf.KNOWN)
+
+
+def not_yet(store, now: datetime, owner: str = ODIE) -> list[dict]:
+    """Pulse's "Not yet" fold: the loops put off or due further ahead, by the day each becomes a card."""
+    from odie.loops import cards as loop_cards
+    from odie.loops import shelf
+    return loop_cards.folded(store, owner, now, shelf.LATER)
 
 
 def loops_reminders(store, owner: str) -> set[int]:
@@ -116,8 +131,8 @@ def later_until(now: datetime) -> str:
 def later(store, ref: str, now: datetime, owner: str = ODIE) -> str | None:
     """Puts a card off and says until when, or None when there is no such card. When it comes back follows its date
     (odie.watch.options.put_off: the morning before it is due, this evening when it is due today or tomorrow, else
-    09:00 tomorrow), which is what its third button said. A loop ("loop:3") is hidden till then (its third time: till
-    Sunday, odie.loops.cards.later); Sunday's batch goes to next Sunday; a task ("task:12") is snoozed, so it also
+    09:00 tomorrow), which is what its third button said. A loop ("loop:3") is hidden till then (its third time,
+    with no date ahead: till Sunday, odie.loops.cards.later); Sunday's batch goes to next Sunday; a task ("task:12") is snoozed, so it also
     rings then."""
     from odie.loops import cards as loop_cards
     from odie.loops import ledger

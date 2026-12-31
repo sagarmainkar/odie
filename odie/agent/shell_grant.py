@@ -22,6 +22,7 @@ from typing import Any
 from urllib.parse import unquote, urlsplit
 
 from odie import approvals_mode
+from odie.agent import turn
 from odie.agent.context import session_id_of
 from odie.store.db import Store
 
@@ -2283,6 +2284,8 @@ def make_check(store: Store, clock: Callable[[], datetime] = datetime.now) -> Ca
            without a card, and note it in the audit log.
         3. Smart, and every reason it asks for has a running "don't ask again in this chat" pass (kinds_passed) -> run
            it, and note "allowed for this chat (<kinds>)" with the call's id, so its step can say so.
+           Neither pass counts in a turn that answers an emoji on a reply (odie.reactions): a 👍 is quick to tap by
+           mistake, so what would need a pass asks on its card.
         4. Otherwise -> ask, and note the first reason no pass covers in the audit log.
 
         Examples:
@@ -2296,17 +2299,19 @@ def make_check(store: Store, clock: Callable[[], datetime] = datetime.now) -> Ca
           `rm old.txt`, Smart, deletes allowed for this chat -> runs ("allowed for this chat (deletes or stops …)")
           `brew install x`, Smart, deletes allowed for this chat -> card ("installs software (runs its install scripts)")
           `ls ~/Downloads`, Smart, a mail read this turn -> runs, no card (mail no longer counts)
+          `rm old.txt`, Smart, deletes allowed for this chat, the user only sent a 👍 -> card
         """
         session_id = session_id_of(tool_context)
         if not session_id:
             return True  # outside a chat there is no pass to look up
         smart = approvals_mode.runs_free(store, session_id)  # Smart mode
-        if not smart and not active(session_id, clock()):
+        by_emoji = turn.SENT_VIA.get() == "reaction"
+        if not smart and (by_emoji or not active(session_id, clock())):
             return True  # Careful, and no pass or it ran out
 
         reasons = _reasons_for(store, command, cwd, smart)
         passed = set()
-        if smart:
+        if smart and not by_emoji:
             passed = kinds_passed(session_id, clock())
         missing = [why for why in reasons if why not in passed]
         audit_args = {"command": command, "cwd": cwd}

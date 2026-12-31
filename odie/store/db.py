@@ -44,6 +44,7 @@ class Store:
     # Workers (odie.workers): an install that tried the old bots experiment already has a jobs table of another shape
     # (create table if not exists leaves it as it was). Its missing columns are added; its rows keep version 0, which
     # this code never reads (odie.workers.store.CURRENT).
+    REACTION_COLUMNS = {"answer": "TEXT"}
     JOB_COLUMNS = {"personality": "TEXT", "started_by": "TEXT NOT NULL DEFAULT 'you'", "loop_id": "INTEGER",
                    "needed_json": "TEXT NOT NULL DEFAULT '[]'", "allowed_json": "TEXT NOT NULL DEFAULT '[]'",
                    "cleared": "INTEGER NOT NULL DEFAULT 0", "taint": "TEXT NOT NULL DEFAULT ''",
@@ -88,6 +89,10 @@ class Store:
             for col, typ in self.JOB_COLUMNS.items():
                 if col not in have:
                     self._conn.execute(f"alter table jobs add column {col} {typ}")
+            have = {r["name"] for r in self._conn.execute("pragma table_info(reactions)")}
+            for col, typ in self.REACTION_COLUMNS.items():
+                if col not in have:
+                    self._conn.execute(f"alter table reactions add column {col} {typ}")
 
     def close(self) -> None:
         with self._lock:

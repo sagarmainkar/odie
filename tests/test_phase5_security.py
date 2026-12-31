@@ -131,9 +131,9 @@ async def test_the_notice_undo_and_ok_through_the_app(api, store):
         lid = ledger.open_loop(store, "", now - timedelta(days=5), f"Promo {n}", "promo", owner="you", state="ready")
         ledger.update(store, lid, now - timedelta(days=4), tapped="later")
     [entry] = learn.learn(store, "", now)
-    items = (await api.get("/api/needs_you")).json()["items"]
-    assert f"learn:{entry['id']}" in [c["ref"] for c in items]
-    assert not [c for c in items if c["title"].startswith("Promo")]  # digest lines, not cards
+    got = (await api.get("/api/needs_you")).json()
+    assert f"learn:{entry['id']}" in [c["ref"] for c in got["known"]]
+    assert not [c for c in got["items"] + got["known"] if c["title"].startswith("Promo")]  # digest lines, not cards
     await api.post("/api/watch/done", json={"ref": f"learn:{entry['id']}"})
     assert learn.notice_cards(store, "") == [] and learn.is_learned(store, "", "promo")
     assert (await api.post(f"/api/learned/{entry['id']}/undo")).json() == {"ok": True}

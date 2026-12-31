@@ -117,6 +117,7 @@ def run(store, now: datetime, push_for=None) -> list[tuple[int, str]]:
         push = None
         if push_for is not None:
             push = push_for(pid)
+        his_cards = {loop["id"] for loop in cards.ready_loops(store, pid, now)}
         for loop in ledger.open_loops(store, pid):
             if loop["playbook"]:
                 continue
@@ -127,7 +128,7 @@ def run(store, now: datetime, push_for=None) -> list[tuple[int, str]]:
                     done.append((loop["id"], "dropped"))
                     continue
                 skip = night(now) or cards.hidden(loop, now) or has_step(store, loop["id"], DUE_PUSH)
-                skip = skip or quiet.digest_only(store, loop)  # a digest line never pushes
+                skip = skip or loop["id"] not in his_cards  # a line on Pulse or in the digest never pushes
                 if not skip and due_soon(loop, now) and not own_reminder_rings_first(store, loop, now):
                     done.append((loop["id"], push_due(store, loop, now, push)))
                 continue
@@ -141,8 +142,8 @@ def hello_lines(store, pid: str, now: datetime) -> list[str]:
     """The morning hello's lines from the ladder: his cards waiting since day 2, oldest first. "Reply to Asha (waiting
     on you 3 days)"; a card shown this morning isn't one yet."""
     out = []
-    ready = [lp for lp in ledger.open_loops(store, pid)
-             if lp["state"] == "ready" and lp["owner"] == "you" and not quiet.digest_only(store, lp)]
+    ready = [lp for lp in cards.ready_loops(store, pid, now) if lp["owner"] == "you"]
+    ready.sort(key=lambda lp: lp["id"])
     for loop in ready:
         shown = datetime.fromisoformat(loop.get("shown_at") or loop["created_at"])
         waited = now - shown

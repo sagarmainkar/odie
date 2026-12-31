@@ -310,10 +310,27 @@ def forget_saved_requests(folder: Path) -> int:
     return removed
 
 
+def without_half_emoji(value):
+    """The same messages without any half emoji. A program that counts an emoji as two characters (a mail server making
+    a preview) can cut one in the middle, and litellm can't send the half that is left: the whole request fails.
+      "Big sale \\ud83d" -> "Big sale ";  "\\ud83d\\ude00" (both halves) -> "😀";  "Hi 😀" -> "Hi 😀"
+    Lists and dicts are copied, so the caller's own are never changed."""
+    if isinstance(value, str):
+        if value.isascii():
+            return value
+        return value.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "ignore")
+    if isinstance(value, dict):
+        return {key: without_half_emoji(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return type(value)(without_half_emoji(item) for item in value)
+    return value
+
+
 class SavingClient(LiteLLMClient):
     """ADK's seam to litellm, with every request saved first (save_request), exactly as litellm is handed it."""
 
     async def acompletion(self, model, messages, tools, **kwargs):
+        messages = without_half_emoji(messages)
         save_request({"model": model, "messages": messages, "tools": tools, **kwargs}, config.settings.data_dir / "requests")
         send = super().acompletion
 
@@ -358,6 +375,8 @@ async def complete(selection, messages: list[dict], tools: list[dict] | None = N
         args["tools"] = tools
     if transport is not None:
         args["client"] = _client_over(selection, args, transport)
+    messages = without_half_emoji(messages)
+
     async def call(**request):
         return await _litellm().acompletion(messages=messages, **request)
 

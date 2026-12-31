@@ -1,11 +1,13 @@
 import { withoutFormAnswers } from "../blocks/formAnswer";
 import { CopyButton } from "./CopyButton";
+import { ReactionChip } from "./Reactions";
 
 /** A message you sent: its photos, its words in your bubble, and under the bubble the same copy button Odie's replies
  * have (a tick for "Copied"). The text is what you typed: the server strips what Odie appended before it comes back.
  * A form's answer shows as its line only: the odie-form-answer block after it is for the model.
+ * reaction: the emoji Odie put on it, beside the copy button; name: who that is.
  * via "terminal": the odie command sent it (an agent or a script), so "via Terminal" sits beside the copy button. */
-export function YourMessage({ text: sent, images, via }: { text: string; images?: string[]; via?: "terminal" }) {
+export function YourMessage({ text: sent, images, via, reaction, name = "Odie" }: { text: string; images?: string[]; via?: "terminal"; reaction?: string; name?: string }) {
   const text = withoutFormAnswers(sent);
   const hasPhotos = !!images && images.length > 0;
   return (
@@ -21,9 +23,11 @@ export function YourMessage({ text: sent, images, via }: { text: string; images?
           <div className="flex items-center gap-2 mr-1 text-muted">
             {via === "terminal" && <span className="text-caption">via Terminal</span>}
             <CopyButton text={text} label="Copy message" />
+            {reaction && <ReactionChip emoji={reaction} from={name} />}
           </div>
         </>
       )}
+      {!text && reaction && <ReactionChip emoji={reaction} from={name} />}
     </div>
   );
 }

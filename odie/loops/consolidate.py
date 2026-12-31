@@ -35,7 +35,10 @@ ANSWERS = ("same", "new", "closes", "nothing")
 PENDING = "loops.pending"  # per owner (odie.watch.owner.key): findings waiting for a stage 2 that failed
 PENDING_TRIES = 3
 TASKS_SHOWN = 30
-FINISHED_SHOWN = 30
+FINISHED_SHOWN = 30  # the newest finished loops, always shown
+FINISHED_ALIKE = 5  # and for each finding, the older ones most like it (likeness): he may clear 15 in a minute
+FINISHED_MOST = 90
+RARE_WORD = 9  # one shared word this long is a name ("gatekeeperapp"), not a coincidence
 OPEN_SHOWN = 60  # the design's 60 open loops per personality
 
 
@@ -144,6 +147,41 @@ def his_tasks(store, pid: str) -> list:
     return out[:TASKS_SHOWN]
 
 
+def likeness(found: dict, loop: dict) -> int:
+    """How much a finished loop looks like a finding, 0 for not at all: an ID in common (its thread too) counts most,
+    then the same amount, then each telling word their titles share (two at least).
+      a new comment in the mail thread of a loop he finished -> 10 or more
+      "Northwind card bill" ₹4,280.50 and his finished "Pay Northwind Bank card — ₹4,280.50" -> 5 or more
+      "Install GatekeeperApp for the gate" and "Register on GatekeeperApp" -> 1 (one word, but a long one: a name)
+      "Reply to Asha" and "Reply to Ravi" -> 0"""
+    score = 0
+    ids = {r for r in found["refs"] if not r.startswith("note:")}
+    if ids & set(loop["refs"]):
+        score += 10
+    amounts, numbers = numbers_in(paid_text_of(found))
+    old_amounts, old_numbers = numbers_in(loop["title"])
+    if amounts & old_amounts or numbers & old_numbers:
+        score += 5
+    shared = findings.telling_words(found["title"]) & findings.telling_words(loop["title"])
+    if len(shared) >= 2 or any(len(word) >= RARE_WORD for word in shared):
+        score += len(shared)
+    return score
+
+
+def finished_for(found: list[dict], finished: list[dict]) -> list[dict]:
+    """The finished loops stage 2 is shown: the newest FINISHED_SHOWN, and for each finding the FINISHED_ALIKE most
+    like it among all he finished in the days Odie remembers. (Until 26 Dec 2026 only the newest 30 were: what he
+    cleared in one go pushed older ones out, and they came back as new.) newest first, FINISHED_MOST at most."""
+    keep = {lp["id"] for lp in finished[:FINISHED_SHOWN]}
+    older = finished[FINISHED_SHOWN:]
+    for f in found:
+        scored = sorted(((likeness(f, lp), lp["id"]) for lp in older), reverse=True)
+        keep.update(lid for score, lid in scored[:FINISHED_ALIKE] if score > 0)
+        if len(keep) >= FINISHED_MOST:
+            break
+    return [lp for lp in finished if lp["id"] in keep][:FINISHED_MOST]
+
+
 def prompt_for(store, pid: str, now: datetime, found: list[dict], shortcut: dict[str, dict], context: dict) -> str:
     """What stage 2 reads. Everything that carries other people's words (findings, loop titles and evidence, his
     reminders' titles, which may have come from mail) is fenced, and so are his Now list (data: an accepted proposal
@@ -151,7 +189,7 @@ def prompt_for(store, pid: str, now: datetime, found: list[dict], shortcut: dict
     finding_lines = [findings.line(f, hint_words(shortcut.get(f["id"], {}))) for f in found]
     shown = [lp for lp in ledger.open_loops(store, pid) if lp["kind"] != "skill"]  # "Learn this?": not mail's business
     open_lines = [ledger.line(lp, ledger.events(store, lp["id"])) for lp in shown[-OPEN_SHOWN:]]
-    done_lines = [ledger.finished_line(lp) for lp in ledger.finished(store, pid, now)[:FINISHED_SHOWN]]
+    done_lines = [ledger.finished_line(lp) for lp in finished_for(found, ledger.finished(store, pid, now))]
     task_lines = []
     for t in his_tasks(store, pid):
         text = f"task #{t['id']} {t['title']}"

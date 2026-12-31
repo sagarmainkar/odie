@@ -43,7 +43,7 @@ export function LocalTalk({ audio, onClose, send, replyId, replyText, busy }: Pr
   const phaseRef = useRef<TalkPhase>("connecting");
   const hearing = useRef<Hearing | null>(null);
   const speaker = useRef<TalkSpeaker | null>(null);
-  const turn = useRef<{ sentences: TalkSentences; after: number | null; hushed: boolean; done: boolean } | null>(null);
+  const turn = useRef<{ sentences: TalkSentences; after: number | null; hushed: boolean; done: boolean; asked?: boolean } | null>(null);
   const gatherer = useRef<Gatherer | null>(null);
   const latestReply = useRef<number | null>(replyId);
   latestReply.current = replyId;
@@ -129,7 +129,11 @@ export function LocalTalk({ audio, onClose, send, replyId, replyText, busy }: Pr
   useEffect(() => {
     const now = turn.current;
     if (!now || now.hushed || now.done) return;
-    if (replyId === null || replyId === now.after) return;  // still the reply before this question
+    if (replyId === null || replyId === now.after) {  // still the reply before this question
+      if (!busy && now.asked) void listenAgain();  // it is over with no reply: Odie only put an emoji on your words
+      return;
+    }
+    if (busy) now.asked = true;
     const fresh = busy ? now.sentences.feed(replyText) : now.sentences.finish(replyText);
     for (const line of fresh) speaker.current?.say(line);  // each with the tone and pace in force where it is written
     if (busy) return;

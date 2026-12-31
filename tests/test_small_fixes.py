@@ -63,6 +63,9 @@ from odie.app.runner import CHECK_PREFIX, OdieRunner, claimed_but_not_done, even
     ("I'm tracking it now and will tell you when it changes.", set(), "track"),
     ("I've started a tracker for the match.", {"track"}, None),
     ("Here's the weather.", set(), None),
+    ("No milk reminder added. 🥛", set(), None),                    # it says nothing was saved (a ❌ on an offer)
+    ("No reminder set, then.", set(), None),
+    ("No problem, reminder set for 6.", set(), "task_add"),
 ])
 def test_claimed_but_not_done(text, called, expected):
     assert claimed_but_not_done(text, called) == expected

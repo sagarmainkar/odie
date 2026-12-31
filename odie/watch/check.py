@@ -515,15 +515,16 @@ async def place(store, owner: str, now: datetime, found: list[dict], think, cont
 def push_new_cards(store, now: datetime, applied, first: bool, owner: str, ping) -> None:
     """A push for each loop this check made a card and the model marked to push, within the push rules
     (report.to_push) and the day's shared budget (odie.watch.pushes)."""
-    from odie.loops import ledger, quiet
+    from odie.loops import cards, ledger
     from odie.watch import pushes
     if applied is None:
         return
     items = []
+    needs_him = {loop["id"]: loop for loop in cards.ready_loops(store, owner, now)}
     for lid in applied.to_push:
-        loop = ledger.get(store, lid)
-        if loop is None or loop["state"] != "ready" or quiet.digest_only(store, loop):
-            continue  # a digest line (a kind he quieted or rarely acts on) never pushes
+        loop = needs_him.get(lid)
+        if loop is None:
+            continue  # a digest line, or one only good to know or not due yet (odie.loops.shelf), never pushes
         items.append({"ref": f"loop:{lid}", "title": loop["title"], "why": loop["result"]})
     for it in rep.to_push(store, now, items, first, owner):
         if pushes.started_by_odie(store, now, owner, it["title"], it["why"], ping, ref=it["ref"]):

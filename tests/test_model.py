@@ -7,7 +7,7 @@ import json
 from google.adk.models.lite_llm import LiteLlm
 
 from odie.agent.model import (CLAUDE_BETA_HEADER, CLAUDE_THINKING, REPLY_TOKENS, SavingClient, address_of, effort_word, litellm_model,
-                              model_for, save_request)
+                              model_for, save_request, without_half_emoji)
 from odie.models import Provider, Selection
 
 
@@ -116,6 +116,49 @@ async def test_a_one_shot_call_goes_through_litellm_with_the_same_words():
     req, body = seen[0]
     assert str(req.url) == "http://localhost:11434/v1/chat/completions" and req.headers["authorization"] == "Bearer sk-k"
     assert body["reasoning_effort"] == "low" and body["temperature"] == 0.3 and body["max_tokens"] == 100 and body["model"] == "glm-test"
+
+
+# Half an emoji (26 Dec 2026): a mail server cut a preview in the middle of one. The half can't be written as UTF-8, so
+# the whole request failed: the morning hello fell back to the plain card and the mail watch stopped.
+HALF = "Big sale \ud83d"
+
+
+def test_half_an_emoji_is_dropped_and_the_rest_stays():
+    assert without_half_emoji(HALF) == "Big sale "
+    assert without_half_emoji("\ude00 hi") == " hi"
+    assert without_half_emoji("a\ud83d\ude00b") == "a😀b"  # both halves are there: one emoji
+    whole = [{"role": "user", "content": [{"type": "text", "text": "₹20 é 😀"}], "n": 3, "none": None}]
+    assert without_half_emoji(whole) == whole
+    assert without_half_emoji([{"content": [{"text": HALF}], "tool_calls": ({"arguments": HALF},)}]) == [
+        {"content": [{"text": "Big sale "}], "tool_calls": ({"arguments": "Big sale "},)}]
+
+
+async def test_half_an_emoji_does_not_stop_a_one_shot_call():
+    import httpx
+
+    from odie.agent.model import complete
+    seen = []
+
+    def handler(req):
+        seen.append(json.loads(req.content))
+        return _ok("glm-test")
+    messages = [{"role": "user", "content": HALF}]
+    await complete(_sel("ollama", "glm-test", base="http://localhost:11434/v1"), messages, transport=httpx.MockTransport(handler))
+    assert seen[0]["messages"][0]["content"] == "Big sale "
+    assert messages[0]["content"] == HALF  # the caller's own words are left as they are
+
+
+async def test_half_an_emoji_does_not_stop_the_agent(isolated_settings, monkeypatch):
+    from google.adk.models import lite_llm
+    seen = []
+
+    async def acompletion(**kw):
+        seen.append(kw)
+        return "reply"
+    lite_llm._ensure_litellm_imported()
+    monkeypatch.setattr(lite_llm, "acompletion", acompletion)
+    await SavingClient().acompletion("openai/m", [{"role": "tool", "content": HALF}], [])
+    assert seen[0]["messages"][0]["content"] == "Big sale "
 
 
 # Room per reply (16 Oct 2026): a thinking model planned an explainer video for ~15k tokens and ran out of its 16k

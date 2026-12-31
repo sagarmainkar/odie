@@ -53,6 +53,18 @@ def same_words(title: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", (title or "").lower()).strip()
 
 
+# Words that say what to do or what kind of thing it is, never which one.
+PLAIN_WORDS = frozenset("""a an and at by for from in is of on or re the to with you your his her new now
+pay bill bills card due bank invoice payment account reply respond answer review check confirm verify update order vote
+mail email read about before after this that all""".split())
+
+
+def telling_words(title: str) -> set[str]:
+    """The words of a title that say which thing it is. "Pay Amex card bill" -> {"amex"}; "Review hermes-genui#137
+    (board width)" -> {"hermes", "genui", "137", "board", "width"}."""
+    return {word for word in same_words(title).split() if len(word) > 1 and word not in PLAIN_WORDS}
+
+
 REFS_MOST = 5  # refs a finding may carry: a mail names a thing, not a list of things
 
 
@@ -221,13 +233,32 @@ def merged(first: dict, second: dict) -> dict:
     return out
 
 
+def told_twice(first: dict, second: dict) -> bool:
+    """Whether one mail's thing was written both ways the check has (track_thread and the report) in other words: at
+    least two telling words in common, and half of the shorter title's; no other day and no other amount.
+      "Reply to u/Little-Perception-63 on r/LocalLLM post" and "Reply to u/Little-Perception-63 on Reddit" -> True
+      "Pay Amex card" and "Pay Visa card" -> False (no telling word in common)
+      "Term 1 fee for Asha, ₹9,000" and "Term 1 fee for Ravi, ₹7,000" -> False (another amount)
+      two findings of the report itself -> False: it lists each thing once"""
+    if first["from_thread"] == second["from_thread"]:
+        return False
+    if first["due"] and second["due"] and first["due"][:10] != second["due"][:10]:
+        return False
+    amounts = [f["card"].get("amount") for f in (first, second)]
+    if amounts[0] and amounts[1] and amounts[0] != amounts[1]:
+        return False
+    one, two = telling_words(first["title"]), telling_words(second["title"])
+    shared = len(one & two)
+    return shared >= 2 and shared * 2 >= min(len(one), len(two))
+
+
 def one_thing(first: dict, second: dict) -> bool:
-    """Whether two findings about the same mail or event are one thing: only when their titles are the same written
-    the same way. Anything else stays two (joining a same-thing duplicate worded differently is stage 2's job).
+    """Whether two findings about the same mail or event are one thing: their titles are the same words, or the check
+    wrote the thing both ways it has (told_twice). Anything else stays two (stage 2 may still join them).
       "School PTM Saturday" and "Pay school term fee" -> False
       track_thread's "Pay Amex card" and the report's "Pay Visa card", one statement mail -> False
       track_thread's "Order: desk lamp" and the report's "Order: desk lamp" -> True"""
-    return same_words(first["title"]) == same_words(second["title"])
+    return same_words(first["title"]) == same_words(second["title"]) or told_twice(first, second)
 
 
 def collect(check) -> list[dict]:
@@ -241,7 +272,9 @@ def collect(check) -> list[dict]:
         found = one(item, check)
         if found is None:
             continue
-        twin = next((f for f in out if found["ref"] and f["ref"] == found["ref"] and one_thing(f, found)), None)
+        same_mail = [f for f in out if found["ref"] and f["ref"] == found["ref"]]
+        same_mail.sort(key=lambda f: same_words(f["title"]) != same_words(found["title"]))  # the same words first
+        twin = next((f for f in same_mail if one_thing(f, found)), None)
         if twin is not None:
             out[out.index(twin)] = merged(twin, found)
             continue

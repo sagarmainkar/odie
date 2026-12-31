@@ -17,7 +17,7 @@ from fastapi.responses import JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
 
-from odie import approvals_mode, config, devices, persona, qr
+from odie import approvals_mode, config, devices, persona, qr, reactions
 from odie.models import (BASE_URL_ENV, PRESET_BY_ID, PRESETS, Provider, address_problem, address_set_in_environment,
                          all_providers, auth_headers, brain_chosen, check_address, context_problem, context_setting,
                          custom_key_name, custom_providers,
@@ -41,7 +41,11 @@ class ChatIn(BaseModel):
     session_id: str | None = None  # continue an older thread; None = today's
     # Who sent it when he didn't type it: "terminal" is the odie command (odie chat), for an agent or script; "tap" is a
     # button or a card the app sent for him (its words came from the model or a mail: never "his typed words").
-    via: Literal["terminal", "tap"] | None = None
+    # "reaction": text is the emoji he put on the reply named by on_key (odie.reactions; PUT /api/reactions saved it).
+    via: Literal["terminal", "tap", "reaction"] | None = None
+    on_key: str = Field(default="", max_length=64)
+    on_session: str = Field(default="", max_length=40)  # the chat that reply is in; "" = session_id's
+    reacts: bool = False  # this app draws Odie's emoji on his message; False: an emoji-only answer comes as text
 
 
 class Keys(BaseModel):
@@ -168,8 +172,53 @@ async def chat(body: ChatIn, request: Request):
     device = devices.device_for(store, request.cookies.get(devices.COOKIE))
     if devices.is_terminal(device):  # the odie command's key: a terminal turn, whatever the body says
         kw["via"] = "terminal"
+    if kw.get("via") == reactions.VIA:
+        reply = await _taken_reaction(request, body)
+        if reply is None:  # read already, taken back, or on a reply that is gone: nothing to do
+            return _sse(_nothing_to_do())
+        kw["on_reply"] = reply
+    if body.reacts:
+        kw["reacts"] = True
     turn = request.app.state.runner.chat(body.text, thinking=body.thinking, images=body.images or None, **kw)
     return _sse(detached(turn, on_orphaned_done=answered_while_away))
+
+
+async def _nothing_to_do():
+    yield {"type": "done", "text": ""}
+
+
+async def _taken_reaction(request: Request, body: ChatIn) -> reactions.OnReply | None:
+    """The reply this reaction sits on, the reaction now marked as read; None when there is nothing to
+    read: it was read already, taken back or changed, or the reply is gone."""
+    session_id = _chat_session(body.on_session or body.session_id or "")
+    _own_thread(request, session_id)
+    reply = (await request.app.state.runner.replies_by_key(session_id)).get(body.on_key)
+    if reply is None:
+        return None
+    if not reactions.take(request.app.state.store, session_id, body.on_key, body.text):
+        return None
+    return reactions.OnReply(session_id, body.on_key, reply)
+
+
+class ReactionIn(BaseModel):
+    session_id: str = Field(max_length=40)
+    message_key: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
+    emoji: str = Field(max_length=reactions.EMOJI_MAX)  # "" takes it off
+
+
+@router.put("/reactions")
+async def reaction_put(body: ReactionIn, request: Request):
+    """Puts his emoji on one of Odie's replies, or takes it off. {"asks": true} means Odie should read it now: the app
+    then sends it as a turn (POST /chat, via "reaction"), after the few seconds in which he can still take it back."""
+    session_id = _chat_session(body.session_id)
+    _own_thread(request, session_id)
+    if body.emoji and not reactions.is_emoji(body.emoji):
+        raise HTTPException(422, "not an emoji")
+    reply = (await request.app.state.runner.replies_by_key(session_id)).get(body.message_key)
+    if reply is None:
+        raise HTTPException(404, "no such reply")
+    reactions.save(request.app.state.store, session_id, body.message_key, body.emoji)
+    return {"emoji": body.emoji, "asks": bool(body.emoji)}
 
 
 @router.post("/upload")
@@ -2579,9 +2628,9 @@ async def watch_get(request: Request) -> dict[str, Any]:
 @router.get("/needs_you")
 async def needs_you_get(request: Request) -> dict[str, Any]:
     """A Pulse's cards (odie.watch.needs), for whoever is picked: everyday Odie's (as Today always was) or a
-    personality's own. With them: the watch's last check for the line under them, what the watch did, what Odie is
-    still on (loops it is working on) and the loops it closed today (each with Reopen). Odie's Pulse also lists the
-    others as a count only ("Mira: 2 waiting"); a personality's says whether its Proactive intelligence is on."""
+    personality's own. With them: its two folds ("known": good to know; "not_yet": put off or due further ahead), the
+    watch's last check for the line under them, what the watch did, what Odie is still on (loops it is working on) and
+    the loops it closed today (each with Reopen). Odie's Pulse also lists the others as a count only ("Mira: 2 waiting"); a personality's says whether its Proactive intelligence is on."""
     from datetime import datetime
     from zoneinfo import ZoneInfo
 
@@ -2599,7 +2648,8 @@ async def needs_you_get(request: Request) -> dict[str, Any]:
     items = needs.cards(store, now, pid)
     from odie.workers import cards as job_cards
     on_it = [*job_cards.on_it(store, pid), *loop_cards.on_it(store, pid)]  # running jobs (with Stop), then loops
-    out = {"items": items, "counts": needs.counts(items), "watch": watch, "notes": needs.recent_notes(store, now, pid),
+    out = {"items": items, "known": needs.good_to_know(store, now, pid), "not_yet": needs.not_yet(store, now, pid),
+           "counts": needs.counts(items), "watch": watch, "notes": needs.recent_notes(store, now, pid),
            "on_it": on_it, "loops_done": loop_cards.done_today(store, pid, now),
            "jobs_done": job_cards.done_today(store, pid, now)}
     if pid:
@@ -3187,7 +3237,7 @@ class LaterIn(BaseModel):
 @router.post("/needs_you/later")
 async def needs_you_later(body: LaterIn, request: Request) -> dict[str, Any]:
     """A card's Later: hidden until 09:00 tomorrow, then back (odie.watch.needs.later). A loop ("loop:3"; its third
-    Later: till Sunday), Sunday's batch, or a task ("task:12"); a card that isn't there -> 404."""
+    Later with no date ahead: till Sunday), Sunday's batch, or a task ("task:12"); a card that isn't there -> 404."""
     from datetime import datetime
     from zoneinfo import ZoneInfo
 
@@ -3200,6 +3250,19 @@ async def needs_you_later(body: LaterIn, request: Request) -> dict[str, Any]:
     if body.ref.startswith("task:"):
         await _publish(request, {"type": "task", "id": int(body.ref[len("task:"):])})
     return {"ok": True, "until": until}
+
+
+class ClearIn(BaseModel):
+    loops: list[int]
+
+
+@router.post("/needs_you/clear")
+async def needs_you_clear(body: ClearIn, request: Request) -> dict[str, Any]:
+    """"Good to know" cleared: one line's ✓, or all of them. Only the picked one's own lines in that fold now; the
+    answer names the ones cleared, for Undo (each reopens)."""
+    from odie.loops import cards as loop_cards
+    cleared = loop_cards.clear_known(request.app.state.store, _personality(request), _local_now(), body.loops)
+    return {"ok": True, "cleared": cleared}
 
 
 @router.post("/watch/seen")

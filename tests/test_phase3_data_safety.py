@@ -95,7 +95,8 @@ def test_one_digest_or_one_mail_never_makes_different_things_one(store):
     assert "Vote" not in " ".join(e["fact"] for e in ledger.events(store, ins["id"]))
     assert ledger.pointing_at(store, ptm)["id"] != ledger.pointing_at(store, fee)["id"]
     titles = [c["title"] for c in needs.cards(store, NOW, "")]
-    assert "School PTM Saturday 10:00" in titles and "Pay school term fee by 5 Dec" in titles
+    assert "School PTM Saturday 10:00" in titles
+    assert "Pay school term fee by 5 Dec" in [c["title"] for c in needs.not_yet(store, NOW, "")]  # a card a week before
 
 
 VOTE = "Vote: Northwind postal ballot — e-voting closes 21 Nov"

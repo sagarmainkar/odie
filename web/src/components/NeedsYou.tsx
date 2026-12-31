@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { BusyLabel } from "./BusyLabel";
 import { CardSkeleton } from "./Skeleton";
 import { SwipeCard, type SwipeSide } from "./SwipeCard";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { badgeTone, busyWord, buttonsOf, knowsAction, menuItems, splitReady, swipesAway, tileColour, type Need, type NeedAction, type WatchNote } from "../needs";
 import { mediaUrl } from "../media";
 import { Tile } from "./Tile";
@@ -28,13 +28,14 @@ const ask = (q: string, card: Element | null) => {
  * Less like this (his Quiet rule) and Forget this (asked first: the loop and its evidence are deleted). A
  * tested pull request's card has "Show failures" when tests fail. What was done folds into one "done today" line: the
  * watch's notes (with any files), what it closed and Odie's loops closed (with Reopen), and jobs that finished.
+ * folds: what isn't a card ("Good to know", "Not yet": PulseFolds), under the cards.
  * open: start unfolded (tests). */
-export function NeedsYou({ items, footer, closed, notes = [], loopsDone = [], jobsDone = [], onAct, onReopen, onReopenLoop, onSplit, onMenu, open = false, empty }: {
+export function NeedsYou({ items, footer, closed, notes = [], loopsDone = [], jobsDone = [], onAct, onReopen, onReopenLoop, onSplit, onMenu, open = false, empty, folds }: {
   items: Need[] | null; footer: string; closed: WatchClosedItem[]; notes?: WatchNote[]; loopsDone?: LoopDone[]; jobsDone?: JobDone[];
   onAct: (need: Need, act: NeedAction) => Promise<void> | void; onReopen: (id: number) => void; onReopenLoop?: (id: number) => void;
   onSplit?: (loopId: number, eventIds: number[]) => Promise<void> | void;
   onMenu?: (need: Need, act: NeedAction) => Promise<void> | void;  // Less like this, Forget this
-  open?: boolean; empty?: string;
+  open?: boolean; empty?: string; folds?: ReactNode;
 }) {
   const [showClosed, setShowClosed] = useState(open);
   const [unfolded, setUnfolded] = useState<Record<string, "why" | "output" | "menu" | "split" | "forget" | undefined>>({});
@@ -271,6 +272,7 @@ export function NeedsYou({ items, footer, closed, notes = [], loopsDone = [], jo
           </motion.div>
         ))}
       </AnimatePresence>
+      {folds}
       {doneCount > 0 && (
         <div className="surface rounded-tile px-3 py-1">
           <button type="button" onClick={() => setShowClosed(!showClosed)} aria-expanded={showClosed}

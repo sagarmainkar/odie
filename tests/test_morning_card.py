@@ -140,7 +140,7 @@ async def test_write_card_reads_a_fenced_answer(tmp_path, monkeypatch):
     card = await write.write_card(store, NOW, inputs())
     assert card["fallback"] is False
     assert card["greeting"] == good_card()["greeting"]
-    assert asked["slot"] == "chat" and asked["opts"]["max_tokens"] == 4000
+    assert asked["slot"] == "chat" and asked["opts"]["max_tokens"] == 16000  # thinking counts too: 4000 cut the card off
     assert [m["role"] for m in asked["messages"]] == ["system", "user"]
 
 

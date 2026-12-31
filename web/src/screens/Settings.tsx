@@ -35,6 +35,7 @@ import { PhoneBlock, StepPanel } from "./Setup";
 import { MacAppsBlock } from "../components/MacAppsBlock";
 import { ApprovalsSection } from "../components/ApprovalsSection";
 import { Switch } from "../components/Switch";
+import { soundsOn, switchSounds } from "../workSound";
 import { PREVIEWS_LINE, proactiveSub, proactiveUrl, showsProactive, type Proactive } from "../proactive";
 import type { MacApps } from "../mac";
 
@@ -259,6 +260,13 @@ function ProactiveSection() {
         right={<Switch on={state.on} onChange={(on) => void flip(on)} label="Proactive intelligence" />} />
     </Section>
   );
+}
+
+/** The small sounds as Odie starts and finishes (workSound.ts), on or off for this device. */
+function WorkSoundsRow() {
+  const [on, setOn] = useState(soundsOn);
+  return <Row icon={{ icon: "speaker", color: "violet" }} title="Start and end sounds" sub="Air when you send, a bell when it is ready. For this device."
+    right={<Switch on={on} label="Start and end sounds" onChange={(next) => { switchSounds(next); setOn(next); }} />} />;
 }
 
 /** Settings' Voice row: the chosen voice in words; a tap opens the Voice screen (screens/Voice.tsx), where it is picked. */
@@ -659,6 +667,10 @@ export function Settings() {
                 ))}
               </div>
               <div className="px-4 pb-3 text-small text-muted">{lookNote(style)}</div>
+            </Section>
+
+            <Section title="Sounds">
+              <WorkSoundsRow />
             </Section>
 
             <Section title="Notifications">
