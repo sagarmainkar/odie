@@ -3,9 +3,13 @@
 import { userLocale } from "./locale";
 
 /** Who let a step run: "you" tapped Allow, "no" tapped Don't, "pass" ran under a pass (no card), "chat" ran under
- * this chat's "don't ask again" pass for its kind, "lapsed": nobody tapped the card in time. `at` is the tap (or lapse)
+ * this chat's "don't ask again" pass for its kind, "lock" ran locked (it could look, not change), "lapsed": nobody tapped the card in time. `at` is the tap (or lapse)
  * time. */
-export type Allowed = { by: "you" | "no" | "pass" | "chat" | "lapsed"; at?: string };
+export type Allowed = { by: "you" | "no" | "pass" | "chat" | "lock" | "lapsed"; at?: string };
+
+/** What a command moved, so its step can offer Undo: how many files, the folder's name ("" for several folders),
+ * whether they went back already, and the chat it ran in (the undo names it). */
+export type Moved = { count: number; to: string; undone: boolean; chat: string };
 
 /** What became of a step: "done" it ran, "wait" it needs your tap, "no" it never ran (you refused it, or its card
  * lapsed), "lost" its answer never came (Odie restarted while it ran). */
@@ -16,16 +20,16 @@ export type StepState = "done" | "wait" | "no" | "lost";
 export type Tool = {
   name: string; done: boolean;
   id?: string; args?: Record<string, unknown>; result?: string;
-  allowed?: Allowed; state?: StepState; gated?: boolean; made?: boolean;
+  allowed?: Allowed; state?: StepState; gated?: boolean; made?: boolean; moved?: Moved;
 };
 
 export type StartEvent = { tool: string; id?: string; args?: Record<string, unknown>; gated?: boolean };
 export type WaitEvent = { tool: string; id?: string };
-export type DoneEvent = { tool: string; id?: string; result?: string; allowed?: Allowed; made?: boolean };
-export type StepEvent = { id: string; tool: string; result: string; allowed?: Allowed };
+export type DoneEvent = { tool: string; id?: string; result?: string; allowed?: Allowed; made?: boolean; moved?: Moved };
+export type StepEvent = { id: string; tool: string; result: string; allowed?: Allowed; moved?: Moved };
 
 /** A step the server sent in history (`steps` on a reply): the same as Tool, with the answer already written in. */
-export type HistoryStep = { name: string; id: string; args: Record<string, unknown>; result: string; allowed: Allowed | null; state: StepState; made?: boolean };
+export type HistoryStep = { name: string; id: string; args: Record<string, unknown>; result: string; allowed: Allowed | null; state: StepState; made?: boolean; moved?: Moved };
 export type HistoryItem = { tools: string[]; steps?: HistoryStep[] };
 
 /** A call begins: add it, not done yet.
@@ -71,7 +75,7 @@ export function toolDone(tools: Tool[], ev: DoneEvent): Tool[] {
   if (at < 0) return tools;
   const allowed = ev.allowed ?? tools[at].allowed;
   const state = allowed?.by === "no" ? "no" : "done";
-  return withStep(tools, at, { done: true, state, result: ev.result, allowed, made: ev.made });
+  return withStep(tools, at, { done: true, state, result: ev.result, allowed, made: ev.made, moved: ev.moved });
 }
 
 /** The answer to a step you tapped on (the bus `step` event, which can arrive after the stream ended): it finds the
@@ -86,7 +90,7 @@ export function stepFilled(tools: Tool[], ev: StepEvent): Tool[] {
   if (at < 0) return tools;
   const allowed = ev.allowed ?? tools[at].allowed;
   const state = allowed?.by === "no" ? "no" : "done";
-  return withStep(tools, at, { done: true, state, result: ev.result, allowed });
+  return withStep(tools, at, { done: true, state, result: ev.result, allowed, moved: ev.moved });
 }
 
 /** The bus `step` event across the whole chat: fill the step on the last message that holds its id (the newest reply
@@ -119,7 +123,7 @@ export function fromHistory(item: HistoryItem): Tool[] {
   if (item.steps?.length) {
     return item.steps.map((s) => ({
       name: s.name, id: s.id, args: s.args, result: s.result, state: s.state,
-      allowed: s.allowed ?? undefined, done: s.state !== "wait", made: s.made,
+      allowed: s.allowed ?? undefined, done: s.state !== "wait", made: s.made, moved: s.moved,
     }));
   }
   return item.tools.map((name) => ({ name, done: true }));
@@ -132,6 +136,7 @@ export function fromHistory(item: HistoryItem): Tool[] {
  *    allowed {by: "no"}, or state "no" alone    -> You said no
  *    allowed {by: "pass"}                       -> ran on its own   (a shell command under the pass: no card)
  *    allowed {by: "chat"}                       -> allowed for this chat   (its kind was allowed for this chat)
+ *    allowed {by: "lock"}                       -> ran locked   (no card: it could read, not change)
  *    no allowed (no tap was needed)             -> ""     (no pill) */
 export function allowedPill(t: Tool): string {
   const by = t.allowed?.by;
@@ -144,7 +149,19 @@ export function allowedPill(t: Tool): string {
   if (by === "no" || t.state === "no") return "You said no";
   if (by === "pass") return "ran on its own";  // a 30-minute pass or Smart mode; the activity log says which
   if (by === "chat") return "allowed for this chat";
+  if (by === "lock") return "ran locked";
   return "";
+}
+
+/** The line under a reply's steps for one command that moved files.
+ *    {count: 1, to: "Pictures"}                 -> Moved 1 file to Pictures
+ *    {count: 4, to: ""}                         -> Moved 4 files
+ *    {count: 4, to: "Pictures", undone: true}   -> Moved 4 files back */
+export function movedLine(moved: Moved): string {
+  const files = moved.count === 1 ? "1 file" : `${moved.count} files`;
+  if (moved.undone) return `Moved ${files} back`;
+  if (!moved.to) return `Moved ${files}`;
+  return `Moved ${files} to ${moved.to}`;
 }
 
 /** A tap's time as the owner reads a clock: 12:01. Empty when there is no time or it can't be read.

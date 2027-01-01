@@ -302,8 +302,12 @@ def test_smart_runs_an_ordinary_command_with_no_pass_and_says_why_in_the_audit(t
 
 
 @pytest.mark.parametrize(("cmd", "why"), SMART_ASKS)
-def test_smart_still_asks_for_every_always_ask_rule(tmp_path, cmd, why):
+def test_smart_still_asks_for_every_always_ask_rule(tmp_path, monkeypatch, cmd, why):
+    """Every rule still says ask. Where the Mac has a sandbox, some of these run locked instead (test_shell_lock.py)."""
     from types import SimpleNamespace
+
+    from odie.workers import sandbox
+    monkeypatch.setattr(sandbox, "available", lambda: False)
     s = _smart_store(tmp_path)
     ctx = SimpleNamespace(session=SimpleNamespace(id="chat-x"))
     check = g.make_check(s, clock=lambda: NOW)

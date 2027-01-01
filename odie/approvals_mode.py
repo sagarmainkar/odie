@@ -116,8 +116,8 @@ def context_line(store) -> str:
     stopping things, sending data off this computer, … and reading secrets still ask; …)"; Careful -> "Approvals:
     careful (changes ask first)"."""
     if is_smart(store):
-        return ("Approvals: smart (commands and app tools run without a tap; deleting or stopping things, sending data "
-                "off this computer, installing software, changing Odie itself or what runs later or at login, code it "
-                "can't read, writing outside ordinary folders, sending and payments in apps, and reading secrets still "
-                "ask; where a rule or a skill says a tool asks first, that now means only those)")
+        return ("Approvals: smart (commands and app tools run without a tap, some of them locked to looking only; moving "
+                "ordinary files runs and can be undone; deleting or stopping things, sending data off this computer, "
+                "installing software, changing Odie itself or what runs later or at login, code it can't read or lock, "
+                "writing outside ordinary folders, sending and payments in apps, and reading secrets still ask; where a rule or a skill says a tool asks first, that now means only those)")
     return "Approvals: careful (changes ask first)"

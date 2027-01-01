@@ -869,7 +869,7 @@
     }
   },
   {
-    "description": "Run a shell command on this computer (zsh). The user sees the exact command and directory and approves it first. Use for files, git, scripts, system questions. cwd defaults to their home and must stay under it. Output is capped at 8 KB and 60 seconds.",
+    "description": "Run a shell command on this computer (zsh). The user sees the exact command and directory and approves it first. Use for files, git, scripts, system questions. cwd defaults to their home and must stay under it. Output is capped at 8 KB and 60 seconds. Leave full_access out: set it true only to repeat a command whose result says it ran locked and that left something out; the user is then asked.",
     "name": "run_shell",
     "parameters_json_schema": {
       "properties": {
@@ -888,6 +888,11 @@
           ],
           "default": null,
           "title": "Cwd"
+        },
+        "full_access": {
+          "default": false,
+          "title": "Full Access",
+          "type": "boolean"
         }
       },
       "required": [

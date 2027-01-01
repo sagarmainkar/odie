@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { Icon } from "./Icon";
 import { useStyle } from "../theme";
-import { allowedPill, argLine, cutAtWord, metaLine, outputHead, stepsCount, stepsLine, type Tool } from "../steps";
+import { postJSON } from "../api";
+import { allowedPill, argLine, cutAtWord, metaLine, movedLine, outputHead, stepsCount, stepsLine, type Moved, type Tool } from "../steps";
 
 export type { Tool };
 
@@ -59,13 +60,13 @@ const SUMMARY_FITS = 30;
 
 /** The pill's colours by who let the step run: your tap in the brand's tint, a pass in green, a refusal in red, a
  * lapsed card muted.
- *    allowed {by: "you"} -> brand tint (even when it never ran);  allowed {by: "pass"} or {by: "chat"} -> green;
+ *    allowed {by: "you"} -> brand tint (even when it never ran);  allowed {by: "pass"}, "chat" or "lock" -> green;
  *    allowed {by: "lapsed"} -> muted;  allowed {by: "no"}, or state "no" alone -> red */
 function pillTone(t: Tool): string {
   const by = t.allowed?.by;
   if (by === "you") return "bg-ember-tint text-ember-text";
   if (by === "lapsed") return "bg-well text-muted";
-  if (by === "pass" || by === "chat") return "bg-good-tint text-good";
+  if (by === "pass" || by === "chat" || by === "lock") return "bg-good-tint text-good";
   return "bg-bad-tint text-bad";
 }
 
@@ -142,6 +143,33 @@ function StepRow({ t, spinning, delay }: { t: Tool; spinning: boolean; delay: nu
             <button type="button" onClick={() => setShowAll(true)} className="mt-1 block text-caption font-semibold text-ember-text">Show all {total} lines</button>
           )}
         </div>
+      )}
+    </div>
+  );
+}
+
+/** "Moved 4 files to Pictures · Undo", in sight under a reply's steps: the command ran without a card, so taking it
+ * back is one tap. When the server can't (a file changed since), its words take the line's place. */
+function MovedRow({ moved, callId }: { moved: Moved; callId: string }) {
+  const [undone, setUndone] = useState(moved.undone);
+  const [busy, setBusy] = useState(false);
+  const [refused, setRefused] = useState("");
+  async function undo() {
+    setBusy(true);
+    try {
+      await postJSON("/api/shell/move-back", { session_id: moved.chat, call_id: callId });
+      setUndone(true);
+    } catch (e) {
+      setRefused(e instanceof Error ? e.message : "That didn't work.");
+    }
+    setBusy(false);
+  }
+  const line = refused || movedLine({ ...moved, undone });
+  return (
+    <div className="flex min-h-9 max-w-full items-center gap-2 px-1 text-small text-ink-2">
+      <span role="status" className="min-w-0">{line}</span>
+      {!undone && !refused && (
+        <button type="button" disabled={busy} onClick={undo} className="min-h-9 shrink-0 px-2 font-semibold text-accent disabled:opacity-50">Undo</button>
       )}
     </div>
   );
@@ -225,6 +253,7 @@ export function Steps({ tools, running, more, worked }: {
           </div>
         </div>
       </div>
+      {tools.map((t) => (t.moved && t.id ? <MovedRow key={`moved-${t.id}`} moved={t.moved} callId={t.id} /> : null))}
       {joined && moreOpen && <div className="mt-1.5 flex flex-col gap-2.5">{joined.detail}</div>}
     </div>
   );
