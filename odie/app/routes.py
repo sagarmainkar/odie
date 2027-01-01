@@ -3493,6 +3493,23 @@ async def approval_decide(approval_id: int, body: DecideIn, request: Request):
     return out
 
 
+class MoveBackIn(BaseModel):
+    session_id: str
+    call_id: str
+
+
+@router.post("/shell/move-back")
+async def shell_move_back(body: MoveBackIn, request: Request):
+    """Undo on a step that moved files: they all go back where they were, or none does (409, with why in words)."""
+    from odie.agent import shell_moves
+    sid = _own_thread(request, body.session_id)
+    try:
+        count = await asyncio.to_thread(shell_moves.move_back, request.app.state.store, sid, body.call_id)
+    except shell_moves.CannotMoveBack as why:
+        raise HTTPException(409, str(why))
+    return {"ok": True, "count": count}
+
+
 # --- Models: providers and the one model ---
 class SelectionIn(BaseModel):
     slot: str

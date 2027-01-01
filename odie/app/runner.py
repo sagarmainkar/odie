@@ -279,18 +279,27 @@ def put_on_users_message(lines: list[dict[str, Any]], emoji: str) -> None:
             return
 
 
-def marked_chat_pass(store: Store, session_id: str, item: dict[str, Any]) -> dict[str, Any]:
-    """A finished shell step that ran under this chat's "don't ask again" pass for its kind says so: its allowed
-    becomes {"by": "chat"}; any other item is returned as it was.
+def marked_shell_step(store: Store, session_id: str, item: dict[str, Any]) -> dict[str, Any]:
+    """A finished shell step says what the audit log knows about it: that it ran under this chat's "don't ask again"
+    pass for its kind (allowed {"by": "chat"}), that it ran in a lock (allowed {"by": "lock"}), and what it moved, for
+    its Undo (moved {"count", "to", "undone"}); any other item is returned as it was.
       tool_done run_shell c7 {"by": "pass"}, c7 ran under a deletes pass -> allowed {"by": "chat"}
       tool_done run_shell c8 {"by": "pass"}, ran because Smart needs no tap for it -> unchanged
+      tool_done run_shell c9 {"by": "pass"}, c9 ran locked -> allowed {"by": "lock"}
+      tool_done run_shell c5, which moved 2 files to Pictures -> moved {"count": 2, "to": "Pictures", "undone": False}
       tool_done web_search -> unchanged"""
-    from odie.agent import shell_grant
-    allowed = item.get("allowed") or {}
-    if item.get("type") != "tool_done" or item.get("tool") != "run_shell" or allowed.get("by") != "pass":
+    from odie.agent import shell_grant, shell_moves
+    if item.get("type") != "tool_done" or item.get("tool") != "run_shell":
+        return item
+    moved = shell_moves.moved_in_chat(store, session_id).get(item.get("id") or "")
+    if moved:
+        item["moved"] = moved
+    if (item.get("allowed") or {}).get("by") != "pass":
         return item
     if item.get("id") in shell_grant.calls_allowed_for_chat(store, session_id):
         item["allowed"] = {"by": "chat"}
+    elif item.get("id") in shell_grant.calls_ran_locked(store, session_id):
+        item["allowed"] = {"by": "lock"}
     return item
 
 
@@ -304,18 +313,26 @@ def steps_with_allowed(store: Store, session_id: str, lines: list[dict[str, Any]
       c4 card lapsed, step "wait"           -> state "no" (Not run), allowed {"by": "lapsed", "at": <when>}
       c5 approved, step still "wait"        -> state "no" (Not run), allowed {"by": "you", ...} (the resume never finished)
       web_search, no row                    -> allowed None
-      run_shell c7 "pass", ran under this chat's pass for its kind -> allowed {"by": "chat"}"""
+      run_shell c7 "pass", ran under this chat's pass for its kind -> allowed {"by": "chat"}
+      run_shell c8 "pass", ran in a lock -> allowed {"by": "lock"}
+      run_shell c9, which moved files    -> moved {"count", "to", "undone"} (odie.agent.shell_moves)"""
     rows = store.approvals_for_calls(session_id)
-    from odie.agent import shell_grant
+    from odie.agent import shell_grant, shell_moves
     chat_passed = shell_grant.calls_allowed_for_chat(store, session_id)
+    ran_locked = shell_grant.calls_ran_locked(store, session_id)
+    moved = shell_moves.moved_in_chat(store, session_id)
     for item in lines:
         for step in item.get("steps", []):
+            if step["id"] in moved and step["name"] == "run_shell":
+                step["moved"] = moved[step["id"]]
             # response None: only a row can answer here; the "pass" rule was already applied when the step was built
             decided = allowed_of(step["name"], step["id"], item.get("inv", ""), step["args"], None, rows)
             if decided is None:
                 ran_on_its_own = (step.get("allowed") or {}).get("by") == "pass"
                 if step["name"] == "run_shell" and ran_on_its_own and step["id"] in chat_passed:
                     step["allowed"] = {"by": "chat"}
+                elif step["name"] == "run_shell" and ran_on_its_own and step["id"] in ran_locked:
+                    step["allowed"] = {"by": "lock"}
                 continue
             step["allowed"] = decided
             if step["state"] == "wait":
@@ -627,6 +644,8 @@ def step_after_tap(item: dict[str, Any], row: Any, approve: bool) -> dict[str, A
         step["allowed"] = {"by": "you" if approve else "no", "at": row["decided_at"]}
     elif "allowed" in item:
         step["allowed"] = item["allowed"]
+    if "moved" in item:
+        step["moved"] = item["moved"]
     return step
 
 
@@ -1243,6 +1262,11 @@ class OdieRunner:
         brief = None
         if not built.day_summary:
             brief = self.store.one("select text from briefs where date=? order by id desc limit 1", (now.strftime("%Y-%m-%d"),))
+        from odie.agent import shell_moves
+        approvals = approvals_mode.context_line(self.store)
+        undone = shell_moves.undone_line(self.store, session_id)
+        if undone:
+            approvals = f"{approvals} · {undone}"
         from odie import location
         place, seen, home = location.location_bits(location.get(self.store), now)  # a place name and home, never coordinates
         if personality:
@@ -1251,7 +1275,7 @@ class OdieRunner:
             remembered = self.prefetch(text)
         return build_turn_context(now, remembered, threads_summary(self.store, personality), format_open_threads(rows),
                                   brief["text"] if brief else "", caps=built.caps, place=place, seen=seen, home=home,
-                                  approvals=approvals_mode.context_line(self.store))
+                                  approvals=approvals)
 
     def day_summary(self, now: datetime) -> str:
         """The summary of today's morning hello, or "" when there is none or it can't be read: a hello saved for this
@@ -1396,7 +1420,7 @@ class OdieRunner:
                                                           run_config=chat_run_config())) as events:
                     async for ev in events:
                         for item in event_to_sse(ev, asked):
-                            item = marked_chat_pass(self.store, session_id, item)
+                            item = marked_shell_step(self.store, session_id, item)
                             emoji = ""
                             if item["type"] == "text":
                                 written.append(item["text"])
@@ -1662,7 +1686,7 @@ class OdieRunner:
             try:
                 async for ev in self.runner.run_async(user_id=s.user_id, session_id=row["session_id"], invocation_id=row["invocation_id"],
                                                       new_message=msg, run_config=chat_run_config()):
-                    items = [marked_chat_pass(self.store, row["session_id"], item) for item in event_to_sse(ev, asked)]
+                    items = [marked_shell_step(self.store, row["session_id"], item) for item in event_to_sse(ev, asked)]
                     reply = "".join(item["text"] for item in items if item["type"] == "text")
                     if reply:
                         final.append(reply)

@@ -6,7 +6,7 @@ import { fenceNumber } from "./blocks/SavedPlace";
 import type { Approval } from "./components/ApprovalCard";
 import type { Media } from "./media";
 import type { ChatEvent } from "./sse";
-import { stepFilled, toolStarted, toolWaiting, type Allowed, type HistoryStep, type Tool } from "./steps";
+import { stepFilled, toolStarted, toolWaiting, type Allowed, type HistoryStep, type Moved, type Tool } from "./steps";
 import type { ReplyUsage } from "./usage";
 
 /** One line of `/api/history`. key and sid: the name the server gave a reply and its session (its saved ticks hang off
@@ -26,7 +26,7 @@ export type TurnMsg = { role: "user" | "odie" | "approval"; inv?: string; text: 
 // The bus events of a resumed run (after a tap), each naming its turn.
 export type StepStartEvent = { type: "step_start"; inv: string; id: string; tool: string; args: Record<string, unknown>; gated: boolean };
 export type StepWaitEvent = { type: "step_wait"; inv: string; id: string; tool: string };
-export type StepEvent = { type: "step"; inv: string; id: string; tool: string; result: string; allowed?: Allowed };
+export type StepEvent = { type: "step"; inv: string; id: string; tool: string; result: string; allowed?: Allowed; moved?: Moved };
 export type MessageEvent = { type: "message"; inv: string; text: string; private?: boolean };
 
 /** Whether a history line is an approval card that was already answered (approved, rejected or lapsed).

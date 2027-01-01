@@ -36,10 +36,12 @@ _RULES: list[tuple[str, re.Pattern[str]]] = [
         r"PASSWORD|passwd|credential|auth\.json|token\.json|client_secret|\.(zshrc|zshenv|zprofile|bashrc|bash_profile|profile)\b|"
         r"\.aws\b|\.npmrc|\.pypirc|\.gnupg|\.kube\b|\.docker/config|hosts\.yml|\.gitconfig|cookies|"
         r"\.(zsh_history|bash_history|python_history|node_repl_history|lesshst)\b|HISTFILE|"
-        r"(^|[;&|(]\s*)(env|printenv)\b", re.IGNORECASE)),
+        r"(^|[;&|(]\s*)(env|printenv)\b|"
+        # ps with each program's variables, keys among them: ps -E, ps eww, ps auxe (1 Jan 2027); ps -ef and ps aux are not
+        r"\bps\s(?:[^|;&\n]*\s)?-(?-i:[A-Za-z]*E)|\bps\s+(?!-)[a-z]*e[a-z]*(?=\s|$)", re.IGNORECASE)),
 
     ("deletes or stops something", re.compile(
-        r"(^|[;&|(`]\s*|\s)(rm|rmdir|kill|pkill|killall|sudo|chmod|chown|dd|mkfs|shutdown|reboot|launchctl|truncate|"
+        r"(^|[;&|(`]\s*|\s)(rm|rmdir|kill|pkill|killall|sudo|chmod|chown|dd(?![=(])|mkfs|shutdown|reboot|launchctl|truncate|"
         r"shred|mv|crontab|trash|diskutil)\b|\bgit\s+(push|reset|clean|rebase|checkout\s+--)|"
         # every push, past git's own options too (git -C x push --force, git push origin :old): it can replace or
         # delete what is on the other side (18 Nov 2026)
@@ -298,6 +300,8 @@ def write_reason(shell: str, safe_dirs: tuple[str, ...], cwd: str | None, smart:
             if _STREAM.fullmatch(target):
                 continue
             target = target.removeprefix("&")  # >&file writes the file
+            if not re.search(r"[\\'\"]", target):
+                target = target.split(")", 1)[0]  # `(ls a 2>/dev/null)`: the bracket closes the group, it isn't the name
             name = shell_word(target)
             if name is None:
                 return OUTSIDE
@@ -1250,17 +1254,36 @@ def smart_views(shell: str, shell_read: str, own_port: int | None) -> dict[str, 
     only read what runs at login (is_login_reader: `launchctl list`, `crontab -l`, `plutil -p`, `cat` of a plist), the
     "deletes" rule doesn't see `launchctl list|print` or `crontab -l` (launchctl and crontab are its words), and the
     "sends data out" rule doesn't see a send to this computer (is_local_send), unless the command sets a variable
-    or names a config (sets_variables: a proxy could take it elsewhere). Every other rule reads it all.
+    or names a config (sets_variables: a proxy could take it elsewhere), nor a look at Tailscale (is_tailscale_look);
+    and the "address built from other text" rule reads a loop's name as written out when the loop goes over words
+    written in the command (shell_moves.fixed_names). Every other rule reads it all.
       `launchctl list | grep x` -> both login rules read "              | grep x";  `echo rm x` -> unchanged;
       `curl -X POST http://localhost:9000/x -d 1` -> "sends data out" reads blanks."""
+    from odie.agent import shell_moves
     login_blanked = _blank_pieces(shell, shell_read, is_login_reader)
     listings_blanked = _blank_pieces(shell, shell_read, lambda words: words[0] in ("launchctl", "crontab")
                                      and is_login_reader(words))
     sends_blanked = shell_read
     if not sets_variables(shell):
         sends_blanked = _blank_pieces(shell, shell_read, lambda words: is_local_send(words, own_port))
+    sends_blanked = _blank_pieces(shell, sends_blanked, is_tailscale_look)
+    addresses_written_out = shell_read
+    for name in shell_moves.fixed_names(shell):
+        filled_in = re.compile(rf"\$\{{{name}\}}|\${name}(?!\w)")
+        addresses_written_out = filled_in.sub(lambda found: "x" * len(found.group()), addresses_written_out)
     return {"deletes or stops something": listings_blanked, "sets something to run later or at login": login_blanked,
-            "sends data out": sends_blanked}
+            "sends data out": sends_blanked,
+            "sends data out (an address built from other text)": addresses_written_out}
+
+
+_TAILSCALE_LOOKS = (["status"], ["serve", "status"], ["funnel", "status"], ["version"], ["ip"], ["ip", "-4"])
+
+
+def is_tailscale_look(words: list[str]) -> bool:
+    """Whether one simple command only asks Tailscale how things stand, sending nothing and opening nothing:
+      ["tailscale", "status"], ["tailscale", "serve", "status"] -> True;  ["tailscale", "serve", "--bg", "80"],
+      ["tailscale", "serve", "reset"], ["tailscale", "file", "cp", "a", "pi:"] -> False."""
+    return words[:1] == ["tailscale"] and words[1:] in _TAILSCALE_LOOKS
 
 
 # ── where each command runs, and where it writes (17 Nov 2026 review) ───────────────────────────────────────────────
@@ -2015,9 +2038,13 @@ def named_command_reasons(shell: str, code: str) -> list[str]:
     (its own command)"];  `g''h auth token` -> ["reads secrets"];  `gh pr view 3` -> []."""
     reasons: list[str] = []
     text = f"{shell}\n{code}"
+    as_written = gh_commands(text)
     for reading in (text, squeezed(text)):
         found = []
-        for args in gh_commands(reading):
+        commands = gh_commands(reading)
+        if reading is not text and len(commands) == len(as_written):
+            commands = as_written  # the same gh commands: their quotes are read right as written, and lost when squeezed
+        for args in commands:
             found.extend(gh_reasons(args))
         if runs_odie(reading):
             found.append(RUNS_ODIE)
@@ -2080,6 +2107,10 @@ def reasons_to_ask(command: str, safe_dirs: tuple[str, ...] = (), cwd: str | Non
     views: dict[str, str] = {}
     if smart:
         shell_read = smart_blanked(shell, shell_read, code, cwd)
+        if scratch_dirs and not code.strip():  # a move that can be taken back exactly deletes nothing (1 Jan 2027)
+            from odie.agent import shell_moves
+            moves = shell_moves.plain_moves(shell, cwd, scratch_dirs[0], odie_dirs)
+            shell_read = shell_moves.blanked(shell, shell_read, moves)
         views = smart_views(shell, shell_read, own_port)
     writes_stay_here = code_writes_stay_here(shell, code, safe_dirs, cwd)
     for squeeze in (False, True):
@@ -2230,8 +2261,13 @@ def _missing_kinds(store: Store, session_id: str, command: str, cwd: str | None,
 def calls_allowed_for_chat(store: Store, session_id: str) -> set[str]:
     """The ids of the shell calls in this chat that ran under a pass for their kind (from the audit log), so their step
     says "allowed for this chat": {"c7"} after `rm old.txt` ran as c7 under a deletes pass; set() in a chat with none."""
+    return _calls_noted(store, session_id, CHAT_PASS)
+
+
+def _calls_noted(store: Store, session_id: str, how: str) -> set[str]:
+    """The ids of this chat's shell calls whose audit line starts with `how`."""
     rows = store.query("select args_json from audit_log where session_id=? and event='shell_auto_approved' "
-                       "and result_summary like ?", (session_id, f"{CHAT_PASS}%"))
+                       "and result_summary like ?", (session_id, f"{how}%"))
     calls = set()
     for row in rows:
         try:
@@ -2274,10 +2310,36 @@ def odie_places() -> tuple[str, ...]:
     return (str(config.settings.data_dir), str(config.settings.config_dir), os.path.expanduser(home))
 
 
+def lock_of(store: Store, session_id: str | None, command: str, cwd: str | None, now: datetime,
+            full_access: bool = False) -> str | None:
+    """The lock a command runs in instead of asking (odie.agent.shell_lock), or None: it runs as it is, or asks. Only in
+    Smart, only when this chat's passes don't already cover it, and never when the model asks for full access (then the
+    card shows). needs_tap and the tool itself both ask this, so what was let through for a lock runs in it.
+      Smart, `tail ~/.odie/logs/server.log` -> "look";  with full_access -> None;  Careful -> None;
+      `rm old.txt` -> None;  `ls ~/Downloads` -> None (no reason to ask at all)."""
+    if full_access or not session_id or not approvals_mode.runs_free(store, session_id):
+        return None
+    reasons = _reasons_for(store, command, cwd, smart=True)
+    passed = kinds_passed(session_id, now)
+    if all(why in passed for why in reasons):
+        return None
+    from odie.agent import shell_lock
+    return shell_lock.lock_for(command, reasons)
+
+
+RAN_LOCKED = "ran locked"
+
+
+def calls_ran_locked(store: Store, session_id: str) -> set[str]:
+    """The ids of the shell calls in this chat that ran in a lock instead of asking, so their step says so."""
+    return _calls_noted(store, session_id, RAN_LOCKED)
+
+
 def make_check(store: Store, clock: Callable[[], datetime] = datetime.now) -> Callable[..., bool]:
     """require_confirmation for run_shell: True means show the user the card."""
-    def needs_tap(command: str = "", cwd: str | None = None, tool_context: Any = None, **_: Any) -> bool:
-        """Does this shell command need the user's tap? Decided in four steps:
+    def needs_tap(command: str = "", cwd: str | None = None, full_access: bool = False, tool_context: Any = None,
+                  **_: Any) -> bool:
+        """Does this shell command need the user's tap? Decided in five steps:
         1. Careful mode and no 'Allow for 30 min' pass in this chat (or it ran out) -> ask (the card). In Smart mode
            the pass isn't needed: the mode is read from the store on every call, so a flip mid-chat counts at once.
         2. A pass or Smart, and an ordinary command (no reason to ask: reasons_to_ask, read plainly in Smart) -> run it
@@ -2286,7 +2348,8 @@ def make_check(store: Store, clock: Callable[[], datetime] = datetime.now) -> Ca
            it, and note "allowed for this chat (<kinds>)" with the call's id, so its step can say so.
            Neither pass counts in a turn that answers an emoji on a reply (odie.reactions): a 👍 is quick to tap by
            mistake, so what would need a pass asks on its card.
-        4. Otherwise -> ask, and note the first reason no pass covers in the audit log.
+        4. Smart, and a lock makes the command harmless (lock_of) -> run it locked, and note it with the call's id.
+        5. Otherwise -> ask, and note the first reason no pass covers in the audit log.
 
         Examples:
           `ls ~/Downloads`, Careful, no pass -> card
@@ -2300,6 +2363,8 @@ def make_check(store: Store, clock: Callable[[], datetime] = datetime.now) -> Ca
           `brew install x`, Smart, deletes allowed for this chat -> card ("installs software (runs its install scripts)")
           `ls ~/Downloads`, Smart, a mail read this turn -> runs, no card (mail no longer counts)
           `rm old.txt`, Smart, deletes allowed for this chat, the user only sent a 👍 -> card
+          `tail ~/.odie/logs/server.log`, Smart -> runs locked, no card; with full_access -> card
+          `mv ~/out/a.png ~/Pictures/`, Smart -> runs, no card (it can be taken back: odie.agent.shell_moves)
         """
         session_id = session_id_of(tool_context)
         if not session_id:
@@ -2315,6 +2380,14 @@ def make_check(store: Store, clock: Callable[[], datetime] = datetime.now) -> Ca
             passed = kinds_passed(session_id, clock())
         missing = [why for why in reasons if why not in passed]
         audit_args = {"command": command, "cwd": cwd}
+        lock = None
+        if missing:
+            lock = lock_of(store, session_id, command, cwd, clock(), bool(full_access))
+        if lock is not None:
+            audit_args["call_id"] = getattr(tool_context, "function_call_id", None)
+            store.audit("agent", "shell_auto_approved", tool="run_shell", args=audit_args,
+                        result_summary=f"{RAN_LOCKED} ({missing[0]})", session_id=session_id)
+            return False
         if missing:
             store.audit("agent", "shell_asked_under_grant", tool="run_shell", args=audit_args,
                         result_summary=missing[0], session_id=session_id)

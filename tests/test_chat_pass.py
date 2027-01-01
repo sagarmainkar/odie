@@ -221,16 +221,16 @@ async def test_an_erased_thread_loses_its_passes(tmp_path):
 
 
 def test_the_receipt_says_allowed_for_this_chat(tmp_path):
-    from odie.app.runner import marked_chat_pass, steps_with_allowed
+    from odie.app.runner import marked_shell_step, steps_with_allowed
     s = _store(tmp_path)
     g.grant_kind("chat-a", DELETES, NOW)
     check = g.make_check(s, clock=lambda: NOW)
     assert check(command="rm ~/work/old.txt", tool_context=_ctx(call_id="c7")) is False
     assert check(command="ls ~/work", tool_context=_ctx(call_id="c8")) is False  # Smart alone: no pass needed
     done = {"type": "tool_done", "tool": "run_shell", "id": "c7", "result": "", "allowed": {"by": "pass"}}
-    assert marked_chat_pass(s, "chat-a", done)["allowed"] == {"by": "chat"}
+    assert marked_shell_step(s, "chat-a", done)["allowed"] == {"by": "chat"}
     plain = {"type": "tool_done", "tool": "run_shell", "id": "c8", "result": "", "allowed": {"by": "pass"}}
-    assert marked_chat_pass(s, "chat-a", plain)["allowed"] == {"by": "pass"}
+    assert marked_shell_step(s, "chat-a", plain)["allowed"] == {"by": "pass"}
     lines = [{"role": "odie", "inv": "e-1", "steps": [
         {"name": "run_shell", "id": "c7", "args": {}, "result": "", "allowed": {"by": "pass"}, "state": "done"},
         {"name": "run_shell", "id": "c8", "args": {}, "result": "", "allowed": {"by": "pass"}, "state": "done"}]}]
